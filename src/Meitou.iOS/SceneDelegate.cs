@@ -1,3 +1,5 @@
+using Meitou.Ios.Checks;
+
 namespace Meitou.Ios;
 
 /// <summary>
@@ -18,16 +20,18 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
     public UIWindow? Window { get; set; }
 
     /// <summary>
-    /// Builds the window when the scene appears.
+    /// Builds the window when the scene appears, and starts the checks the first time.
     /// </summary>
     [Export("scene:willConnectToSession:options:")]
     public void WillConnect(UIScene scene, UISceneSession session, UISceneConnectionOptions connectionOptions)
     {
-        if (scene is not UIWindowScene windowScene) return;
+        if (scene is not UIWindowScene windowScene || _view is not null) return;
 
         _view = new MetalView();
         Window = new UIWindow(windowScene) { RootViewController = new UIViewController { View = _view } };
         Window.MakeKeyAndVisible();
+
+        CheckRun.Start(_view);
     }
 
     /// <summary>

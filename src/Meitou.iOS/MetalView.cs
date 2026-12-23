@@ -8,7 +8,8 @@ using SystemLog = CoreFoundation.OSLog;
 namespace Meitou.Ios;
 
 /// <summary>
-/// A view backed by a <see cref="CAMetalLayer"/> and drawn once per display refresh. Without Metal it stays solid red and the system log says why.
+/// A view backed by a <see cref="CAMetalLayer"/> and drawn once per display refresh. Without Metal it stays solid orange,
+/// whatever the checks found.
 /// </summary>
 public sealed class MetalView : UIView
 {
@@ -23,6 +24,11 @@ public sealed class MetalView : UIView
     private readonly CADisplayLink? _displayLink;
 
     /// <summary>
+    /// The phone's GPU, or why there is no Metal, for the log.
+    /// </summary>
+    public string MetalDescription { get; }
+
+    /// <summary>
     /// Sets Metal up, paused until <see cref="SetDrawing"/>.
     /// </summary>
     public MetalView()
@@ -32,10 +38,13 @@ public sealed class MetalView : UIView
 
         if (device is null || queue is null)
         {
-            BackgroundColor = UIColor.Red;
-            LogError(device is null ? "No Metal device" : "Metal gave no command queue");
+            BackgroundColor = UIColor.Orange;
+            MetalDescription = device is null ? "No Metal device" : "Metal gave no command queue";
+            LogError(MetalDescription);
             return;
         }
+
+        MetalDescription = "Metal on " + device.Name + ", BC textures supported " + device.SupportsBCTextureCompression;
 
         CAMetalLayer layer = (CAMetalLayer)Layer;
         layer.Device = device;
@@ -60,6 +69,14 @@ public sealed class MetalView : UIView
     public void SetDrawing(bool drawing)
     {
         if (_displayLink is not null) _displayLink.Paused = !drawing;
+    }
+
+    /// <summary>
+    /// Shows how the checks ended: solid green or red instead of the pulse.
+    /// </summary>
+    public void ShowResult(bool passed)
+    {
+        if (_renderer is not null) _renderer.Result = passed;
     }
 
     /// <summary>

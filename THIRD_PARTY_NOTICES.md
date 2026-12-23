@@ -171,7 +171,7 @@ Used as packages (not copied into this repository); each is distributed under it
 | DiscordRichPresence 1.6.1.70 and Newtonsoft.Json 13.0.1 | `src/Meitou.Game/Host` (Discord desktop activity) | MIT |
 | Concentus 2.2.3 (pure-managed C# Opus codec) | `src/Meitou.Game/Audio`, `src/Meitou.Game/Multiplayer` (multiplayer proximity voice chat) | BSD-3-Clause |
 | Lib.Harmony 3.0.0-rc.7 (ships `0Harmony.dll` with MonoMod and Mono.Cecil merged in; notices under [Harmony](#harmony)) | `src/Meitou.Game` (Mods/; code mods patch the game through it) | MIT |
-| ZstdNet 1.6.0 with Zstandard | `src/Meitou.Simulation/Replication` (segment compression) | BSD-3-Clause, see below |
+| ZstdNet 1.6.0 with Zstandard | `src/Meitou.Simulation/Replication` (segment compression); `src/Meitou.iOS` ships its own build of Zstandard 1.6.0 | BSD-3-Clause, see below |
 | LiteNetLib 2.1.5 | `src/Meitou.Simulation/Replication/Transport` (the UDP replication transport: reliable-ordered channels, fragmentation, MTU discovery, keep-alive over UDP) | MIT. Copyright (c) 2025 Ruslan Pyrch |
 | BepuPhysics, BepuUtilities 2.4.0 | `src/Meitou.Simulation` (ragdoll physics); also in the code-mod reference package `Meitou.References`, with the licence text in its `licenses/Apache-2.0.txt` | Apache-2.0 |
 | Microsoft.Extensions.DependencyModel 9.0.9, Microsoft.DotNet.PlatformAbstractions 3.1.6 | `src/Meitou.Game`, via Silk.NET.Core | MIT |

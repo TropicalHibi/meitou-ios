@@ -4,6 +4,11 @@
 <dict>
   <key>LSRequiresIPhoneOS</key>
   <true/>
+  <!-- The Documents folder, where the log is, in the Files app. -->
+  <key>UIFileSharingEnabled</key>
+  <true/>
+  <key>LSSupportsOpeningDocumentsInPlace</key>
+  <true/>
   <key>UIDeviceFamily</key>
   <array>
     <integer>1</integer>
