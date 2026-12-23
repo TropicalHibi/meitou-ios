@@ -41,11 +41,6 @@ jobs:
       - name: Build Release
         run: dotnet publish "$PROJECT" -c Release -warnaserror -o "$RUNNER_TEMP/ipa"
 
-      - name: Report runtime and trimming
-        run: >-
-          dotnet msbuild "$PROJECT" -p:Configuration=Release -p:_IsPublishing=true -t:_ComputeFrameworkVariables
-          -getProperty:_XamarinRuntime,UseMonoRuntime,PublishAot,UseInterpreter,MtouchInterpreter,PublishReadyToRun,PublishReadyToRunComposite,PublishTrimmed,TrimMode,MtouchLink,_LinkMode
-
       - name: Check the .ipa
         run: |
           mkdir "$RUNNER_TEMP/check"
@@ -62,3 +57,9 @@ jobs:
           name: meitou-ios-unsigned
           path: ${{ runner.temp }}/ipa/*.ipa
           if-no-files-found: error
+
+      # After the upload, so that a failure here fails the run but still leaves the .ipa.
+      - name: Report runtime and trimming
+        run: >-
+          dotnet msbuild "$PROJECT" -p:Configuration=Release -p:_IsPublishing=true -t:_ComputeFrameworkVariables
+          -getProperty:_XamarinRuntime,UseMonoRuntime,PublishAot,UseInterpreter,MtouchInterpreter,PublishReadyToRun,PublishReadyToRunComposite,PublishTrimmed,TrimMode,MtouchLink,_LinkMode
