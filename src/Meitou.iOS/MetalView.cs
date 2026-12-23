@@ -3,6 +3,7 @@ using CoreFoundation;
 using CoreGraphics;
 using Metal;
 using ObjCRuntime;
+using SystemLog = CoreFoundation.OSLog;
 
 namespace Meitou.Ios;
 
@@ -91,7 +92,7 @@ public sealed class MetalView : UIView
     /// </summary>
     private static void LogError(string message)
     {
-        using OSLog log = new("com.tropicalhibi.meitou", "metal");
+        using SystemLog log = new("com.tropicalhibi.meitou", "metal");
         log.Log(OSLogLevel.Error, message);
     }
 }
