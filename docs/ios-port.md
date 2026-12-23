@@ -6,6 +6,6 @@ screen to a pulsing blue and does not use the engine yet. Without Metal the scre
 - It is not in `MeitouClient.slnx`, so desktop builds do not need the iOS workload.
 - `.github/workflows/ios.yml` builds the unsigned `.ipa` (artifact `meitou-ios-unsigned`) for pushes to `ios-port` and pull requests into it.
   A sideloading tool signs it. No certificate or profile belongs in the repo or in the workflow.
-- The workload set decides the Xcode: 11.101.1 (iOS SDK 27.2.11078) takes Xcode 27.2 only. Change `TargetFramework`, the workload set and the
+- The workload set decides the Xcode: 11.0.101.1 (iOS SDK 27.2.11078) takes Xcode 27.2 only. Change `TargetFramework`, the workload set and the
   Xcode path together.
-- On a Mac: `dotnet workload install ios --version 11.101.1`, then `dotnet publish src/Meitou.iOS -c Release`.
+- On a Mac: `dotnet workload install ios --version 11.0.101.1`, then `dotnet publish src/Meitou.iOS -c Release`.
