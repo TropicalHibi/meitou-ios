@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Not in MeitouClient.slnx: it needs the iOS workload, on a Mac (docs/ios-port.md). -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-ios27.2</TargetFramework>
+    <RuntimeIdentifier>ios-arm64</RuntimeIdentifier>
+    <SupportedOSPlatformVersion>27.0</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Meitou.Ios</RootNamespace>
+    <ApplicationId>com.tropicalhibi.meitou</ApplicationId>
+    <ApplicationTitle>Meitou</ApplicationTitle>
+    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <!-- The .ipa is unsigned: the sideloading tool signs it. -->
+    <EnableCodeSigning>false</EnableCodeSigning>
+  </PropertyGroup>
+</Project>
