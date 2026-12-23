@@ -214,6 +214,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## KenshiDroid
+
+`src/Meitou.iOS/Meitou.iOS.csproj` references the game with the project settings of KenshiDroid's `android/app/KenshiDroid.csproj`, and
+`src/Meitou.iOS/Checks/GameCheck.cs` calls the game through its entry point as KenshiDroid does. KenshiDroid
+(https://github.com/udarmolota/KenshiDroid) is by udarmolota and licensed under GPL-3.0, see [LICENSE](LICENSE).
+
 ## Harmony
 
 `0Harmony.dll` (NuGet `Lib.Harmony` 3.0.0-rc.7) ships with the game for code mods (docs/modding.md). It merges MonoMod and Mono.Cecil, whose

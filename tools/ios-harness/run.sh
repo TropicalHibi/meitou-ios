@@ -5,6 +5,8 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 tools="${MEITOU_IOS_TOOLS:-$HOME/.cache/meitou-ios}"
 export DOTNET_ROOT="$tools/dotnet" PATH="$tools/dotnet:$PATH" DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+# With the Metal backend, as on a Mac.
+export MeitouMetal=true
 
 # A property change alone does not make the build trim again.
 publish() {

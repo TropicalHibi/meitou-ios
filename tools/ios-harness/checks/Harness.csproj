@@ -2,12 +2,16 @@
   <!-- The iOS app's checks as a Linux program, trimmed and precompiled the way the app is. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <!-- The game is referenced as in Meitou.iOS.csproj. -->
+    <DisableTransitiveFrameworkReferences>true</DisableTransitiveFrameworkReferences>
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
     <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>partial</TrimMode>
     <SuppressTrimAnalysisWarnings>false</SuppressTrimAnalysisWarnings>
     <PublishReadyToRun>true</PublishReadyToRun>
+    <PublishReadyToRunComposite>true</PublishReadyToRunComposite>
     <HarnessJson Condition="'$(HarnessJson)' == ''">true</HarnessJson>
     <JsonSerializerIsReflectionEnabledByDefault>$(HarnessJson)</JsonSerializerIsReflectionEnabledByDefault>
     <App>$(MSBuildThisFileDirectory)../../../src/Meitou.iOS/</App>
@@ -19,8 +23,17 @@
     <Compile Include="$(App)Checks/*.cs" Exclude="$(App)Checks/CheckRun.cs" LinkBase="App" />
     <Compile Include="$(App)ZstdLibrary.cs" LinkBase="App" />
     <TrimmerRootDescriptor Include="$(App)Trimming/KeptTypes.xml" />
+    <ProjectReference Include="../../../src/Meitou.Game/Meitou.Game.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained"
+                      UndefineProperties="RuntimeIdentifier;SelfContained" AdditionalProperties="UseAppHost=false" />
     <ProjectReference Include="../../../src/Meitou.Core/Meitou.Core.csproj" />
     <ProjectReference Include="../../../src/Meitou.Data/Meitou.Data.csproj" />
     <ProjectReference Include="../../../src/Meitou.Simulation/Meitou.Simulation.csproj" />
+  </ItemGroup>
+  <!-- Silk.NET picks its GLFW packages here but not for iOS. Silk.NET.GLFW.dll still comes, from the game's output folder, as on iOS. -->
+  <ItemGroup>
+    <PackageReference Include="Ultz.Native.GLFW" Version="3.4.0" ExcludeAssets="all" />
+    <PackageReference Include="Silk.NET.GLFW" Version="2.23.0" ExcludeAssets="all" />
+    <PackageReference Include="Silk.NET.Windowing.Glfw" Version="2.23.0" ExcludeAssets="all" />
+    <PackageReference Include="Silk.NET.Input.Glfw" Version="2.23.0" ExcludeAssets="all" />
   </ItemGroup>
 </Project>

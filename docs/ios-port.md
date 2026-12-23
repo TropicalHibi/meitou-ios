@@ -1,7 +1,8 @@
 # iOS
 
 `src/Meitou.iOS` is an iPhone app (`net11.0-ios`, arm64, iOS 27.0 or later, landscape) on .NET's own UIKit and Metal bindings. At launch it checks
-that Core, Data and Simulation work, without game files (`Checks/EngineChecks.cs`). Nothing of the game itself runs yet.
+that Core, Data, Simulation and the game's assembly work, without game files (`Checks/EngineChecks.cs`). Of the game itself only the mode that
+describes its settings runs ([The game's assembly](#the-games-assembly)).
 
 - The screen pulses blue while the checks run, then stays green (all passed) or red (one failed). Orange: no Metal, whatever the checks found.
 - The log is `meitou-ios.log` in the Files app, On My iPhone > Meitou; the launch before is in `meitou-ios-previous.log`. Each line is on disk before
@@ -14,6 +15,32 @@ that Core, Data and Simulation work, without game files (`Checks/EngineChecks.cs
 - On a Mac: `dotnet workload install ios --version 11.0.101.1`, `tools/scripts/build-zstd-ios.sh`, then
   `dotnet publish src/Meitou.iOS -c Release`.
 
+## The game's assembly
+
+`Meitou.iOS.csproj` references `Meitou.Game.csproj` as it is, and the last check calls its entry point with `--settings-schema`. The reference's
+settings and calling the entry point come from [KenshiDroid](https://github.com/udarmolota/KenshiDroid) by udarmolota (GPL-3.0).
+
+- iOS has no ASP.NET Core. **Verified** in a trimmed, precompiled Linux build: neither step needs it, and the only type that does not load is
+  `Administration.AdminSite`'s `<Command>d__15`. The check logs such types; they do not fail it.
+- `UseAppHost=false` on the reference keeps the game's desktop launcher file out of the published app.
+- Silk.NET picks SDL for iOS, which would link SDL2, CoreBluetooth and OpenGLES into the app: the project excludes its four packages.
+- The check logs the memory use before and after it: on iOS the footprint that counts against the app's limit.
+
+### Runtime settings
+
+`MeitouClient.runtimeconfig.json` is left out of the app. Its settings are **not applied on iOS**; memory settings are chosen when the game runs there.
+
+| Setting | Desktop value |
+| --- | --- |
+| `System.GC.Server` | true |
+| `System.GC.HeapCount` | 4 |
+| `System.GC.NoAffinitize` | true |
+| `System.GC.Gen0MaxBudget` | 16777216 |
+| `System.Runtime.TieredCompilation` | false |
+| `System.Runtime.TieredPGO` | false |
+| `System.Reflection.Metadata.MetadataUpdater.IsSupported` | false |
+| `System.Runtime.Serialization.EnableUnsafeBinaryFormatterSerialization` | false |
+
 ## Zstandard
 
 ZstdNet 1.6.0 has no library for iOS. `tools/scripts/build-zstd-ios.sh` builds one from the official 1.6.0 source, whose SHA-256 it checks, and
@@ -24,12 +51,36 @@ ZstdNet 1.6.0 has no library for iOS. `tools/scripts/build-zstd-ios.sh` builds o
 The .NET libraries are trimmed, Meitou's and the packages' assemblies are not (`TrimMode=partial`), and every trimming warning fails the build.
 
 - `Trimming/KeptTypes.xml` keeps the .NET types whose members the replication codecs look up by name.
-- `Trimming/SilencedWarnings.xml` hides reviewed warnings, one code in one class per entry, with the reason. An entry also hides **new** warnings of
-  that code in that class: review the whole list after every upstream sync.
+- `Trimming/SilencedWarnings.xml` hides reviewed warnings, one code in one class per entry (packages: below), with the reason. An entry also hides
+  **new** warnings of that code there: review the whole list after every upstream sync.
 - Reflection-based JSON is on (`JsonSerializerIsReflectionEnabledByDefault`): the saves use it. **Verified** in a trimmed Linux build: with it off,
   `ContainerSave` throws `InvalidOperationException` and the trimmer does not say so. The JSON check covers it.
+- **Before the first real game launch**, review `JitWarmup` and its entries: it has methods compiled ahead of use, and iOS has no JIT.
+- Before mods, review the entries of `ModHost` and `ModLoadContext`: a mod may need a .NET member that was trimmed.
+- The entries for packages hide a code in the **whole package**. Review a package's entries when its version changes and at the first use named here:
+
+| Package | Version | Codes | Acceptable while | Review at first use of |
+| --- | --- | --- | --- | --- |
+| 0Harmony (Lib.Harmony) | 3.0.0-rc.7 | 16 | nothing is patched | mods |
+| MoonSharp.Interpreter (MoonSharp) | 3.0.0-beta.1 | 7 | no Lua runs | Lua, mods |
+| Newtonsoft.Json | 13.0.1 | 11 | only DiscordRPC uses it | Discord |
+| DiscordRPC (DiscordRichPresence) | 1.6.1.70 | 2 | Discord is not used | Discord |
+| Silk.NET.OpenAL | 2.23.0 | 2 | no sound is played | sound |
+| Silk.NET.Input.Common | 2.23.0 | 1 | no input is read | input |
+| Silk.NET.Windowing.Common | 2.23.0 | 1 | Silk.NET opens no window | input |
 
 ## Confirmed on the phone
 
 **Verified** by hand on an iPhone 18 Pro, with the app that only cleared the screen (PR #5): landscape in both directions, full screen, pulsing blue,
 back from the Home Screen, lock and unlock.
+
+**Verified** on an iPhone 18 Pro, iOS 27.2.1, .NET 11.0.1, with the checks of Core, Data and Simulation (PR #8): all 8 passed.
+
+| What | Result |
+| --- | --- |
+| BC textures | supported |
+| Dynamic code | supported, not compiled |
+| Expression tree | 40 ns per call; plain C# 33 ns |
+| Generic method | 229 ns per call |
+| 288 commands | built in 69 ms |
+| Zstandard 1.6.0, JSON | passed |

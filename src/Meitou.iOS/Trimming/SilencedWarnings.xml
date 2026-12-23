@@ -1,5 +1,5 @@
-<!-- Trimming warnings hidden after review: one code in one class each. An entry also hides new warnings of that code in that class, so review
-     the list after every upstream sync (docs/ios-port.md "Trimming"). -->
+<!-- Trimming warnings hidden after review: one code in one class each, or in one package for the packages at the end. An entry also hides new
+     warnings of that code there, so review the list after every upstream sync (docs/ios-port.md "Trimming"). -->
 <linker>
   <assembly fullname="Meitou.Data">
     <!-- JSON of plain strings only, with reflection kept on. -->
@@ -145,6 +145,387 @@
       <argument>IL2072</argument>
       <property name="Scope">type</property>
       <property name="Target">T:BepuPhysics.Solver</property>
+    </attribute>
+  </assembly>
+  <assembly fullname="Meitou.Lua">
+    <!-- JSON by reflection of our own types, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Lua.LuaJson</property>
+    </attribute>
+  </assembly>
+  <assembly fullname="MeitouClient">
+    <!-- JSON by reflection of our own types, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Game.DevTools.Agents.AgentChannel</property>
+    </attribute>
+    <!-- JSON by reflection of our own types, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Game.DevTools.Agents.AgentGraphics</property>
+    </attribute>
+    <!-- JSON by reflection of our own types, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Game.DevTools.Agents.AgentLatency</property>
+    </attribute>
+    <!-- JSON by reflection of our own types, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Game.DevTools.Agents.AgentOrders</property>
+    </attribute>
+    <!-- JSON by reflection of our own types, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Game.DevTools.Agents.AgentPlay</property>
+    </attribute>
+    <!-- JSON by reflection of our own types, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Game.DevTools.Agents.AgentWorld</property>
+    </attribute>
+    <!-- JSON by reflection of our own types, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Game.DevTools.Benchmark.BenchmarkSpec</property>
+    </attribute>
+    <!-- JSON by reflection of our own types, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Game.DevTools.DevConsoleHost</property>
+    </attribute>
+    <!-- JSON by reflection of our own types, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Game.DevTools.SweepFile</property>
+    </attribute>
+    <!-- JSON by reflection of our own types, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Game.Host.HardwareProbe</property>
+    </attribute>
+    <!-- REVIEW BEFORE THE FIRST REAL GAME LAUNCH: iOS has no JIT to warm up. Lists types and methods; a trimmed one is only not listed. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Game.Host.JitWarmup</property>
+    </attribute>
+    <!-- REVIEW BEFORE THE FIRST REAL GAME LAUNCH: iOS has no JIT to warm up. Lists types and methods; a trimmed one is only not listed. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2065</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Game.Host.JitWarmup</property>
+    </attribute>
+    <!-- JSON by reflection of our own types, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Game.Host.Photo.PhotoPresets</property>
+    </attribute>
+    <!-- JSON by reflection of our own types, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Game.Host.UserConfig</property>
+    </attribute>
+    <!-- JSON by reflection of our own types, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Game.Rendering.Bench.BenchResult</property>
+    </attribute>
+    <!-- JSON by reflection of our own types, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Game.Rendering.Frame.Cinema</property>
+    </attribute>
+    <!-- JSON by reflection of our own types, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Game.Title.WorldSettingsProfiles</property>
+    </attribute>
+    <!-- JSON by reflection of our own types, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Game.Ui.Hud.HudLayoutConfig</property>
+    </attribute>
+    <!-- Loads code mods, which the app does not do yet. REVIEW BEFORE MODS: one may need a .NET member that was trimmed. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Modding.ModHost</property>
+    </attribute>
+    <!-- Loads code mods, which the app does not do yet. REVIEW BEFORE MODS: one may need a .NET member that was trimmed. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2075</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Modding.ModHost</property>
+    </attribute>
+    <!-- Loads code mods, which the app does not do yet. REVIEW BEFORE MODS: one may need a .NET member that was trimmed. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2072</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Modding.ModHost</property>
+    </attribute>
+    <!-- Loads code mods, which the app does not do yet. REVIEW BEFORE MODS: one may need a .NET member that was trimmed. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Modding.ModLoadContext</property>
+    </attribute>
+  </assembly>
+  <!-- Packages: one code in a whole package per entry. Each package's version, why it is acceptable and what calls for a new review are in
+       docs/ios-port.md "Trimming". -->
+  <assembly fullname="0Harmony">
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2050</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2055</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2057</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2060</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2062</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2065</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2067</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2070</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2072</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2075</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2080</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2087</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2090</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2091</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2111</argument>
+      <property name="Scope">module</property>
+    </attribute>
+  </assembly>
+  <assembly fullname="DiscordRPC">
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2070</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2075</argument>
+      <property name="Scope">module</property>
+    </attribute>
+  </assembly>
+  <assembly fullname="MoonSharp.Interpreter">
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2055</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2060</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2067</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2070</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2072</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2075</argument>
+      <property name="Scope">module</property>
+    </attribute>
+  </assembly>
+  <assembly fullname="Newtonsoft.Json">
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2046</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2055</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2057</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2060</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2067</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2070</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2072</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2075</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2077</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2080</argument>
+      <property name="Scope">module</property>
+    </attribute>
+  </assembly>
+  <assembly fullname="Silk.NET.Input.Common">
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2072</argument>
+      <property name="Scope">module</property>
+    </attribute>
+  </assembly>
+  <assembly fullname="Silk.NET.OpenAL">
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2087</argument>
+      <property name="Scope">module</property>
+    </attribute>
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2090</argument>
+      <property name="Scope">module</property>
+    </attribute>
+  </assembly>
+  <assembly fullname="Silk.NET.Windowing.Common">
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2072</argument>
+      <property name="Scope">module</property>
     </attribute>
   </assembly>
 </linker>
