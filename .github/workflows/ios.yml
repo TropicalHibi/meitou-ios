@@ -38,6 +38,9 @@ jobs:
       - name: Install the iOS workload
         run: dotnet workload install ios --version 11.0.101.1
 
+      - name: Build Zstandard
+        run: tools/scripts/build-zstd-ios.sh
+
       - name: Build Release
         run: dotnet publish "$PROJECT" -c Release -warnaserror -o "$RUNNER_TEMP/ipa"
 
@@ -49,10 +52,11 @@ jobs:
           find . -type f -exec ls -l {} + | awk '{print $5, $9}'
           plutil -p Info.plist
           test "$(lipo -archs "$(plutil -extract CFBundleExecutable raw Info.plist)")" = arm64
+          test "$(lipo -archs Frameworks/libzstd.framework/libzstd)" = arm64
           test ! -e embedded.mobileprovision
           test ! -e _CodeSignature
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: meitou-ios-unsigned
           path: ${{ runner.temp }}/ipa/*.ipa
@@ -62,4 +66,4 @@ jobs:
       - name: Report runtime and trimming
         run: >-
           dotnet msbuild "$PROJECT" -p:Configuration=Release -p:_IsPublishing=true -t:_ComputeFrameworkVariables
-          -getProperty:_XamarinRuntime,UseMonoRuntime,PublishAot,UseInterpreter,MtouchInterpreter,PublishReadyToRun,PublishReadyToRunComposite,PublishTrimmed,TrimMode,MtouchLink,_LinkMode
+          -getProperty:_XamarinRuntime,UseMonoRuntime,PublishAot,UseInterpreter,MtouchInterpreter,PublishReadyToRun,PublishReadyToRunComposite,PublishTrimmed,TrimMode,MtouchLink,_LinkMode,JsonSerializerIsReflectionEnabledByDefault

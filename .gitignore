@@ -530,3 +530,5 @@ launchSettings.json
 
 # Native libraries built for older macOS releases
 macos-runtime/
+# Native libraries built for iOS (tools/scripts/build-zstd-ios.sh)
+ios-runtime/

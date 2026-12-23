@@ -1,0 +1,150 @@
+<!-- Trimming warnings hidden after review: one code in one class each. An entry also hides new warnings of that code in that class, so review
+     the list after every upstream sync (docs/ios-port.md "Trimming"). -->
+<linker>
+  <assembly fullname="Meitou.Data">
+    <!-- JSON of plain strings only, with reflection kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Data.Ui.PotTemplate</property>
+    </attribute>
+  </assembly>
+  <assembly fullname="Meitou.Simulation">
+    <!-- JSON of our own records, which are not trimmed; reflection is kept on and the JSON check runs it. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Simulation.Locks.ContainerSave</property>
+    </attribute>
+    <!-- JSON of our own records, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Simulation.Replication.Hub.ModerationFile</property>
+    </attribute>
+    <!-- Looks up a property of a mod's settings object; mods are not trimmed. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2075</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Modding.ModSetting</property>
+    </attribute>
+    <!-- Lists the properties of a mod's settings object; mods are not trimmed. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2075</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Modding.ModSettingsGroup</property>
+    </attribute>
+    <!-- Lists the command types of our own assembly, which is not trimmed. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Simulation.Replication.CommandWire</property>
+    </attribute>
+    <!-- Nullable members, kept by KeptTypes.xml, and a property of our own reader. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Simulation.Replication.RecordCodecs</property>
+    </attribute>
+    <!-- Creates one of our own records, which are not trimmed. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2072</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Simulation.Replication.RecordCodecs</property>
+    </attribute>
+    <!-- Methods of our own codecs, and the interfaces of collections kept by KeptTypes.xml. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2075</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Simulation.Replication.RecordCodecs</property>
+    </attribute>
+    <!-- Fields of our own records, and the interfaces of collections kept by KeptTypes.xml. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2075</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Simulation.Replication.RecordShapeReader</property>
+    </attribute>
+    <!-- Members and constructors of our own records, which are not trimmed. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2080</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Simulation.Replication.RecordShapeReader</property>
+    </attribute>
+    <!-- A generic method closed over a value type, which needs no constructor kept. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2071</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Simulation.Replication.WireCodecBuilder</property>
+    </attribute>
+    <!-- Fields of vectors and quaternions, kept by KeptTypes.xml. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Simulation.Replication.WireLeaves</property>
+    </attribute>
+    <!-- Constructors of vectors and quaternions, kept by KeptTypes.xml. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2070</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Simulation.Replication.WireLeaves</property>
+    </attribute>
+    <!-- A generic method closed over an enum, which needs no constructor kept. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2071</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Simulation.Replication.WireLeaves</property>
+    </attribute>
+    <!-- Methods of our own reader and writer, which are not trimmed. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2075</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Simulation.Replication.WireLeaves</property>
+    </attribute>
+    <!-- Generic methods of our own, closed over our own types. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2060</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Simulation.Replication.WirePolymorphism</property>
+    </attribute>
+    <!-- Constructors and interfaces of collections kept by KeptTypes.xml. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2070</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Simulation.Replication.WireSequences</property>
+    </attribute>
+    <!-- Creates collections kept by KeptTypes.xml. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2087</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Simulation.Replication.WireSequences</property>
+    </attribute>
+  </assembly>
+  <assembly fullname="BepuPhysics">
+    <!-- Creates types of its own assembly, which is not trimmed. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2072</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:BepuPhysics.Solver</property>
+    </attribute>
+  </assembly>
+</linker>

@@ -4,7 +4,8 @@ using Metal;
 namespace Meitou.Ios;
 
 /// <summary>
-/// Clears a Metal layer to a blue that slowly pulses, so that a running app can be told from a frozen one.
+/// Clears a Metal layer: to a blue that slowly pulses while the checks run, so that a running app can be told from a frozen one, then to their
+/// result.
 /// </summary>
 internal sealed class ClearRenderer(CAMetalLayer layer, IMTLCommandQueue queue)
 {
@@ -12,6 +13,11 @@ internal sealed class ClearRenderer(CAMetalLayer layer, IMTLCommandQueue queue)
     /// Seconds from one brightest moment to the next.
     /// </summary>
     private const double PulseSeconds = 4;
+
+    /// <summary>
+    /// Whether the checks passed; null while they run.
+    /// </summary>
+    public bool? Result { get; set; }
 
     /// <summary>
     /// Submits one frame, for the given display time in seconds. A refresh without a free drawable is skipped.
@@ -42,8 +48,10 @@ internal sealed class ClearRenderer(CAMetalLayer layer, IMTLCommandQueue queue)
     /// <summary>
     /// The clear colour at a time in seconds.
     /// </summary>
-    private static MTLClearColor ColorAt(double time)
+    private MTLClearColor ColorAt(double time)
     {
+        if (Result is { } passed) return passed ? new MTLClearColor(0, 0.6, 0.2, 1) : new MTLClearColor(0.8, 0, 0, 1);
+
         double pulse = 0.5 + (0.5 * Math.Cos(time * Math.Tau / PulseSeconds));
 
         return new MTLClearColor(0.05, 0.15 + (0.15 * pulse), 0.35 + (0.6 * pulse), 1);
