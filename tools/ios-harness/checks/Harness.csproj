@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The iOS app's checks as a Linux program, trimmed and precompiled the way the app is. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <SuppressTrimAnalysisWarnings>false</SuppressTrimAnalysisWarnings>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <HarnessJson Condition="'$(HarnessJson)' == ''">true</HarnessJson>
+    <JsonSerializerIsReflectionEnabledByDefault>$(HarnessJson)</JsonSerializerIsReflectionEnabledByDefault>
+    <App>$(MSBuildThisFileDirectory)../../../src/Meitou.iOS/</App>
+    <!-- HarnessSilenced=false shows every warning, the reviewed ones too. -->
+    <_ExtraTrimmerArgs Condition="'$(HarnessSilenced)' != 'false'">$(_ExtraTrimmerArgs) --link-attributes "$(App)Trimming/SilencedWarnings.xml"</_ExtraTrimmerArgs>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="Foundation" />
+    <Compile Include="$(App)Checks/*.cs" Exclude="$(App)Checks/CheckRun.cs" LinkBase="App" />
+    <Compile Include="$(App)ZstdLibrary.cs" LinkBase="App" />
+    <TrimmerRootDescriptor Include="$(App)Trimming/KeptTypes.xml" />
+    <ProjectReference Include="../../../src/Meitou.Core/Meitou.Core.csproj" />
+    <ProjectReference Include="../../../src/Meitou.Data/Meitou.Data.csproj" />
+    <ProjectReference Include="../../../src/Meitou.Simulation/Meitou.Simulation.csproj" />
+  </ItemGroup>
+</Project>

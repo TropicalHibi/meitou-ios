@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles all of the iOS app's code against Microsoft's iOS reference assembly. Finds compile errors only; nothing here can run. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Platform checks need the real iOS target; nfloat is an alias the iOS SDK normally adds. -->
+    <NoWarn>$(NoWarn);CA1416;CA1422;CS8981</NoWarn>
+    <App>$(MSBuildThisFileDirectory)../../../src/Meitou.iOS/</App>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="Foundation" />
+    <Using Include="UIKit" />
+    <Using Include="CoreGraphics" />
+    <Using Include="System.Runtime.InteropServices.NFloat" Alias="nfloat" />
+    <Compile Include="$(App)**/*.cs" Exclude="$(App)bin/**;$(App)obj/**" LinkBase="App" />
+    <Reference Include="$(IosReference)" />
+    <ProjectReference Include="../../../src/Meitou.Core/Meitou.Core.csproj" />
+    <ProjectReference Include="../../../src/Meitou.Data/Meitou.Data.csproj" />
+    <ProjectReference Include="../../../src/Meitou.Simulation/Meitou.Simulation.csproj" />
+  </ItemGroup>
+</Project>
