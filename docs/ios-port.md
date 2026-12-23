@@ -19,6 +19,16 @@ that Core, Data and Simulation work, without game files (`Checks/EngineChecks.cs
 ZstdNet 1.6.0 has no library for iOS. `tools/scripts/build-zstd-ios.sh` builds one from the official 1.6.0 source, whose SHA-256 it checks, and
 `ZstdLibrary` points ZstdNet at it. **Verified**: the Linux library in the ZstdNet 1.6.0 package reports 1.6.0 (`ZSTD_versionString`).
 
+## Trimming
+
+The .NET libraries are trimmed, Meitou's and the packages' assemblies are not (`TrimMode=partial`), and every trimming warning fails the build.
+
+- `Trimming/KeptTypes.xml` keeps the .NET types whose members the replication codecs look up by name.
+- `Trimming/SilencedWarnings.xml` hides reviewed warnings, one code in one class per entry, with the reason. An entry also hides **new** warnings of
+  that code in that class: review the whole list after every upstream sync.
+- Reflection-based JSON is on (`JsonSerializerIsReflectionEnabledByDefault`): the saves use it. **Verified** in a trimmed Linux build: with it off,
+  `ContainerSave` throws `InvalidOperationException` and the trimmer does not say so. The JSON check covers it.
+
 ## Confirmed on the phone
 
 **Verified** by hand on an iPhone 18 Pro, with the app that only cleared the screen (PR #5): landscape in both directions, full screen, pulsing blue,

@@ -45,10 +45,11 @@ internal static class LibraryChecks
     /// <summary>
     /// A mod of one record with a value in several of its tables.
     /// </summary>
-    private static FcsFile SampleMod()
+    public static FcsFile SampleMod()
     {
         FcsRecord record = new() { RecordType = FcsRecordType.Item, Name = "Check item", StringId = "1-check.mod", ByteSize = 1 };
         record.Ints["value"] = -42;
+        record.Ints["stackable"] = 5;
         record.Floats["weight"] = 1.25f;
         record.Bools["trade"] = true;
         record.Strings["description"] = "Größe, 大きさ";

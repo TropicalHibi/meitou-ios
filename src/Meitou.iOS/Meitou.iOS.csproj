@@ -12,11 +12,18 @@
     <ApplicationVersion>1</ApplicationVersion>
     <!-- The .ipa is unsigned: the sideloading tool signs it. -->
     <EnableCodeSigning>false</EnableCodeSigning>
+    <!-- Trimming turns this off by default in .NET, and the silenced JSON warnings would hide that. -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <!-- Hides the reviewed trimming warnings, one code in one class each (docs/ios-port.md "Trimming"). -->
+    <_ExtraTrimmerArgs>$(_ExtraTrimmerArgs) --link-attributes "$(MSBuildThisFileDirectory)Trimming/SilencedWarnings.xml"</_ExtraTrimmerArgs>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Meitou.Core\Meitou.Core.csproj" />
     <ProjectReference Include="..\Meitou.Data\Meitou.Data.csproj" />
     <ProjectReference Include="..\Meitou.Simulation\Meitou.Simulation.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <TrimmerRootDescriptor Include="Trimming/KeptTypes.xml" />
   </ItemGroup>
   <!-- ZstdNet ships no library for iOS (docs/ios-port.md). -->
   <PropertyGroup>

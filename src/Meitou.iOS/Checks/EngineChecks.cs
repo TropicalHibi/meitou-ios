@@ -19,6 +19,7 @@ internal static class EngineChecks
         ("Simulation codec", ReplicationChecks.Codec),
         ("Simulation commands", ReplicationChecks.Commands),
         ("Zstd", ReplicationChecks.Zstd),
+        ("JSON", JsonCheck.Container),
     ];
 
     /// <summary>

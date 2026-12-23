@@ -89,7 +89,7 @@ internal static class DynamicCodeChecks
     /// <summary>
     /// Uses <typeparamref name="T"/> as a value, in an array and in a comparison.
     /// </summary>
-    private static string Describe<T>(T value) where T : struct
+    private static string Describe<T>(T value)
     {
         T[] pair = [value, value];
         return typeof(T).Name + " " + pair.Length + " " + EqualityComparer<T>.Default.Equals(pair[0], pair[1]);
