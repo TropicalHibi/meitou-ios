@@ -312,16 +312,6 @@
       <property name="Target">T:Meitou.Modding.ModLoadContext</property>
     </attribute>
   </assembly>
-  <assembly fullname="Microsoft.Data.Sqlite">
-    <!-- CAUSE UNCONFIRMED: the first Mac build only said that this package warns. IL2111 here is a guess: the package hides it itself, in
-         GetSchemaTable, which the game does not call. If a build shows another SQLite warning, remove this entry. -->
-    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
-      <argument>Trimming</argument>
-      <argument>IL2111</argument>
-      <property name="Scope">type</property>
-      <property name="Target">T:Microsoft.Data.Sqlite.SqliteDataReader</property>
-    </attribute>
-  </assembly>
   <!-- Packages: one code in a whole package per entry. Each package's version, why it is acceptable and what calls for a new review are in
        docs/ios-port.md "Trimming". -->
   <assembly fullname="0Harmony">

@@ -44,6 +44,13 @@ jobs:
       - name: Build Release
         run: dotnet publish "$PROJECT" -c Release -warnaserror -o "$RUNNER_TEMP/ipa"
 
+      # Before the checks, so that a failure in them fails the run but still leaves the .ipa.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: meitou-ios-unsigned
+          path: ${{ runner.temp }}/ipa/*.ipa
+          if-no-files-found: error
+
       - name: Check the .ipa
         run: |
           mkdir "$RUNNER_TEMP/check"
@@ -69,21 +76,14 @@ jobs:
           test -z "$unwanted"
           find . -type f -print0 | while IFS= read -r -d '' file; do
             if ! file -b "$file" | grep -q Mach-O; then continue; fi
-            platform="$(xcrun vtool -show-build "$file" | awk '$1 == "platform" { print $2 }' | sort -u)"
+            platform="$(xcrun vtool -show-build "$file" | awk '$1 == "platform" { print toupper($2) }' | sort -u)"
             echo "$file: $platform"
             if [ "$platform" != IOS ]; then exit 1; fi
           done
           executable="$(plutil -extract CFBundleExecutable raw Info.plist)"
           otool -L "$executable"
-          if grep -q SDL_ "$executable"; then echo "SDL is linked in."; exit 1; fi
+          if LC_ALL=C grep -q SDL_ "$executable"; then echo "SDL is linked in."; exit 1; fi
 
-      - uses: actions/upload-artifact@v7
-        with:
-          name: meitou-ios-unsigned
-          path: ${{ runner.temp }}/ipa/*.ipa
-          if-no-files-found: error
-
-      # After the upload, so that a failure here fails the run but still leaves the .ipa.
       - name: Report runtime and trimming
         run: >-
           dotnet msbuild "$PROJECT" -p:Configuration=Release -p:_IsPublishing=true -t:_ComputeFrameworkVariables

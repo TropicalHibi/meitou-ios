@@ -8,6 +8,7 @@ Checks the iOS app (`src/Meitou.iOS`) on Linux, without a Mac, before a push use
 ./run.sh checks            # the app's own checks, trimmed and precompiled like the app; exit code 0: all passed
 ./run.sh checks false      # the same with reflection-based JSON off: the JSON check must fail
 ./run.sh warnings          # every trimming warning, those of Trimming/SilencedWarnings.xml too (592, of which 505 inside packages)
+./run.sh unused            # the entries of Trimming/SilencedWarnings.xml that hide nothing any more; run it after each upstream sync
 ```
 
 - Everything goes into `~/.cache/meitou-ios`, or `$MEITOU_IOS_TOOLS`. Needs gcc, curl, unzip and access to builds.dotnet.microsoft.com,
@@ -17,6 +18,6 @@ Checks the iOS app (`src/Meitou.iOS`) on Linux, without a Mac, before a push use
   the list. A warning that comes from the iOS build of a library still shows only on a Mac.
 - The game is referenced as in the app, with the Metal backend compiled in and without Silk.NET's GLFW packages, which iOS does not get.
 - `checks` fails on any trimming warning that is not silenced, as the Mac build does.
-- `checks` and `warnings` share their output folders: don't run them at the same time in one checkout.
+- `checks`, `warnings` and `unused` share their output folders: don't run them at the same time in one checkout.
 - Not covered: running without a JIT, signing, the real iOS build and `tools/scripts/build-zstd-ios.sh`. Only a Mac run and the phone show those.
 - Pinned versions and hashes are in `setup.sh`; change them with `.github/workflows/ios.yml` and `tools/scripts/build-zstd-ios.sh`.

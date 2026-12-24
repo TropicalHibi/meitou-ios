@@ -52,11 +52,12 @@ The .NET libraries are trimmed, Meitou's and the packages' assemblies are not (`
 
 - `Trimming/KeptTypes.xml` keeps the .NET types whose members the replication codecs look up by name, and three attributes that code reads and the
   iOS SDK would remove (`TrimAttributes.LinkDescription.xml`, `DebuggerSupport=false`).
-- `Trimming/Trimming.props` prints every warning inside packages, and turns `System.Data.DataSet.XmlSerializationIsSupported` off. That is .NET's
-  default for a trimmed app, but the iOS SDK sets `PublishTrimmed` too late for it.
-- The entry for `Microsoft.Data.Sqlite` (11.0.0) is a guess: the Mac build named only the package. If another SQLite warning shows, remove the entry.
+- `Trimming/Trimming.props` prints every warning inside packages, and restores two of .NET's defaults for a trimmed app that the iOS SDK misses because
+  it sets `PublishTrimmed` too late: `System.Data.DataSet.XmlSerializationIsSupported` off, and IL2121 (a silencing that is not needed) off.
+  **Verified** on the Mac build: without the second, `Microsoft.Data.Sqlite` 11.0.0 alone gives two IL2121.
 - `Trimming/SilencedWarnings.xml` hides reviewed warnings, one code in one class per entry (packages: below), with the reason. An entry also hides
-  **new** warnings of that code there: review the whole list after every upstream sync.
+  **new** warnings of that code there: review the whole list after every upstream sync, and remove the entries that `run.sh unused` of
+  [the harness](../tools/ios-harness/README.md) lists.
 - Reflection-based JSON is on (`JsonSerializerIsReflectionEnabledByDefault`): the saves use it. **Verified** in a trimmed Linux build: with it off,
   `ContainerSave` throws `InvalidOperationException` and the trimmer does not say so. The JSON check covers it.
 - **Before the first real game launch**, review `JitWarmup` and its entries: it has methods compiled ahead of use, and iOS has no JIT.

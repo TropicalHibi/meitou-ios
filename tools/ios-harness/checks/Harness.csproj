@@ -28,11 +28,16 @@
          Trimming.props below has the last word. -->
     <_DataSetXmlSerializationSupport>true</_DataSetXmlSerializationSupport>
     <_DefaultValueAttributeSupport>true</_DefaultValueAttributeSupport>
+    <_TrimmerShowRedundantSuppressions>true</_TrimmerShowRedundantSuppressions>
     <_DesignerHostSupport>true</_DesignerHostSupport>
     <!-- HarnessSilenced=false shows every warning, the reviewed ones too. -->
     <_ExtraTrimmerArgs Condition="'$(HarnessSilenced)' != 'false'">$(_ExtraTrimmerArgs) --link-attributes "$(App)Trimming/SilencedWarnings.xml"</_ExtraTrimmerArgs>
   </PropertyGroup>
   <Import Project="$(App)Trimming/Trimming.props" />
+  <!-- HarnessUnused=true shows each silencing that is not needed. -->
+  <PropertyGroup Condition="'$(HarnessUnused)' == 'true'">
+    <NoWarn>$(NoWarn.Replace(';IL2121', ''))</NoWarn>
+  </PropertyGroup>
   <ItemGroup>
     <!-- Turns the iOS SDK's attribute list on. -->
     <RuntimeHostConfigurationOption Include="ObjCRuntime.AggressiveAttributeTrimming" Value="true" Trim="true" />
