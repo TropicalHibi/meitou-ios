@@ -24,6 +24,8 @@ settings and calling the entry point come from [KenshiDroid](https://github.com/
   `Administration.AdminSite`'s `<Command>d__15`. The check logs such types; they do not fail it.
 - `UseAppHost=false` on the reference keeps the game's desktop launcher file out of the published app.
 - Silk.NET picks SDL for iOS, which would link SDL2, CoreBluetooth and OpenGLES into the app: the project excludes its four packages.
+- Silk.NET.Vulkan 2.23.0's iOS version imports 234 functions from `__Internal`, which the iOS SDK has the linker require (**Verified** in
+  `dotnet-linker`'s `ListExportedSymbols`). The project leaves it out; the game's own `Silk.NET.Vulkan.dll`, which loads Vulkan at run time, still goes in.
 - The check logs the memory use before and after it: on iOS the footprint that counts against the app's limit.
 
 ### Runtime settings

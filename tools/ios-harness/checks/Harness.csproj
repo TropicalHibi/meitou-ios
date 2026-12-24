@@ -57,7 +57,8 @@
     <PackageReference Include="Silk.NET.GLFW" Version="2.23.0" ExcludeAssets="all" />
     <PackageReference Include="Silk.NET.Windowing.Glfw" Version="2.23.0" ExcludeAssets="all" />
     <PackageReference Include="Silk.NET.Input.Glfw" Version="2.23.0" ExcludeAssets="all" />
-    <!-- As in the app: no FreeType library, only the game's FreeTypeSharp.dll. -->
+    <!-- As in the app: only the game's own FreeTypeSharp.dll and Silk.NET.Vulkan.dll. -->
     <PackageReference Include="FreeTypeSharp" Version="3.1.0" ExcludeAssets="all" />
+    <PackageReference Include="Silk.NET.Vulkan" Version="2.23.0" ExcludeAssets="all" />
   </ItemGroup>
 </Project>
