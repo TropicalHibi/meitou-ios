@@ -1,7 +1,11 @@
-<!-- .NET types whose members Simulation's codecs look up by name, which the trimmer cannot see (docs/ios-port.md "Trimming"). -->
+<!-- .NET types the trimmer must keep (docs/ios-port.md "Trimming"): attributes that code reads and the iOS SDK would remove from the app, and types
+     whose members Simulation's codecs look up by name, which the trimmer cannot see. -->
 <linker>
   <assembly fullname="System.Collections" preserve="all" />
   <assembly fullname="System.Private.CoreLib">
+    <type fullname="System.Diagnostics.DebuggableAttribute" preserve="all" />
+    <type fullname="System.ObsoleteAttribute" preserve="all" />
+    <type fullname="System.Reflection.AssemblyMetadataAttribute" preserve="all" />
     <type fullname="System.Nullable`1" preserve="all" />
     <type fullname="System.Numerics.Vector2" preserve="all" />
     <type fullname="System.Numerics.Vector3" preserve="all" />

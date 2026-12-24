@@ -1,0 +1,9 @@
+<Project>
+  <!-- Trimming settings of the app, shared with its Linux harness (docs/ios-port.md "Trimming"). -->
+  <PropertyGroup>
+    <!-- Every trimming warning is printed, also those inside packages; by default the build gives one IL2104 per package. -->
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <!-- System.Data.DataSet.XmlSerializationIsSupported: off in every trimmed .NET app, but the iOS SDK turns trimming on too late for that default. -->
+    <_DataSetXmlSerializationSupport>false</_DataSetXmlSerializationSupport>
+  </PropertyGroup>
+</Project>

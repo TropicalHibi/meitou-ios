@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Not in MeitouClient.slnx: it needs the iOS workload, on a Mac (docs/ios-port.md). -->
+  <Import Project="Trimming/Trimming.props" />
   <PropertyGroup>
     <TargetFramework>net11.0-ios27.2</TargetFramework>
     <RuntimeIdentifier>ios-arm64</RuntimeIdentifier>

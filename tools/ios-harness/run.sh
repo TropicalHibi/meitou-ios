@@ -11,7 +11,8 @@ export MeitouMetal=true
 # A property change alone does not make the build trim again.
 publish() {
   rm -rf "$here/checks/bin" "$here/checks/obj"
-  dotnet publish "$here/checks/Harness.csproj" -c Release -o "$here/checks/bin/app" "$@"
+  dotnet publish "$here/checks/Harness.csproj" -c Release -o "$here/checks/bin/app" \
+    "-p:IosTrimAttributes=$tools/ios-ref/TrimAttributes.LinkDescription.xml" "$@"
 }
 
 case "${1:-}" in
