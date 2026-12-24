@@ -1,3 +1,11 @@
+> **Unofficial iOS port, early work in progress.** This is a fork of
+> [MeitouClient](https://github.com/VlcekM/MeitouClient) that aims to run
+> it on iPhone. **It isn't playable yet:** so far it only runs engine
+> checks. It needs your own copy of Kenshi and includes no game files.
+> Not affiliated with Lo-Fi Games or the MeitouClient team. Please don't
+> report iOS problems to them. Status and build steps:
+> [docs/ios-port.md](docs/ios-port.md).
+
 <p align="center">
   <img src="assets/branding/header.png" alt="MeitouClient" width="100%">
 </p>
