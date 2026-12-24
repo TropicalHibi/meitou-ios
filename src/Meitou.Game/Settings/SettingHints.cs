@@ -40,6 +40,7 @@ static class SettingHints
         "Upscaler sharpness" => "Sharpen the image after resolution reconstruction.",
         "DLSS preset" => "The DLSS model. Default picks by render scale; L and M ghost less than K and cost more.",
         "FSR version" => "Which FSR runs. Auto picks FSR 4 on AMD graphics cards that run it, else FSR 3.1.",
+        "FSR 4 variant" => "Which FSR 4.1.2 network runs. Auto lets the library choose; forcing a network only works with the fsr4up-vk library on Linux.",
         "Object draw distance" => "Maximum distance at which objects remain visible.",
         "Character draw distance" => "How far away characters are drawn (the game's NPC View Range).",
         "Landmark distance" => "Keep large wrecks, towers and landmarks visible farther away.",
@@ -176,6 +177,7 @@ static class SettingHints
         "Rock smoothing (tessellation)" => "Round off the flat facets of rocks and cliffs up close.",
         WorldFrame.SimpleTerrainSwitch => "Faster ground for weak graphics: one biome and two texture layers a pixel, no bump detail. "
             + "Blends between biomes show harder edges.",
+        WorldFrame.SimpleShadowsSwitch => "Faster shadows for weak graphics: 4 samples a pixel instead of 12. Edges are smooth instead of grainy.",
         "Character levels" => "Use generated simpler meshes for distant characters.",
         "Item icons" => "Draw inventory item icons supersampled, without jagged edges.",
         "Blood cells" => "Draw blood on every terrain cell within decal range, not only the 8 nearest.",
@@ -196,6 +198,8 @@ static class SettingHints
         WorldFrame.MaterialPolishSwitch => "Armour plates shine as bare metal wherever they have any gloss. Off: dull, painted or rusty plate "
             + "stays dull. An armour a mod gives its own metalness keeps it.",
         WorldFrame.MaterialBeadsSwitch => "Drops of water stand on wet skin, leather and metal, in the rain and after a swim.",
+        WorldFrame.HairFittingSwitch =>
+            "Fit hair procedurally under open hats, crowns and hoods instead of hiding it completely; full helmets still hide hair.",
         WorldFrame.WetWorldSwitch => "Rain shows on the world: water runs down walls, drops stand on metal and stone, puddles gather on the ground. "
             + "Off: as the original.",
         WorldFrame.TracedGrassSwitch => "Grass casts ray-traced shadows on the ground: the larger part of the traced shadows' cost in grassland.",

@@ -410,7 +410,7 @@ static class ClanMembership
 
     /// <summary>
     /// Whether <paramref name="target"/> can take <paramref name="count"/> characters of a player who joins it: within its character cap with that
-    /// player as a member, and within its squad limit once they are split into squads.
+    /// player as a member, and within its squad limit once they are split into squads (<see cref="SquadManagement.SquadsInUse"/>).
     /// </summary>
     static bool HasRoomFor(World world, PopulationData data, PlayerFaction target, int count)
     {
@@ -422,7 +422,7 @@ static class ClanMembership
 
         int size = Math.Max(1, SquadManagement.SquadSizeCap(world, data.Bodies.MaxSquadSize));
         int squads = (count + size - 1) / size;
-        return SquadManagement.LedSquads(world, target).Count + squads <= SquadManagement.MaxSquadsCap(world, data.Bodies.MaxSquads);
+        return SquadManagement.SquadsInUse(world, target) + squads <= SquadManagement.MaxSquadsCap(world, data.Bodies.MaxSquads);
     }
 
     /// <summary>
@@ -475,7 +475,7 @@ static class ClanMembership
         int squadSize = SquadManagement.SquadSizeCap(world, data.Bodies.MaxSquadSize);
         int room = Math.Max(0, SquadManagement.HeadCap(world, target, data.Bodies.MaxFactionSize) - SquadManagement.CappedHeads(world, target));
         int offset = 0;
-        while (offset < movers.Count && room > 0 && SquadManagement.LedSquads(world, target).Count < squadCap)
+        while (offset < movers.Count && room > 0 && SquadManagement.SquadsInUse(world, target) < squadCap)
         {
             int take = Math.Min(movers.Count - offset, Math.Min(room, squadSize));
             if (take <= 0) break;
@@ -510,7 +510,7 @@ static class ClanMembership
     /// </summary>
     internal static List<CharacterId> Admitted(World world, PopulationData data, PlayerFaction target, List<CharacterId> movers)
     {
-        if (movers.Count == 0 || SquadManagement.LedSquads(world, target).Count >= SquadManagement.MaxSquadsCap(world, data.Bodies.MaxSquads)) return [];
+        if (movers.Count == 0 || SquadManagement.SquadsInUse(world, target) >= SquadManagement.MaxSquadsCap(world, data.Bodies.MaxSquads)) return [];
 
         int room = SquadManagement.HeadCap(world, target, data.Bodies.MaxFactionSize) - SquadManagement.CappedHeads(world, target);
         return [.. movers.Take(Math.Clamp(room, 0, SquadManagement.SquadSizeCap(world, data.Bodies.MaxSquadSize)))];
@@ -657,13 +657,13 @@ static class ClanMembership
     /// count for a squad delegated to current members: it goes with them (<see cref="OfflineDepartures"/>). True for a character of no human faction,
     /// which nobody leaves alone.
     /// </summary>
-    internal static bool Attended(World world, CharacterCold cold, bool readyOnly = false)
+    internal static bool Attended(World world, CharacterCold cold, bool readyOnly = false, PlayerSeat? excluding = null)
     {
         if (world.Players.OfCharacter(cold) is not { } faction) return true;
 
         foreach (var seat in world.Players.Seats)
         {
-            if (seat.Faction != faction || !IsPlayed(world, seat)) continue;
+            if (seat == excluding || seat.Faction != faction || !IsPlayed(world, seat)) continue;
             if (readyOnly && seat.LoadingView is not null) continue;
             if (Commands(world, seat, cold.SquadId)) return true;
         }

@@ -396,10 +396,21 @@ sealed class WorldObjects : IDisposable
     /// </summary>
     IEnumerable<BuildingPlacement> FixedIn(ZoneCoordinate zone)
     {
+        if (TerrainEditLayer.Shared.Maps.ClearsBuildings(zone)) return [];
         var list = _buildingsByZone.GetValueOrDefault(zone);
         if (list is null) return [];
         var gone = _cleared;
         return gone.Count == 0 ? list : list.Where(b => !gone.Contains(b.Key));
+    }
+
+    /// <summary>
+    /// Invalidates floor listings for zones whose <c>MapKind.Clear</c> flags changed.
+    /// </summary>
+    internal void InvalidateClearedZones(IReadOnlyCollection<ZoneCoordinate> zones)
+    {
+        if (zones.Count == 0) return;
+        _placementVersion++;
+        _featureFloors?.Invalidate(zones);
     }
 
     /// <summary>
@@ -445,6 +456,7 @@ sealed class WorldObjects : IDisposable
     /// </summary>
     internal FeatureFloor[] FeatureFloorsOf(ZoneCoordinate zone)
     {
+        if (TerrainEditLayer.Shared.Maps.ClearsFeatures(zone)) return [];
         int index = zone.Y * WorldLayout.ZoneCount + zone.X;
         if (_interiorCollisions is not { } collisions || index >= Features.Zones.Count) return [];
 
@@ -530,23 +542,28 @@ sealed class WorldObjects : IDisposable
             if (state is not null && state.GetBool("destroyed")) continue;
             bool incomplete = state is not null && state.Bools.TryGetValue("is complete", out bool complete) && !complete;
             bool sounds = !incomplete && record.GetReferences("sounds").Count > 0;
-            var layouts = new List<GameRecord>(2);
+            var layouts = new List<(GameRecord Layout, bool Exterior)>(2);
             foreach (bool exterior in (ReadOnlySpan<bool>)[true, false])
                 if (b.LayoutName(state, exterior) is { Length: > 0 } layoutName && Layouts.Find(record, layoutName, exterior) is { } layout)
-                    layouts.Add(layout);
+                    layouts.Add((layout, exterior));
             if (!sounds && layouts.Count == 0) continue;
             float y = b.WorldY ?? map.HeightAt(b.Position.X, b.Position.Z) + b.Position.Y;
             var position = new Vector3(b.Position.X, y, b.Position.Z);
             string key = b.Key;
             if (sounds && BuildingEmitters.For(Database, record, key, position, b.Rotation) is { } emitter) result.Add(emitter);
-            foreach (var layout in layouts)
+            foreach (var (layout, exterior) in layouts)
+            {
+                // Keyed as the town's contents name the object (Lay's piece id), so its machine finds its emitter.
+                int index = 0;
                 foreach (var item in Layouts.Items(layout, b))
                 {
+                    string piece = exterior ? $"{key}/exterior/{index}" : $"{key}/{index}";
+                    index++;
                     if (item.Building.GetReferences("sounds").Count == 0) continue;
                     var (at, rotation) = BuildingLayouts.Place(position, b.Rotation, item);
-                    if (BuildingEmitters.For(Database, item.Building, $"{key}/{item.InstanceId}", at, rotation) is { } furniture)
-                        result.Add(furniture);
+                    if (BuildingEmitters.For(Database, item.Building, piece, at, rotation) is { } furniture) result.Add(furniture);
                 }
+            }
         }
 
         // The map features' emitters: every sounds entry, hidden features too (FUN_14039c070 checks neither).
@@ -593,7 +610,8 @@ sealed class WorldObjects : IDisposable
     public ZoneObjects BuildZone(ZoneCoordinate zone)
     {
         if (_staged is not null) return _staged.GetValueOrDefault(zone) ?? new() { Zone = zone };
-        return Lay(zone, BuildingPlacements.Overlay(FixedIn(zone), RuntimeIn(zone)), withFeatures: true);
+        return Lay(zone, BuildingPlacements.Overlay(FixedIn(zone), RuntimeIn(zone)),
+            withFeatures: !TerrainEditLayer.Shared.Maps.ClearsFeatures(zone));
     }
 
     /// <summary>

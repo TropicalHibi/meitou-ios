@@ -160,6 +160,16 @@ public sealed unsafe class MarkerRenderer : IDisposable
     internal readonly ChristmasModels Models;
 
     /// <summary>
+    /// Weathered surfaces use a separate program so ordinary markers never sample the material texture.
+    /// </summary>
+    readonly ChristmasMaterial _material;
+
+    /// <summary>
+    /// Single procedural draw for map-wide snow.
+    /// </summary>
+    readonly ChristmasSnow _snow;
+
+    /// <summary>
     /// Optional decorations for the current host.
     /// </summary>
     internal ChristmasScene? Christmas;
@@ -274,6 +284,8 @@ public sealed unsafe class MarkerRenderer : IDisposable
     MarkerRenderer(IGpuContext gpu, ChristmasModels models, float[] data, (int, int) marker, (int, int) arrow, (int, int) ring, (int, int) sphere)
     {
         Models = models;
+        _material = new ChristmasMaterial(gpu, models);
+        _snow = new ChristmasSnow(gpu);
         this._gpu = gpu;
         this._marker = marker;
         this._arrow = arrow;
@@ -319,7 +331,7 @@ public sealed unsafe class MarkerRenderer : IDisposable
         var arrow = Append(data, find, "arrow.mesh", 1);
         var ring = Append(data, find, "rotate.mesh", 1);
         var sphere = Append(data, find, "unit_sphere.mesh", BlueNodeScale);
-        var models = new ChristmasModels(data);
+        var models = new ChristmasModels(data, find);
         return new MarkerRenderer(gpu, models, [.. data], marker, arrow, ring, sphere);
     }
 
@@ -368,7 +380,8 @@ public sealed unsafe class MarkerRenderer : IDisposable
     /// <summary>
     /// Whether anything is to be drawn this frame.
     /// </summary>
-    public bool Active => Christmas?.Draws.Count > 0 || Strength > 0 && _marker.Count > 0 || (Arrows.Length > 0 || GhostArrows.Length > 0) && _arrow.Count > 0
+    public bool Active => Christmas?.SnowTime != null || Christmas?.Draws.Count > 0
+        || Strength > 0 && _marker.Count > 0 || (Arrows.Length > 0 || GhostArrows.Length > 0) && _arrow.Count > 0
         || Rotation && _ring.Count > 0 || BlueNodes.Length > 0 && _sphere.Count > 0;
 
     /// <summary>
@@ -399,7 +412,13 @@ public sealed unsafe class MarkerRenderer : IDisposable
         _program.Set(_viewProjection, in vp);
         _program.Set(_sun, sunDirection);
         _program.Set(_depthScale, renderWidth / (float)width, renderHeight / (float)height);
-        _program.Bind(_sceneDepth, new SampledTexture(Nearest(), sceneDepthTexture.View()));
+        var depth = new SampledTexture(Nearest(), sceneDepthTexture.View());
+        _program.Bind(_sceneDepth, depth);
+        if (Christmas is { Draws.Count: > 0 })
+            _material.Frame(vp, sunDirection, depth, renderWidth / (float)width, renderHeight / (float)height);
+        if (Christmas?.SnowTime is { } time)
+            _snow.Frame(vp, camera.Eye, depth, renderWidth / (float)width, renderHeight / (float)height, time, width, height);
+
         for (int pass = 0; pass < 2; pass++) RecordPass(cmd, t, camera, arrows, hidden: pass == 1);
         cmd.EndRendering();
         cmd.Order();
@@ -440,16 +459,24 @@ public sealed unsafe class MarkerRenderer : IDisposable
             compare: DepthConvention.SceneCompare, blend: Premultiplied, depthClamp: _gpu.DepthClamp, front: FrontFaceDirection.Ccw);
         _program.Set(_hiddenPass, hidden ? 1 : 0);
         state.Record(cmd, t);
-        cmd.BindPipeline(_segment.Get(state, t.Formats, _vertexSource));
         _bindings[0] = new GpuBufferBinding(_vertices.Handle, 0);
         _bindings[1] = new GpuBufferBinding(_vertices.Handle, 12);
         cmd.BindVertexBuffers(0, _bindings);
-        if (!hidden && Christmas is { } scene)
+        if (!hidden && Christmas is { Draws.Count: > 0 } scene)
         {
+            cmd.BindPipeline(_material.Segment.Get(state, t.Formats, _vertexSource));
             foreach (var draw in scene.Draws)
                 foreach (var surface in draw.Mesh)
-                    Draw(cmd, (surface.First, surface.Count), draw.At - eye, draw.Turn, surface.Paint, .36f);
+                    _material.Draw(cmd, surface, draw.At - eye, draw.Turn);
         }
+
+        if (!hidden && Christmas?.SnowTime != null)
+        {
+            cmd.BindPipeline(_snow.Segment.Get(state, t.Formats, null));
+            _snow.Draw(cmd);
+        }
+
+        cmd.BindPipeline(_segment.Get(state, t.Formats, _vertexSource));
 
         if (Strength > 0 && _marker.Count > 0)
         {
@@ -570,6 +597,8 @@ public sealed unsafe class MarkerRenderer : IDisposable
         if (_resolved != _msColour) _resolved?.Dispose();
         _msColour?.Dispose();
         _msDepth?.Dispose();
+        _material.Dispose();
+        _snow.Dispose();
         _program.Dispose();
         _composite.Dispose();
     }

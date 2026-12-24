@@ -105,7 +105,7 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
         /// The listener's hearing cooldowns and alarms, in target slot order (null: none); written by its own partition only, or by
         /// <see cref="Alarm"/> in a serial phase.
         /// </summary>
-        public List<HeardPair>? Heard;
+        public HeardPairs? Heard;
         /// <summary>
         /// The characters its last look saw, for its squad's shared sightings (<see cref="SharedSightings.Pass"/>; null: none yet); written by its
         /// own partition only.
@@ -399,7 +399,7 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
     /// when it sneaks, else below 0.
     /// </summary>
     static bool Hears(World world, CharacterTable table, int listener, int target, float stealth, ulong roll, EffectBuffer effects,
-        ref List<HeardPair>? heard, out bool xpCheck)
+        ref HeardPairs? heard, out bool xpCheck)
     {
         xpCheck = false;
         ref readonly var me = ref table.Previous[listener];
@@ -417,7 +417,7 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
         float place = tc is null ? 1 : HearPlace(world, listener, target, me.Position, other.Position, combat, out sure);
         if (!(place > 0)) return false;
 
-        int k = FindHeard(heard, target, other.Generation);
+        int k = heard?.Find(target, other.Generation) ?? -1;
         var pair = k >= 0 ? heard![k] : new HeardPair { Target = target, Generation = other.Generation, Checked = -1 };
         if (pair.Checked >= 0 && world.Tick - pair.Checked < CooldownTicks(world)) return pair.Heard;
 
@@ -429,7 +429,7 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
         pair.Heard = Roll(world, table, listener, target, stealth, roll, effects, d2, speed, place, sure, world.Tick < pair.AlarmUntil, xpGate,
             out xpCheck);
         if (k >= 0) heard![k] = pair;
-        else AddHeard(ref heard, pair);
+        else (heard ??= new HeardPairs()).Add(pair);
 
         return pair.Heard;
     }
@@ -519,83 +519,13 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
     public const float AlarmSeconds = 5, AlarmHearing = 2;
 
     /// <summary>
-    /// A listener's hearing memory of one target: the tick of its last full check (-1: none), its answer, and the tick its alarm runs out.
-    /// </summary>
-    struct HeardPair
-    {
-        /// <summary>
-        /// The heard character's slot and generation.
-        /// </summary>
-        public int Target, Generation;
-        /// <summary>
-        /// The tick of the last full check (-1: none) and the tick the alarm runs out.
-        /// </summary>
-        public long Checked, AlarmUntil;
-        /// <summary>
-        /// The last full check's answer.
-        /// </summary>
-        public bool Heard;
-    }
-
-    /// <summary>
     /// Drops expired pairs. Keep small buffers for the next hearing check and release larger ones when empty.
     /// </summary>
-    static List<HeardPair>? PruneHeard(List<HeardPair> heard, World world)
+    static HeardPairs? PruneHeard(HeardPairs heard, World world)
     {
-        long cooldown = CooldownTicks(world);
-        var prev = world.Characters.Previous;
-
-        for (int k = heard.Count - 1; k >= 0; k--)
-        {
-            var x = heard[k];
-
-            if (!prev[x.Target].Alive || prev[x.Target].Generation != x.Generation
-                || (x.Checked < 0 || world.Tick - x.Checked >= cooldown) && world.Tick >= x.AlarmUntil)
-            {
-                heard.RemoveAt(k);
-            }
-        }
+        heard.Prune(world, CooldownTicks(world));
 
         return heard.Count > 0 || heard.Capacity <= 16 ? heard : null;
-    }
-
-    /// <summary>
-    /// The pair of <paramref name="target"/> (its generation) in the listener's list, kept in target slot order; -1 when none.
-    /// </summary>
-    static int FindHeard(List<HeardPair>? heard, int target, int generation)
-    {
-        if (heard is null) return -1;
-
-        int k = HeardBound(heard, target);
-        return k < heard.Count && heard[k].Target == target && heard[k].Generation == generation ? k : -1;
-    }
-
-    /// <summary>
-    /// The first pair at or after <paramref name="target"/> in the slot-ordered list (binary search).
-    /// </summary>
-    static int HeardBound(List<HeardPair> heard, int target)
-    {
-        int lo = 0, hi = heard.Count;
-
-        while (lo < hi)
-        {
-            int mid = (lo + hi) >> 1;
-            if (heard[mid].Target < target) lo = mid + 1;
-            else hi = mid;
-        }
-
-        return lo;
-    }
-
-    /// <summary>
-    /// Puts a new pair in slot order, over a stale one of the same slot.
-    /// </summary>
-    static void AddHeard(ref List<HeardPair>? heard, in HeardPair pair)
-    {
-        heard ??= [];
-        int k = HeardBound(heard, pair.Target);
-        if (k < heard.Count && heard[k].Target == pair.Target) heard[k] = pair;
-        else heard.Insert(k, pair);
     }
 
     /// <summary>
@@ -615,9 +545,9 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
 
         ref var heard = ref _slots[listener.Slot].Heard;
         long until = world.Tick + (long)MathF.Round(AlarmSeconds / world.TickSeconds);
-        int k = FindHeard(heard, target.Slot, target.Generation);
+        int k = heard?.Find(target.Slot, target.Generation) ?? -1;
         if (k >= 0) heard![k] = heard[k] with { AlarmUntil = until };
-        else AddHeard(ref heard, new HeardPair { Target = target.Slot, Generation = target.Generation, Checked = -1, AlarmUntil = until });
+        else (heard ??= new HeardPairs()).Add(new HeardPair { Target = target.Slot, Generation = target.Generation, Checked = -1, AlarmUntil = until });
 
         Notice(world, listener, target);
     }
@@ -865,7 +795,7 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
         /// <summary>
         /// The looker's hearing memory (<see cref="Slot.Heard"/>), written during the look and stored back after it.
         /// </summary>
-        public List<HeardPair>? Heard;
+        public HeardPairs? Heard;
         /// <summary>
         /// The sneakers seen this look (the thread's list; null for a forced sense).
         /// </summary>
@@ -2075,11 +2005,12 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
         // The sighting hooks of the assault packages (passing-by assault FUN_1402903c0, occupation FUN_140286c40, the war assault FUN_14028a3f0)
         // tag each sensed enemy with squad memory 4; the tag has no expiry and the package's end does not clear it. Their "in view" gate
         // (Character +0x1a9) is treated as always true: the simulation does not depend on the camera (engine choice).
-        if (s.War.IsSet && WarEnemy(ref s, c, at))
-            fx.Emit(s.Self, slot, TagEffect, Dialogue.MemoryTag.TempEnemy);
-
-        if (s.War.IsSet && (WarEnemy(ref s, c, at) || AssaultSensed(ref s, e, c, at)))
-            fx.Emit(s.Self, slot, AssaultTargetEffect, 0);
+        if (s.War.IsSet)
+        {
+            bool enemy = WarEnemy(ref s, c, at);
+            if (enemy) fx.Emit(s.Self, slot, TagEffect, Dialogue.MemoryTag.TempEnemy);
+            if (enemy || AssaultSensed(ref s, e, c, at)) fx.Emit(s.Self, slot, AssaultTargetEffect, 0);
+        }
 
         if (s.Employer >= 0 && c.Faction == s.Employer)
             fx.Emit(s.Self, slot, TagEffect, Dialogue.MemoryTag.TempAlly);
@@ -2092,7 +2023,7 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
     static bool AssaultSensed(ref Scan s, in SenseEntry e, CharacterCold c, Vector3 at) =>
         (e.Tags & (SenseTag.Enemy | SenseTag.Ko)) == SenseTag.Enemy && c.Medical is { Dead: false, Incapacitated: false }
             && CharacterFacts.PostureZero(c)
-        && s.Towns is { } towns && !AiSystem.TownAt(towns, s.World, at).IsNone;
+        && s.Towns is { } towns && !AiSystem.HeldStatusTown(towns, s.World, c, at).IsNone;
 
     /// <summary>
     /// Whether the package sensing hooks run for a sensed character (<c>FUN_140859680</c>, <b>Verified</b>): when the listener or the target is in
@@ -2523,7 +2454,7 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
 
     /// <summary>
     /// 34 ATTACK_TROUBLE_MAKERS, "Law enforcer" (finder <c>FUN_14099baa0</c>, <b>Verified</b>; docs/game/ai-tasks.md "Combat goals"): nothing while
-    /// the looker is in no town (its current town). Pass 1, the entries of its senses tagged ENEMY and not KO (seen or heard or not): one in the same
+    /// the looker is in no town (its current town, <see cref="AiSystem.HeldStatusTown(Population.PopulationData, World, CharacterCold, Vector3)"/>). Pass 1, the entries of its senses tagged ENEMY and not KO (seen or heard or not): one in the same
     /// town whose current goal intends aggression (status +0xac, <see cref="Ai.TaskAggression.OfGoal"/>) or that its squad tagged AGGRESSOR. Pass 2,
     /// the entries tagged NEUTRAL and not KO: not law enforcement, trader or diplomat; military only when its squad's town is not this one and its
     /// faction does not own it (the town's resident factions are <b>Unknown</b>: the owner stands in); in the same town; not a slaver; intending
@@ -2537,7 +2468,7 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
 
         var table = world.Characters;
         var prev = table.Previous;
-        var town = AiSystem.TownAt(towns, world, prev[slot].Position);
+        var town = AiSystem.HeldStatusTown(towns, world, cold, prev[slot].Position);
         if (town.IsNone) return CharacterId.None;
 
         int owner = towns.FactionOfSite(town.Site);
@@ -2573,7 +2504,7 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
             }
             else if (!intends && !aggressor) continue;
 
-            if (AiSystem.TownAt(towns, world, prev[t].Position) != town || PursuitSystem.PathImpossible(cold, id, world.Tick))
+            if (AiSystem.HeldStatusTown(towns, world, c, prev[t].Position) != town || PursuitSystem.PathImpossible(cold, id, world.Tick))
                 continue;
 
             float d2 = Vector3.DistanceSquared(prev[t].Position, scan.Eye);
@@ -2644,7 +2575,7 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
     /// </summary>
     internal bool Innocent(World world, int l, CharacterCold looker, CharacterCold attacker, int v, CharacterCold victim)
     {
-        if (victim.NpcClass is FundamentalType.Slaver or FundamentalType.Bandit || victim.Bounties?.AmountFor(looker.Faction) >= 1
+        if (victim.NpcClass is FundamentalType.Slaver or FundamentalType.Bandit || Crime.CrimeSystem.BountyWith(world, v, looker.Faction) >= 1
             || victim.Pending is not null)
         {
             return false;
@@ -2839,7 +2770,7 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
 
         if (s.Towns is not { } towns) return true;
 
-        var town = AiSystem.TownAt(towns, s.World, at);
+        var town = AiSystem.HeldStatusTown(towns, s.World, c, at);
         return town.IsNone || town == war.Town;
     }
 
@@ -3565,7 +3496,7 @@ public sealed class AggroSystem(FactionRelations relations, AggroSettings? setti
 
         if (s.Heard is { Count: > 0 } heard)   // only while a listener remembers a hearing check or an alarm
         {
-            foreach (var h in heard)
+            foreach (var h in heard.InOrder())
             {
                 hasher.Add(h.Target);
                 hasher.Add(h.Generation);

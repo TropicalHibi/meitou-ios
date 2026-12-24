@@ -7,7 +7,7 @@
   // #region Definitions
 
   /** Quality tiers in their order; legacy kit data uses "baseline". */
-  const TIERS = ["low", "medium", "high", "ultra", "extreme", "baseline"];
+  const TIERS = ["potato", "low", "medium", "high", "ultra", "extreme", "baseline"];
 
   /** Scenarios in their order and names; the old kit's two (version 0) have names of their own. Others sort after, by id. */
   const SCENARIOS = { bases: "Bases", "shark-flyby": "Shark flyby", "stress-base": "Stress base" };
@@ -62,6 +62,11 @@
    * The legacy kit (benchmark version 0) is always the last item.
    */
   const RANGES = [
+    { bench: 1, since: "0.47.0" },
+    { bench: 1, since: "0.42.0" },
+    { bench: 1, since: "0.39.1" },
+    { bench: 1, since: "0.36.0" },
+    { bench: 1, since: "0.35.0" },
     { bench: 1, since: "0.32.0" },
     { bench: 1, since: "0.30.2" },
     { bench: 1, since: "0.30.0" },

@@ -452,6 +452,10 @@ public sealed class CharacterCold
     /// </summary>
     public int SpliceEnd { get; set; }
     /// <summary>
+    /// The point on the leg past <see cref="SpliceEnd"/> the splice goes to; null: it goes to the point <see cref="SpliceEnd"/> itself.
+    /// </summary>
+    public Vector3? SpliceTo { get; set; }
+    /// <summary>
     /// The goal the splice was asked for (see <see cref="SplicePath"/>).
     /// </summary>
     public Vector2 SpliceGoal { get; set; }
@@ -1066,6 +1070,12 @@ public sealed class CharacterCold
             Mark(ColdColumn.InCombat);
         }
     }
+
+    /// <summary>
+    /// The world tick when this character last left combat or was directly targeted in a fight (<see cref="long.MinValue"/>: never). Used by
+    /// <see cref="Population.OfflineDepartures"/> for the combat logout timer. Not saved, not hashed.
+    /// </summary>
+    internal long CombatEndedTick = long.MinValue;
 
     /// <summary>
     /// The status byte <c>+0x114</c> ("ordered", docs/game/economy.md 11.6): set on an attacker by the assault booking of an ordered attack
@@ -2021,7 +2031,21 @@ public sealed class CharacterCold
     /// <see cref="Crime.ArrestSystem"/> before the status tests (<see cref="Freed"/>, the slave escape). Runtime only, not saved and not hashed: none
     /// at load (whether the original's is set before a loaded character's first update is <b>Unknown</b>).
     /// </summary>
-    public CampaignTown StatusTown { get; set; } = CampaignTown.None;
+    public CampaignTown StatusTown
+    {
+        get;
+        set
+        {
+            field = value;
+            StatusTownWritten = true;
+        }
+    } = CampaignTown.None;
+
+    /// <summary>
+    /// Whether <see cref="StatusTown"/> was written since the character was made or loaded: its none then means in no town, not one still to work
+    /// out (<see cref="Ai.AiSystem.HeldStatusTown(Population.PopulationData, World, CharacterCold, Vector3)"/>). Runtime only.
+    /// </summary>
+    internal bool StatusTownWritten { get; private set; }
 
     /// <summary>
     /// The backing store of <see cref="SlaveState"/>.
@@ -2065,7 +2089,8 @@ public sealed class CharacterCold
     /// <summary>
     /// The last character whose melee blow left this one knocked out or dead (Character <c>+0x2c0</c>, written only by the melee take-hit
     /// <c>FUN_1404394f0</c>, <b>Verified</b>; the bolt hit <c>FUN_140439c90</c> has no write to it). Read by a slave's escape as its savior
-    /// (<see cref="Kidnap.SlaveEscape"/>). Not saved; hashed while set.
+    /// (<see cref="Kidnap.SlaveEscape"/>) and by a death no blow dealt as its killer (<see cref="Combat.CombatSystem.Died"/>).
+    /// Not saved; hashed while set.
     /// </summary>
     public CharacterId DefeatedBy { get; set; } = CharacterId.None;
 
@@ -2952,6 +2977,21 @@ public sealed class CharacterTable
     }
 
     /// <summary>
+    /// The last tick's state of the slots 0..HighWater-1, writable only in serial <see cref="WorldShift"/>.
+    /// </summary>
+    internal Span<CharacterHot> PreviousMutable => _previous.AsSpan(0, _highWater);
+
+    /// <summary>
+    /// Refreshes gathered <see cref="HotColumns"/> and invalidates cached placement stamps after <see cref="WorldShift"/>
+    /// updates <see cref="PreviousMutable"/>.
+    /// </summary>
+    internal void NoteWorldShifted()
+    {
+        if (_inTick) _columns.Gather(Previous);
+        PlaceVersion++;
+    }
+
+    /// <summary>
     /// The last tick's state of the slots 0..HighWater-1.
     /// </summary>
     public ReadOnlySpan<CharacterHot> Previous => _previous.AsSpan(0, _highWater);
@@ -3218,6 +3258,11 @@ public sealed class CharacterTable
         (_previous, _next) = (_next, _previous);
         _inTick = false;
     }
+
+    /// <summary>
+    /// Copies <paramref name="slot"/> from the next buffer to the previous buffer outside a tick (for load-time adjustments before tick 1).
+    /// </summary>
+    internal void SyncPrevious(int slot) => _previous[slot] = _next[slot];
 
     /// <summary>
     /// Adds a character; call only from the serial phases (inputs, commit, slow world) or before the first tick. The slot is the

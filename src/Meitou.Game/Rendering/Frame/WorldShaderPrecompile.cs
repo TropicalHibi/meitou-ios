@@ -52,6 +52,7 @@ static class WorldShaderPrecompile
         LeanLighting.ProbesIdle = LeanLighting.Enabled && probesIdle;
         LeanLighting.Active = LeanLighting.Enabled && probesIdle && world.Shadow is not { Enabled: true };
         LeanLighting.ShadowMeitou = LeanLighting.Enabled && world.Shadow is { Enabled: true } s ? s.Meitou : null;
+        LeanLighting.SimpleShadows = world.Shadow is { Enabled: true, Meitou: false, SimpleFilter: true };
         LeanLighting.NoWetWorld = LeanLighting.Enabled && world.Surfaces is not { WetWorld: true };
     }
 
@@ -108,6 +109,9 @@ static class WorldShaderPrecompile
                 native.Add((fvs, FoliageShaders.MeshFragmentNative(true, true, groundBlend: false, lighting)));
             }
 
+            if (LeanLighting.FilterMode is var filter && filter != LightingMode.Full)
+                native.Add((FoliageGrassShaders.GrassVertexGpu(), FoliageGrassShaders.GrassFragmentGpu(filter)));
+
             string ivs = ImpostorShaders.VertexNative();
             LightingMode impostorLighting = LeanLighting.ModeFor(usesWetWorld: false);
             native.Add((ivs, ImpostorShaders.FragmentNative(impostorLighting)));
@@ -121,14 +125,20 @@ static class WorldShaderPrecompile
             LightingMode charLighting = LeanLighting.ModeFor(usesWetWorld: false);
             string cvs = CharacterShaders.Vertex();
             bool lateDepth = gpu.Shaders.DiscardNeedsLateDepth;
-            AddCharacterFragment(native, cvs, charLighting, lateDepth, fb);
-            if (lateDepth) AddCharacterFragment(native, cvs, charLighting, lateDepth: false, fb);
+            AddCharacterFragment(native, cvs, charLighting, lateDepth, earlyDepth: false, fb);
+            if (CharacterPrepass.Enabled)
+            {
+                // What the main view draws after its prepass (CharacterRenderer.ColourProg).
+                AddCharacterFragment(native, cvs, charLighting, lateDepth: false, earlyDepth: !lateDepth, fb);
+                native.Add((cvs, CharacterShaders.PrepassFragment()));
+            }
 
             if (gpu is GpuContext)
             {
                 string rfs = GiResolveShaders.WithAlbedo(CharacterVisibilityShaders.ResolveFragment(charLighting), inShader: true);
                 if (fb) rfs = TextureFeedback.EnableShader(rfs, earlyDepth: false);
                 native.Add((CharacterVisibilityShaders.ResolveVertex(), rfs));
+                native.Add((CharacterVisibilityShaders.ResolveVertex(), CharacterVisibilityShaders.MotionFragment()));
             }
         }
     }
@@ -137,11 +147,11 @@ static class WorldShaderPrecompile
     /// Appends one world character colour fragment variant (and its feedback twin when <paramref name="feedback"/> is enabled) to
     /// <paramref name="native"/>.
     /// </summary>
-    static void AddCharacterFragment(List<(string, string)> native, string vertex, LightingMode lighting, bool lateDepth, bool feedback)
+    static void AddCharacterFragment(List<(string, string)> native, string vertex, LightingMode lighting, bool lateDepth, bool earlyDepth,
+        bool feedback)
     {
-        string fs = GiResolveShaders.WithAlbedo(LeanLighting.Define(CharacterShaders.Fragment(lateDepth, worldOnly: true), lighting), inShader: true);
-        native.Add((vertex, fs));
-        if (feedback) native.Add((vertex, TextureFeedback.EnableShader(fs, earlyDepth: false)));
+        native.Add((vertex, CharacterRenderer.ColourFragment(lighting, lateDepth, feedback: false, worldOnly: true, earlyDepth)));
+        if (feedback) native.Add((vertex, CharacterRenderer.ColourFragment(lighting, lateDepth, feedback: true, worldOnly: true, earlyDepth)));
     }
 
     /// <summary>

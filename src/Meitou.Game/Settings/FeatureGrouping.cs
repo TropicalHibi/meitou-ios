@@ -30,14 +30,14 @@ sealed class FeatureGrouping(SettingsMenu menu)
     [
         // Display
         new("Upscaling", WorldFrame.UpscalerSliders[0], [WorldFrame.UpscalerSliders[1], WorldFrame.UpscalerSliders[2], WorldFrame.DlssPresetSlider,
-            WorldFrame.FsrVersionSlider, WorldFrame.SmaaQualitySlider]),
+            WorldFrame.FsrVersionSlider, WorldFrame.Fsr4VariantSlider, WorldFrame.SmaaQualitySlider]),
         new("HDR output", "hdr", ["hdrPaperNits", "hdrPeakNits"]),
 
         // Lighting: the shadows first (the sun's switch heads them; the lamps' and the contact shadows are inside)
         new("Shadows", WorldFrame.SunShadowsChoice, [SettingsMenu.TechniqueKey(WorldFrame.SunShadowsChoice), WorldFrame.TracedGrassSwitch,
             "Light through grass", WorldFrame.SunSizeSlider,
             WorldFrame.ShadowDistanceSlider, WorldFrame.ShadowMapSlider, WorldFrame.ShadowFilterSlider, WorldFrame.ShadowCascadesSlider,
-            "Contact shadows", "Moving shadows", "Lamp shadows"]),
+            WorldFrame.SimpleShadowsSwitch, "Contact shadows", "Moving shadows", "Lamp shadows"]),
         new("Soft grazing sun", "Soft grazing sun", []),
         new("PBR highlights", "PBR highlights", []),
         new("Linear lighting", "Linear lighting", []),
@@ -98,6 +98,7 @@ sealed class FeatureGrouping(SettingsMenu menu)
         new(SkinGroup, "Skin", []),
         new("Advanced materials", "Advanced materials", [WorldFrame.MaterialHairSwitch, WorldFrame.MaterialClothSwitch, WorldFrame.MaterialSkinSwitch,
             WorldFrame.MaterialEyesSwitch, WorldFrame.MaterialMetalSwitch, WorldFrame.MaterialPolishSwitch, WorldFrame.MaterialBeadsSwitch]),
+        new(WorldFrame.HairFittingSwitch, WorldFrame.HairFittingSwitch, []),
         new("Blood on weapons and gear", "Blood on weapons and gear", []),
         new("Blood cells", "Blood cells", []),
         new("Blood on surfaces", "Blood on surfaces", []),

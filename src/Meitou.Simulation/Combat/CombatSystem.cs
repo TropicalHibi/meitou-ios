@@ -1,4 +1,5 @@
 using System.Numerics;
+using Meitou.Data;
 using Meitou.Data.Gameplay;
 using Meitou.Data.Gameplay.Ai;
 using Meitou.Data.Gameplay.Bodies;
@@ -28,7 +29,7 @@ namespace Meitou.Simulation.Combat;
 /// Everything random is a function of (seed, character, kind, counter) so the result does not depend on the thread count. Stats, bodies and gear
 /// change only here in the commit and in the owner's own Act (the medical tick); other characters only read the <see cref="CombatSlot"/> copy.
 /// </summary>
-public sealed partial class CombatSystem : ITickSystem, IStateHashed, ITaskOwner, ITaskHandler, IOrderOwner
+public sealed partial class CombatSystem : ITickSystem, IStateHashed, ITaskOwner, ITaskHandler, IOrderOwner, ICharacterDeathObserver
 {
     /// <summary>
     /// The <see cref="Effect.Kind"/> of a blow: <c>Arg</c> is the blow (1 or 2) and <c>Amount</c> the attacker's attack number.
@@ -110,6 +111,10 @@ public sealed partial class CombatSystem : ITickSystem, IStateHashed, ITaskOwner
     /// The entries the alerts put on the engaged lists (<see cref="PushAlerted"/>).
     /// </summary>
     readonly AlertedAttackers _alerted = new();
+    /// <summary>
+    /// Who holds each character's attack slots.
+    /// </summary>
+    readonly AttackSlotTable _attackSlots = new();
 
     #region Configuration
 
@@ -166,6 +171,11 @@ public sealed partial class CombatSystem : ITickSystem, IStateHashed, ITaskOwner
     /// <c>FUN_1406661d0</c>, <b>Verified</b>), clamped to 1..<see cref="MaxAttackSlots"/> as the original's <c>CombatClass</c> constructor does.
     /// </summary>
     public void UseAttackSlots(int? slots) => AttackSlots = Math.Clamp(slots ?? _combat.MaxNumAttackSlots, 1, MaxAttackSlots);
+
+    /// <summary>
+    /// What <see cref="UseAttackSlots"/> takes for null under the game data <paramref name="db"/>: its CONSTANTS <c>max num attack slots</c>, clamped.
+    /// </summary>
+    public static int LoadedAttackSlots(GameDatabase db) => Math.Clamp(CombatConstants.FromDatabase(db).MaxNumAttackSlots, 1, MaxAttackSlots);
 
     /// <summary>
     /// Stuck bolts kept in the world per bolt mesh (the settings' <c>harpoonLimit</c>, <see cref="CombatOptions.StuckLimit"/>): past it the one that
@@ -442,6 +452,7 @@ public sealed partial class CombatSystem : ITickSystem, IStateHashed, ITaskOwner
 
         hasher.Add(_log.Count);
         _alerted.Hash(ref hasher);
+        _attackSlots.Hash(ref hasher);
         _projectiles.Hash(ref hasher);
         _turretManning.Hash(ref hasher);
         _modMoves?.Hash(ref hasher);
@@ -468,6 +479,7 @@ public sealed partial class CombatSystem : ITickSystem, IStateHashed, ITaskOwner
 
             _read[i] = CombatSlot.Fresh(generation);
             _zones.Clear(i);
+            _attackSlots.Forget(i);
             changed = true;
         }
 
@@ -915,7 +927,9 @@ public sealed partial class CombatSystem : ITickSystem, IStateHashed, ITaskOwner
         bool picked = request.Row is TaskType.FocusedMeleeAttack or TaskType.UnprovokedFocusedMeleeAttack;
         bool between = _scheduledTick == world.Tick && _swappedTick != world.Tick;
         ref var s = ref (between ? ref _write[a] : ref _read[a]);
+        bool kept = cold.InCombat && (!s.Picked && !picked || s.Picked && picked && s.TaskSlot == t && s.TaskGeneration == target.Generation);
         StartSlot(world, cold, ref s, t, target.Generation, picked, now);
+        if (!kept) _attackSlots.Release(table.IdOf(a), TimedSlots(world, a), CharacterId.None);   // the start empties its slots (FUN_1406659b0 mode 0)
         if (between) _read[a] = s;
         _indexedTick = -1;
 
@@ -945,6 +959,7 @@ public sealed partial class CombatSystem : ITickSystem, IStateHashed, ITaskOwner
             s.NextBlow = 0;
             s.ReactTech = -1;
             s.Engaged = false;
+            s.Approaching = false;
             s.LastTech = -1;
             s.PauseUntil = Math.Max(s.PauseUntil, now + dead);
             s.ReadyTick = Math.Max(s.ReadyTick, s.PauseUntil);
@@ -966,6 +981,7 @@ public sealed partial class CombatSystem : ITickSystem, IStateHashed, ITaskOwner
         if (s.TargetSlot != t || s.TargetGeneration != generation)
         {
             s.Engaged = false;
+            s.Approaching = false;
             s.LastTech = -1;
         }
 
@@ -987,7 +1003,7 @@ public sealed partial class CombatSystem : ITickSystem, IStateHashed, ITaskOwner
 
     /// <summary>
     /// The end of the fight task (<c>Character::endCombatMode</c>, <c>FUN_1406659b0</c> mode 2), from any serial phase: the target, swing and
-    /// reaction dropped in both state arrays, remaining dead-time stored, then <see cref="EndFight(CharacterTable, int)"/>.
+    /// reaction dropped in both state arrays, remaining dead-time stored, then <see cref="EndFight(CharacterTable, int, long)"/>.
     /// </summary>
     internal void Disengage(World world, CharacterId id)
     {
@@ -1040,7 +1056,7 @@ public sealed partial class CombatSystem : ITickSystem, IStateHashed, ITaskOwner
             _indexedTick = -1;
         }
 
-        EndFight(table, slot);
+        EndFight(table, slot, world.Tick);
 
         static void Drop(ref CombatSlot s, int dead)
         {
@@ -1050,6 +1066,7 @@ public sealed partial class CombatSystem : ITickSystem, IStateHashed, ITaskOwner
             s.NextBlow = 0;
             s.ReactTech = -1;
             s.Engaged = false;
+            s.Approaching = false;
             s.Picked = false;
             s.DeadTicks = dead;
         }
@@ -1094,22 +1111,24 @@ public sealed partial class CombatSystem : ITickSystem, IStateHashed, ITaskOwner
     /// it is out of it, by a new <see cref="CombatSlot.ListEpoch"/> the fighters read (<see cref="CombatSlot.JoinedEpoch"/>); they keep their target
     /// and ask again.
     /// </summary>
-    static void EndFight(CharacterTable table, int slot, ref CombatSlot s)
+    static void EndFight(CharacterTable table, int slot, ref CombatSlot s, long tick)
     {
         var cold = table.Cold(slot)!;
         if (cold.InCombat) s.ListEpoch++;
 
         s.TaskSlot = -1;
-        EndFight(table, slot);
+        EndFight(table, slot, tick);
     }
 
     /// <summary>
     /// Ends a character's fight task: its combat flags cleared, an NPC without a mind of its own sheathes, the attack task steps to idle, and it is
     /// decided again.
     /// </summary>
-    static void EndFight(CharacterTable table, int slot)
+    static void EndFight(CharacterTable table, int slot, long tick)
     {
         var cold = table.Cold(slot)!;
+        if (cold.InCombat) cold.CombatEndedTick = tick;
+
         cold.Ordered = false;
         cold.InCombat = false;
         cold.CombatRunning = false;
@@ -1153,6 +1172,7 @@ public sealed partial class CombatSystem : ITickSystem, IStateHashed, ITaskOwner
         }
 
         StandFromThreat(world);
+        ExpireSlots(world);
     }
 
     /// <summary>
