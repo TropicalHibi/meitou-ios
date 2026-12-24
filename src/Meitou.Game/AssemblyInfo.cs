@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("meitou-viewer")]
 [assembly: InternalsVisibleTo("meitou-metal-host")]
 [assembly: InternalsVisibleTo("meitou-tools")]
+[assembly: InternalsVisibleTo("Meitou.iOS")]
 // The UI-free part of the mod contract lives in Meitou.Simulation (docs/modding.md "Assemblies"); mods built when it was in this assembly bind
 // through these forwards.
 [assembly: TypeForwardedTo(typeof(Meitou.Modding.GraphicsTab))]

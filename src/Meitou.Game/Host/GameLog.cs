@@ -126,7 +126,7 @@ sealed class GameLog : TextWriter
     {
         try
         {
-            string path = Path.Combine(AppContext.BaseDirectory, name);
+            string path = Path.Combine(GamePlatform.Current.Folders.Logs, name);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var file = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
             DateTime? previousStart = null;

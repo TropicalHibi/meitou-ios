@@ -226,4 +226,13 @@ sealed class HostInput(GameHost host)
         mouse.Position = anchor;
         host.Session.Input.SetMousePosition(anchor.X, anchor.Y);
     }
+
+    /// <summary>
+    /// <see cref="HoldPointer(Silk.NET.Input.IMouse, Vector2)"/> on a platform's own input.
+    /// </summary>
+    internal void HoldPointer(IGameInput input, Vector2 anchor)
+    {
+        input.Pointer = anchor;
+        host.Session.Input.SetMousePosition(anchor.X, anchor.Y);
+    }
 }

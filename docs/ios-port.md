@@ -43,6 +43,20 @@ settings and calling the entry point come from [KenshiDroid](https://github.com/
 | `System.Reflection.Metadata.MetadataUpdater.IsSupported` | false |
 | `System.Runtime.Serialization.EnableUnsafeBinaryFormatterSerialization` | false |
 
+## The platform's parts
+
+`GamePlatform` (`src/Meitou.Game/Host`) holds what the system supplies to the game: the desktop's classes, unless `GamePlatform.Use` replaced them before
+the game's entry point. The rules each class follows are in the interfaces' comments. The app's own classes go here:
+
+| Folder in `src/Meitou.iOS` | Holds | Desktop's class |
+| --- | --- | --- |
+| `Display` | `IMetalDisplay` | `MetalDisplay`, also an `IDesktopWindow` |
+| `Input` | `IGameInput` | `SilkGameInput` |
+| `Audio` | `IAudioOutput`, fed by `MixBlocks` | `AudioOutput` |
+| `Files` | `IGameFolders` | `DesktopFolders` |
+
+The Mac window has [not been tested](metal-backend.md#the-window-on-macos) since it went behind these interfaces.
+
 ## Zstandard
 
 ZstdNet 1.6.0 has no library for iOS. `tools/scripts/build-zstd-ios.sh` builds one from the official 1.6.0 source, whose SHA-256 it checks, and

@@ -1028,6 +1028,11 @@ plumbing, profiling, docs) need no Vulkan run.
 How the Metal path's window must behave, and why. Code: `MetalDisplay` ("Window and layer", "Events"), `MetalGameLoop.OpenDisplay`,
 `WindowKeepAlive`. Change these only with a Mac to test on; the log lines below show a regression.
 
+The loop uses the window through `IMetalDisplay`, what only a desktop window has through `IDesktopWindow`, and its keys and pointer through
+`IGameInput` (`SilkGameInput`); `GamePlatform` says which classes those are ([iOS](ios-port.md#the-platforms-parts)). **Not tested on a Mac** since
+these interfaces came in: the code compiles on Linux, but the window, full screen, the Dock icon, the cursor, orbiting and pasting have not been
+tried there.
+
 **AppKit's rules (the reasons):**
 
 - A window's events are delivered only on the main thread, which is also the thread that loads and draws. macOS shows an app that takes no

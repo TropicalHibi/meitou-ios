@@ -6,10 +6,10 @@ using Silk.NET.OpenAL;
 namespace Meitou.Game.Audio;
 
 /// <summary>
-/// The sound card, through OpenAL Soft: one streaming stereo source fed by a thread that asks <see cref="_fill"/> for the next block of
+/// The sound card, through OpenAL Soft: one streaming stereo source fed by a thread that asks <see cref="_blocks"/> for the next block of
 /// samples whenever OpenAL has played one. All mixing happens before (in <see cref="WwisePlayer"/>); OpenAL only plays the result.
 /// </summary>
-public sealed unsafe class AudioOutput : IDisposable
+public sealed unsafe class AudioOutput : IAudioOutput
 {
     #region Output
 
@@ -47,9 +47,9 @@ public sealed unsafe class AudioOutput : IDisposable
     /// </summary>
     readonly uint[] _buffers;
     /// <summary>
-    /// Fills a block with interleaved stereo samples (the mixer, <see cref="WwisePlayer.Mix"/>): the array and its frame count.
+    /// The mixer's blocks (<see cref="WwisePlayer.Mix"/>), limited and safe from a fault in it.
     /// </summary>
-    readonly Action<float[], int> _fill;
+    readonly MixBlocks _blocks;
     /// <summary>
     /// The feeding thread (<see cref="Run"/>).
     /// </summary>
@@ -58,10 +58,6 @@ public sealed unsafe class AudioOutput : IDisposable
     /// Cleared by <see cref="Dispose"/> to end the feeding thread.
     /// </summary>
     volatile bool _running = true;
-    /// <summary>
-    /// Set once the mixer has thrown: from then on the blocks are silence.
-    /// </summary>
-    bool _failed;
 
     /// <summary>
     /// The sample rate the blocks are played at, in Hz.
@@ -77,7 +73,7 @@ public sealed unsafe class AudioOutput : IDisposable
         this._al = al;
         this._device = device;
         this._context = context;
-        this._fill = fill;
+        _blocks = new MixBlocks(sampleRate, fill);
         SampleRate = sampleRate;
 
         _getString = (delegate* unmanaged[Cdecl]<Device*, int, byte*>)alc.GetProcAddress(null, "alcGetString");
@@ -146,7 +142,7 @@ public sealed unsafe class AudioOutput : IDisposable
 
     /// <summary>
     /// The feeding thread: queues every buffer, starts the source, then every 5 ms refills the buffers OpenAL has played (restarting the source when
-    /// it starved) and checks the device is still connected; a fault in the mixer silences the sound once, with a report, and never stops the host.
+    /// it starved) and checks the device is still connected.
     /// </summary>
     void Run()
     {
@@ -154,22 +150,7 @@ public sealed unsafe class AudioOutput : IDisposable
         var pcm = new short[BlockFrames * 2];
         void Queue(uint buffer)
         {
-            Array.Clear(mix);
-            if (!_failed)
-            {
-                // A fault in the mixer stops the sound, never the host: report it once and play silence from then on.
-                try
-                {
-                    _fill(mix, BlockFrames);
-                }
-                catch (Exception e)
-                {
-                    _failed = true;
-                    Array.Clear(mix);
-                    Console.Error.WriteLine($"audio     stopped: {e.GetType().Name}: {e.Message}");
-                }
-            }
-            Limit(mix);
+            _blocks.Next(mix);
             for (int i = 0; i < mix.Length; i++) pcm[i] = (short)Math.Clamp(mix[i] * 32767f, -32768f, 32767f);
             fixed (short* p = pcm) _al.BufferData(buffer, BufferFormat.Stereo16, p, pcm.Length * sizeof(short), SampleRate);
             _al.SourceQueueBuffers(_source, 1, &buffer);
@@ -209,39 +190,6 @@ public sealed unsafe class AudioOutput : IDisposable
         _alc.CloseDevice(_device);
         _al.Dispose();
         _alc.Dispose();
-    }
-
-    #endregion
-
-    #region Limiter
-
-    /// <summary>
-    /// The limiter's ceiling (about −1 dB) and its release time (seconds).
-    /// </summary>
-    const float LimitCeiling = 0.89f, LimitRelease = 0.15f;
-    /// <summary>
-    /// The limiter's envelope carried from one block to the next (0 after a non-finite one).
-    /// </summary>
-    float _limitEnvelope;
-
-    /// <summary>
-    /// A peak limiter on the finished block (Meitou's, in both modes; docs/audio.md "Voice cap"): the louder of the two sides is followed with an
-    /// instant attack and a <see cref="LimitRelease"/> release, and the gain keeps it at <see cref="LimitCeiling"/>, so a big fight's sum is turned
-    /// down smoothly instead of clipped hard by the 16-bit conversion. Below the ceiling it changes nothing.
-    /// </summary>
-    void Limit(float[] mix)
-    {
-        float release = MathF.Exp(-1f / (LimitRelease * SampleRate)), envelope = _limitEnvelope;
-        for (int i = 0; i + 1 < mix.Length; i += 2)
-        {
-            float peak = MathF.Max(MathF.Abs(mix[i]), MathF.Abs(mix[i + 1]));
-            envelope = peak > envelope ? peak : envelope * release + peak * (1 - release);
-            if (envelope <= LimitCeiling) continue;
-            float gain = LimitCeiling / envelope;
-            mix[i] *= gain;
-            mix[i + 1] *= gain;
-        }
-        _limitEnvelope = float.IsFinite(envelope) ? envelope : 0;
     }
 
     #endregion

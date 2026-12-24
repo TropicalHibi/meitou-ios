@@ -24,19 +24,7 @@ static class GameScreenshots
     /// The OS pictures folder's <c>Meitou</c> subfolder (<c>Pictures/Meitou</c>, or <c>XDG_PICTURES_DIR/Meitou</c> on Linux); null where the OS
     /// gives neither a pictures folder nor a user profile.
     /// </summary>
-    public static string? PicturesFolder()
-    {
-        string pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
-        if (pictures.Length == 0)
-        {
-            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            if (home.Length == 0) return null;
-
-            pictures = Path.Combine(home, "Pictures");
-        }
-
-        return Path.Combine(pictures, "Meitou");
-    }
+    public static string? PicturesFolder() => GamePlatform.Current.Folders.Pictures;
 
     /// <summary>
     /// A timestamped PNG path in <paramref name="folder"/> (<c>Meitou yyyy-MM-dd HH-mm-ss.png</c>); a second picture within the same second takes

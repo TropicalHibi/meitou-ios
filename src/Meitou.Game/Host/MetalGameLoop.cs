@@ -39,7 +39,6 @@ using Meitou.Simulation;
 using Meitou.Simulation.Saving;
 using Meitou.Simulation.Session;
 using Silk.NET.Maths;
-using Silk.NET.Windowing;
 using EngineButton = Meitou.Game.Host.Input.MouseButton;
 using EngineKey = Meitou.Game.Host.Input.Key;
 using SilkKey = Silk.NET.Input.Key;
@@ -58,17 +57,17 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// <summary>
     /// The window's display: its drawable, vsync and full-screen presentation.
     /// </summary>
-    MetalDisplay _display = null!;
+    IMetalDisplay _display = null!;
+
+    /// <summary>
+    /// The display as a desktop window; null where it is none.
+    /// </summary>
+    IDesktopWindow? _desktop;
 
     /// <summary>
     /// The Metal device, its queue and the frame being recorded.
     /// </summary>
     MetalContext _ctx = null!;
-
-    /// <summary>
-    /// The display's window.
-    /// </summary>
-    IWindow _window = null!;
 
     /// <summary>
     /// The frame cap without vsync (0: none), changed live by the settings' Frame limit.
@@ -271,28 +270,22 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// The window and its display, with the run's vsync and frame cap, on screen at once in the run's state: full screen or a window, in front
     /// or (--background) behind the others (docs/metal-backend.md "The window on macOS"). The world's files start on a worker meanwhile.
     /// </summary>
-    MetalDisplay OpenDisplay()
+    IMetalDisplay OpenDisplay()
     {
         // Same setting as VulkanDisplay: Metal used to always present with display sync, even under --no-vsync.
         _headless = host.WorldOptions.Headless;
         bool vsync = !_headless && (host.GameOptions.VSync ?? host.Config.VSync);
         _fpsLimit = host.GameOptions.FpsLimit ?? (_headless ? HeadlessFpsLimit : host.Config.FpsLimit);
         _sceneRead = host.LoadScene is { } readScene ? Task.Run(readScene) : null;
-        _display = new MetalDisplay(WindowOptions.Default with
-        {
-            Size = new Vector2D<int>(host.WorldOptions.Width, host.WorldOptions.Height),
-            Title = "Meitou (metal)",
-            // Made hidden: MetalDisplay.Show puts it on screen, in front or behind, once its layer and black background are set.
-            IsVisible = false,
-            FramesPerSecond = 0,
-            UpdatesPerSecond = 0,
-        }, vsync);
+        _display = GamePlatform.Current.OpenDisplay(host.WorldOptions.Width, host.WorldOptions.Height, vsync);
+        _desktop = _display as IDesktopWindow;
 
         _runFullScreen = StartsFullScreen();
         if (_headless) ShowNothing();
-        else _display.Show(host.WorldOptions.Background, _runFullScreen);
+        else _desktop?.Show(host.WorldOptions.Background, _runFullScreen);
         WindowKeepAlive.Use(KeepWindowAlive);
-        if (host.WorldOptions.Screenshot is null && host.GameOptions.Benchmark is null && !_headless) _display.LoadProgress = LoadFraction;
+        if (host.WorldOptions.Screenshot is null && host.GameOptions.Benchmark is null && !_headless && _desktop is not null)
+            _desktop.LoadProgress = LoadFraction;
         return _display;
     }
 
@@ -334,7 +327,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// </summary>
     void ShowNothing()
     {
-        _display.SizeInPixels(host.WorldOptions.Width, host.WorldOptions.Height);
+        _desktop?.SizeInPixels(host.WorldOptions.Width, host.WorldOptions.Height);
         _display.PresentPeriod = double.PositiveInfinity;
     }
 
@@ -373,7 +366,6 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             Console.WriteLine($"warning   metal GPU budget {budgetMb} MB is above this Mac's {defaultMb} MB default; full screen and a busy world can "
                 + "exhaust its memory. Leave the default unless profiling.");
         }
-        _window = _display.Window;
 
         _ctx.Samplers.MaxAnisotropy = host.WorldOptions.Anisotropy;
     }
@@ -395,7 +387,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// </summary>
     string BenchDescription()
     {
-        var window = _window.FramebufferSize;
+        var window = _display.FramebufferSize;
         string pacing = _display.VSync
             ? "vsync on"
             : _fpsLimit > 0
@@ -410,7 +402,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// <summary>
     /// Switches native macOS full screen (Alt+Enter).
     /// </summary>
-    void ToggleFullScreen() => _display.SetFullScreen(!_display.FullScreen);
+    void ToggleFullScreen() => _desktop?.SetFullScreen(!_display.FullScreen);
 
     /// <summary>
     /// The upscaler requests and the diagnostic opt-outs of the environment.
@@ -676,7 +668,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// </summary>
     void Shutdown()
     {
-        _bench.Finish(host.GameOptions.Benchmark is null ? _window.FramebufferSize : new Vector2D<int>(_ctx.SceneWidth, _ctx.SceneHeight));
+        _bench.Finish(host.GameOptions.Benchmark is null ? _display.FramebufferSize : new Vector2D<int>(_ctx.SceneWidth, _ctx.SceneHeight));
 
         // Let the queue finish before the renderers release views, buffers and bindless entries; a quit during a
         // streaming upload otherwise freed resources the GPU was still reading and could fault on the way out.
@@ -699,7 +691,6 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         _taa.Dispose();
         _metalFx?.Dispose();           // PostTaa owns it while selected; safe to dispose again after a preset switch
         _metalFxSpatial?.Dispose();
-        _systemPointer.Dispose();
         double elapsed = _clock.Elapsed.TotalSeconds;
         Console.WriteLine($"metal     {_frames} frames in {elapsed:0.0} s: {_frames / Math.Max(elapsed, 1e-3):0} fps, " +
             $"camera {host.Camera.Target.X:0}, {host.Camera.Target.Z:0}, yaw {host.Camera.Yaw * 180 / MathF.PI:0}, " +
@@ -1240,7 +1231,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         }
 
         // A click on the picture is where the lens focuses.
-        var pixels = _window.FramebufferSize;
+        var pixels = _display.FramebufferSize;
         var (width, height) = _upscaling.UiSize(pixels.X, pixels.Y);
         photo.FocusAt(new Vector2(at.X / Math.Max(width, 1), at.Y / Math.Max(height, 1)));
     }
@@ -1659,7 +1650,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         // SettingsMenu itself.
         sliders.Add(new Slider("VSync", 0, 1, () => _display.VSync ? 1 : 0, v => _display.VSync = v >= 0.5f,
             Text: v => v >= 0.5f ? "on" : "off (uncapped)"));
-        sliders.Add(new Slider("Full screen", 0, 1, () => _display.FullScreen ? 1 : 0, v => _display.SetFullScreen(v >= 0.5f),
+        sliders.Add(new Slider("Full screen", 0, 1, () => _display.FullScreen ? 1 : 0, v => _desktop?.SetFullScreen(v >= 0.5f),
             Text: v => v >= 0.5f ? "on" : "window"));
         sliders.Add(new Slider(SettingsMenu.MetalUseUpscalingSlider, 0, 1, () => _upscaling.Enabled ? 1 : 0,
             v => _upscaling.SetEnabled(v >= 0.5f), "0"));
@@ -1706,21 +1697,21 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// </summary>
     string[] RenderResolutionLabels()
     {
-        var pixels = _display.Window.FramebufferSize;
+        var pixels = _display.FramebufferSize;
         return MetalUpscaling.ResolutionLabels(pixels.X, pixels.Y);
     }
 
     /// <summary>
     /// The window's pixels per point: 2 on a Retina display, 1 elsewhere.
     /// </summary>
-    float BackingScale() => _window.FramebufferSize.X / (float)Math.Max(_window.Size.X, 1);
+    float BackingScale() => _display.FramebufferSize.X / (float)Math.Max(_display.Size.X, 1);
 
     /// <summary>
     /// The render scale slider's value with the scene's size it gives, from the window's pixels as they are now (full screen, a resize).
     /// </summary>
     string RenderScaleText(float scale)
     {
-        var pixels = _display.Window.FramebufferSize;
+        var pixels = _display.FramebufferSize;
         var (width, height) = MetalContext.SceneSize(pixels.X, pixels.Y, scale);
         string ratio = scale.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
         return $"{ratio} ({width} x {height} px)";
@@ -1900,7 +1891,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         host.Config.FpsLimit = _fpsLimit;
 
         // --windowed is this run's alone, as on Vulkan: the setting is written only when the player changed the state the run started in.
-        if (_display.FullScreenChosen != _runFullScreen) host.Config.FullScreen = _runFullScreen = _display.FullScreenChosen;
+        if (_desktop is { } window && window.FullScreenChosen != _runFullScreen) host.Config.FullScreen = _runFullScreen = window.FullScreenChosen;
         if (_upscaling.Enabled) host.Config.MetalRenderScale = _ctx.RenderScale;   // without the upscaler it renders by the division
         if (_hud is not null && (!host.GameOptions.LowEnd || _hud.UiMode != Meitou.Data.Ui.UiMode.Faithful))
             host.Config.UiMode = _hud.UiMode;   // --low-end's Faithful UI is for the run
@@ -1930,9 +1921,9 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     #region Input
 
     /// <summary>
-    /// The window's keyboards and mice.
+    /// The display's keys, text and pointer.
     /// </summary>
-    Silk.NET.Input.IInputContext _input = null!;
+    IGameInput _input = null!;
 
     /// <summary>
     /// A Shift key is held.
@@ -1948,7 +1939,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// Silk raises KeyDown once per press (no OS key repeat), so a held Up or Down in the debug menu, or an erase or caret key in the dev console,
     /// repeats here, to scroll its lists and edit its line: after 0.5 s, then 30 times a second (the Windows defaults). No other key repeats.
     /// </summary>
-    (Silk.NET.Input.IKeyboard Keyboard, SilkKey Key, long Next)? _heldMenuKey;
+    (SilkKey Key, long Next)? _heldMenuKey;
 
     /// <summary>
     /// This frame's picture is saved (a screenshot key, the control channel's <c>screenshot</c>): the debug panels and the pointer stay out of it.
@@ -1971,22 +1962,19 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     Vector2? _lastMouse;
 
     /// <summary>
-    /// The window's input devices.
+    /// The display's input.
     /// </summary>
-    Silk.NET.Input.IInputContext OpenInput()
-    {
-        return _input = Silk.NET.Input.InputWindowExtensions.CreateInput(_window);
-    }
+    IGameInput OpenInput() => _input = _display.OpenInput();
 
     /// <summary>
-    /// The interface's clipboard through the first keyboard.
+    /// The interface's clipboard is the system's.
     /// </summary>
     void ConnectClipboard()
     {
         if (_hud is not null)
         {
-            _hud.ClipboardRead = () => _input.Keyboards.Count > 0 ? ClipboardText.Read(_input.Keyboards[0]) : null;
-            _hud.ClipboardWrite = text => { if (_input.Keyboards.Count > 0) _input.Keyboards[0].ClipboardText = text; };
+            _hud.ClipboardRead = () => _input.Clipboard;
+            _hud.ClipboardWrite = text => _input.Clipboard = text;
         }
     }
 
@@ -1995,27 +1983,25 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// </summary>
     void HookInput()
     {
-        foreach (var keyboard in _input.Keyboards) HookKeyboard(keyboard);
-        foreach (var mouse in _input.Mice) HookMouse(mouse);
-        _window.FocusChanged += OnFocusChanged;
+        HookKeyboard();
+        HookMouse();
+        _input.FocusChanged += OnFocusChanged;
         // The game's quick save/load keys are control actions, as in the Vulkan host (F5/F9 by default).
         host.Session.Ticked += OnTicked;
     }
 
     /// <summary>
-    /// A keyboard's keys and text.
+    /// The input's keys and text.
     /// </summary>
-    void HookKeyboard(Silk.NET.Input.IKeyboard keyboard)
+    void HookKeyboard()
     {
         Binding.CommandEdits = true;   // OnKeyDown takes Command as the editing modifier
-        KeyboardLabels.Connect(_window);
-        keyboard.KeyDown += (keyboard, key, _) =>
+        _input.KeyDown += key =>
         {
-            KeyboardLabels.Refresh();
-            _heldMenuKey = Repeats(key) ? (keyboard, key, Stopwatch.GetTimestamp() + Stopwatch.Frequency / 2) : null;
-            OnKeyDown(keyboard, key);
+            _heldMenuKey = Repeats(key) ? (key, Stopwatch.GetTimestamp() + Stopwatch.Frequency / 2) : null;
+            OnKeyDown(key);
         };
-        keyboard.KeyUp += (_, key, _) =>
+        _input.KeyUp += key =>
         {
             if (_heldMenuKey?.Key == key) _heldMenuKey = null;
             if (key is SilkKey.ShiftLeft or SilkKey.ShiftRight)
@@ -2031,7 +2017,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
                 _hud?.Build.BuildKeyUp(mapped);
             }
         };
-        TypedCharacters.Connect(_window, keyboard, OnKeyChar);
+        _input.Typed += OnKeyChar;
     }
 
     /// <summary>
@@ -2063,20 +2049,20 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     void RepeatMenuKey()
     {
         if (_heldMenuKey is not { } held || Stopwatch.GetTimestamp() < held.Next) return;
-        if (!held.Keyboard.IsKeyPressed(held.Key) || !Repeats(held.Key))
+        if (!_input.IsDown(held.Key) || !Repeats(held.Key))
         {
             _heldMenuKey = null;
             return;
         }
 
         _heldMenuKey = held with { Next = Stopwatch.GetTimestamp() + Stopwatch.Frequency / 30 };
-        OnKeyDown(held.Keyboard, held.Key);
+        OnKeyDown(held.Key);
     }
 
     /// <summary>
     /// A key goes to the dialogs and menus first, then the view keys, the camera codes, the tour, the interface and the session.
     /// </summary>
-    void OnKeyDown(Silk.NET.Input.IKeyboard keyboard, SilkKey key)
+    void OnKeyDown(SilkKey key)
     {
         if (key is SilkKey.ShiftLeft or SilkKey.ShiftRight)
         {
@@ -2105,7 +2091,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             _gpuCaptureRequested = true;
             return;
         }
-        if (ConsoleKey(keyboard, key, ctrl) || MenuKey(key, ctrl) || ChordKey(key, ctrl) || PhotoKey(key, ctrl)) return;
+        if (ConsoleKey(key, ctrl) || MenuKey(key, ctrl) || ChordKey(key, ctrl) || PhotoKey(key, ctrl)) return;
         // With the interface hidden (F7) Esc brings it back with the game menu open, as the Vulkan host does.
         if (key == SilkKey.Escape && _hud is { UiVisible: false })
         {
@@ -2115,7 +2101,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             return;
         }
         if (ViewKey(key)) return;
-        if (CameraCodeKey(keyboard, key, ctrl)) return;
+        if (CameraCodeKey(key, ctrl)) return;
         if (TourKey(key)) return;
         var mappedKey = key == SilkKey.KeypadEnter && _hud?.FaithfulScreens.IsOpen("message") == true ? EngineKey.Enter : KeyMap.Map(key);
         if (mappedKey is not { } mapped) return;
@@ -2134,7 +2120,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// Insert or Ctrl+` opens the dev console, which then takes every key (the settings dialog's, the animation list's and the debug menu's too)
     /// until it closes (true: taken).
     /// </summary>
-    bool ConsoleKey(Silk.NET.Input.IKeyboard keyboard, SilkKey key, bool ctrl)
+    bool ConsoleKey(SilkKey key, bool ctrl)
     {
         if (_hud is null) return false;
         if (DevConsoleHost.IsConsoleToggle(key, ctrl))
@@ -2144,7 +2130,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         }
 
         if (!host.DevConsoleHost.ConsoleOpen) return false;
-        host.DevConsoleHost.ConsoleKey(keyboard, key, editModifier: ctrl);
+        host.DevConsoleHost.ConsoleKey(key, ctrl, () => _input.Clipboard);
         return true;
     }
 
@@ -2255,7 +2241,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// <summary>
     /// Ctrl+C and Ctrl+V with the free camera: the viewer camera codes (true: taken).
     /// </summary>
-    bool CameraCodeKey(Silk.NET.Input.IKeyboard keyboard, SilkKey key, bool ctrl)
+    bool CameraCodeKey(SilkKey key, bool ctrl)
     {
         // Ctrl+C copies the free camera's position as a viewer camera code; Ctrl+V flies to the clipboard's code or feedback camera location.
         if (key is SilkKey.C or SilkKey.V && host.Session.Camera.IsFree && _hud is not null && !_hud.UiEditing && ctrl)
@@ -2263,10 +2249,10 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             if (key == SilkKey.C)
             {
                 string code = WorldCameraCode.Encode(host.Camera);
-                keyboard.ClipboardText = code;
+                _input.Clipboard = code;
                 Console.WriteLine($"camera    copied {code} ({WorldCameraCode.Describe(host.Camera)})");
             }
-            else if (WorldCameraCode.Decode(ClipboardText.Read(keyboard)) is { } pose)
+            else if (WorldCameraCode.Decode(_input.Clipboard) is { } pose)
             {
                 Vector3 back = new(MathF.Cos(pose.Pitch) * MathF.Sin(pose.Yaw), MathF.Sin(pose.Pitch),
                     MathF.Cos(pose.Pitch) * MathF.Cos(pose.Yaw));
@@ -2305,34 +2291,39 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     }
 
     /// <summary>
-    /// A mouse's pointer, buttons and wheel.
+    /// The input's pointer, buttons and wheel.
     /// </summary>
-    void HookMouse(Silk.NET.Input.IMouse mouse)
+    void HookMouse()
     {
-        mouse.MouseMove += OnMouseMove;
-        mouse.MouseDown += (_, button) => PointerDown(KeyMap.Map(button), Pixels(mouse.Position));
-        mouse.MouseUp += (_, button) => PointerUp(KeyMap.Map(button), Pixels(mouse.Position));
-        mouse.Scroll += (_, wheel) =>
+        _input.PointerMoved += OnMouseMove;
+        _input.PointerPlaced += at =>
+        {
+            _lastMouse = null;   // no way travelled: nothing turns by it
+            OnMouseMove(at);
+        };
+        _input.ButtonDown += button => PointerDown(KeyMap.Map(button), PointerPixels());
+        _input.ButtonUp += button => PointerUp(KeyMap.Map(button), PointerPixels());
+        _input.Scrolled += wheel =>
         {
             if (host.Transitions.Covered) return;
-            if (_settings?.Scroll(wheel.Y) == true) return;
+            if (_settings?.Scroll(wheel) == true) return;
             if (_photo is { Active: true } photo)
             {
                 // Over the panel the wheel steps the setting under it; over the picture it zooms, or sets the fly speed with Ctrl.
-                if (!photo.Panel.Wheel(Pixels(mouse.Position), wheel.Y)) photo.Wheel(wheel.Y, Ctrl());
+                if (!photo.Panel.Wheel(PointerPixels(), wheel)) photo.Wheel(wheel, Ctrl());
                 return;
             }
-            var at = Pixels(mouse.Position);
+            var at = PointerPixels();
             // The debug menu takes the wheel over its panel while it is open; elsewhere the wheel zooms the camera as usual.
             if (_hud is not null && host.DebugMenu.DebugMenuOpen && host.DebugMenu.DebugMenuContains(at))
             {
-                host.DebugMenu.Scroll(wheel.Y);
+                host.DebugMenu.Scroll(wheel);
                 return;
             }
-            if (_hud is { UiVisible: true } && !host.Config.SandboxPanelCollapsed && host.Sandbox.SandboxPicker?.Scroll(wheel.Y) == true) return;
+            if (_hud is { UiVisible: true } && !host.Config.SandboxPanelCollapsed && host.Sandbox.SandboxPicker?.Scroll(wheel) == true) return;
             // A panel's own scroll wins; over any HUD rectangle the wheel does not zoom the camera, as in the Vulkan host.
-            if (_hud is not null && (_hud.UiScroll(at, wheel.Y) || _hud.ContainsUi(at))) return;
-            host.Session.Input.AddWheel(wheel.Y);
+            if (_hud is not null && (_hud.UiScroll(at, wheel) || _hud.ContainsUi(at))) return;
+            host.Session.Input.AddWheel(wheel);
         };
     }
 
@@ -2474,7 +2465,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// <summary>
     /// The pointer goes to the dialog or the interface; a held orbit turns the camera with the pointer held in place.
     /// </summary>
-    void OnMouseMove(Silk.NET.Input.IMouse m, Vector2 p)
+    void OnMouseMove(Vector2 p)
     {
         if (host.Transitions.Covered)
         {
@@ -2497,7 +2488,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         if (_lastMouse is { } last) host.Input.AddMouseDelta(p.X - last.X, p.Y - last.Y);
         if (hold)
         {
-            host.Input.HoldPointer(m, _lastMouse!.Value);
+            host.Input.HoldPointer(_input, _lastMouse!.Value);
             return;
         }
         _lastMouse = p;
@@ -2543,15 +2534,20 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// </summary>
     Vector2 Pixels(Vector2 p)
     {
-        var pixels = _window.FramebufferSize;
+        var pixels = _display.FramebufferSize;
         var (width, height) = _upscaling.UiSize(pixels.X, pixels.Y);
-        return p * new Vector2(width / (float)Math.Max(_window.Size.X, 1), height / (float)Math.Max(_window.Size.Y, 1));
+        return p * new Vector2(width / (float)Math.Max(_display.Size.X, 1), height / (float)Math.Max(_display.Size.Y, 1));
     }
 
     /// <summary>
-    /// Either key is held on any keyboard.
+    /// The pointer in the interface's pixels.
     /// </summary>
-    bool Held(SilkKey a, SilkKey b) => _input.Keyboards.Any(k => k.IsKeyPressed(a) || k.IsKeyPressed(b));
+    Vector2 PointerPixels() => _input.Pointer is { } at ? Pixels(at) : Vector2.Zero;
+
+    /// <summary>
+    /// Either key is held.
+    /// </summary>
+    bool Held(SilkKey a, SilkKey b) => _input.IsDown(a) || _input.IsDown(b);
 
     /// <summary>
     /// A Ctrl key is held.
@@ -2924,16 +2920,6 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     double _lastManagedTrim = double.NegativeInfinity;
 
     /// <summary>
-    /// The cursor mode the window was last given.
-    /// </summary>
-    Silk.NET.Input.CursorMode _windowCursor = Silk.NET.Input.CursorMode.Normal;
-
-    /// <summary>
-    /// The system cursor's shape.
-    /// </summary>
-    readonly FrameGenerationSetup.SystemPointer _systemPointer = new();
-
-    /// <summary>
     /// A save load or a new game swapped the world: after the first frame the streamers settle at the new camera.
     /// </summary>
     internal void WorldSettled()
@@ -2963,11 +2949,11 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             }) { IsBackground = true, Name = "metal trace" };
             watchdog.Start();
         }
-        while (!_window.IsClosing && !_quit)
+        while (!_display.IsClosing && !_quit)
         {
             _bench.Lap(PlayBench.BenchTail);
             _display.HandleEvents("a frame");
-            if (_window.IsClosing) break;
+            if (_display.IsClosing) break;
             if (!Frame()) break;
         }
     }
@@ -2987,13 +2973,13 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         TraceFrame(now, dt);
         // The interface's size: the screen's, or the render size when the Disabled upscaler draws it with the picture.
         _upscaling.Update();
-        var screen = _window.FramebufferSize;
+        var screen = _display.FramebufferSize;
         var (uiWidth, uiHeight) = _upscaling.UiSize(screen.X, screen.Y);
         var size = new Vector2D<int>(uiWidth, uiHeight);
         StepControlPointer();
         FeedHeadlessMouse();
-        var pointerMouse = _headless ? null : _input.Mice.FirstOrDefault();
-        var pointerAt = _headless ? host.DevConsoleHost.HeadlessMouse ?? Vector2.Zero : pointerMouse is null ? Vector2.Zero : Pixels(pointerMouse.Position);
+        var pointerKind = _headless ? PointerKind.None : _input.PointerKind;
+        var pointerAt = _headless ? host.DevConsoleHost.HeadlessMouse ?? Vector2.Zero : PointerPixels();
         host.DevConsoleHost.ConsolePointer = pointerAt;
         ShowLoadBar();
         CountFps(dt);
@@ -3050,7 +3036,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         // The feedback screenshot: the frame without the menus, the settings, the debug overlays and the pointer (FeedbackCapture).
         bool feedbackShot = host.FeedbackCapture.FeedbackShotRequested && _hud is not null && !_still;
         if (_hud is not null) _hud.FeedbackPanel.ShotWithoutMenus = feedbackShot;
-        if (_overlay is not null) DrawOverlays(_overlay, size, dt, eye, view, aspect, shown, feedbackShot, pointerMouse, pointerAt);
+        if (_overlay is not null) DrawOverlays(_overlay, size, dt, eye, view, aspect, shown, feedbackShot, pointerKind, pointerAt);
         PresentFrame(gpuCapture, recordStart);
         RevealStart();
         _bench.FramePresented(_lastRecord);
@@ -3110,14 +3096,14 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         if (_trace && now - _traceAt >= 1)
         {
             _traceAt = now;
-            Console.WriteLine($"metal     trace t={now:0.0}s frame {_frames}, window {_window.Size.X}x{_window.Size.Y} points, " +
-                $"framebuffer {_window.FramebufferSize.X}x{_window.FramebufferSize.Y} pixels, cpu {dt * 1000:0.0} ms " +
+            Console.WriteLine($"metal     trace t={now:0.0}s frame {_frames}, window {_display.Size.X}x{_display.Size.Y} points, " +
+                $"framebuffer {_display.FramebufferSize.X}x{_display.FramebufferSize.Y} pixels, cpu {dt * 1000:0.0} ms " +
                 $"(drawable {_lastWait:0.0} ms, record {_lastRecord:0.0} ms), gpu {_ctx.LastGpuMilliseconds:0.0} ms");
         }
         if (_trace && now - _nativeAt >= 5)
         {
             _nativeAt = now;
-            Console.WriteLine($"metal     native {_display.NativeWindowState()}");
+            Console.WriteLine($"metal     native {_desktop?.NativeWindowState()}");
             Console.WriteLine($"metal     resources {_ctx.ResourceSummary()}");
             Console.WriteLine($"metal     streaming terrain {_streamer?.Pending ?? 0} ({(_streamer is null || _streamer.Idle ? "idle" : "busy")}), " +
                 $"objects {_objects?.Pending ?? 0}, foliage {_foliage?.Pending ?? 0}, cull groups {_foliage?.LastCullGroups ?? 0}, " +
@@ -3197,7 +3183,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         // Edge scrolling only while the world owns the pointer (the interface is visible and not dragging a panel).
         host.Session.Camera.Settings.EdgeScroll = host.Config.EdgeScroll != false;
         host.Session.Camera.Strategy.EdgePointer = host.Transitions.Covered || _hud is not null && host.TitleScreen.TitleVisible || _settings?.Modal == true ||
-            _hud is { UiVisible: false } or { UiCapturesPointer: true } ? null : WindowPointer.InWindow(_window);
+            _hud is { UiVisible: false } or { UiCapturesPointer: true } ? null : _input.EdgePointer;
         host.CameraSync.UpdateCameraLeash(_tourHolds || _tour.Active);
 
         // The duel restarts between ticks when Backspace asks or its measured lap ends; its sun then holds at the lap's hour.
@@ -3280,7 +3266,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         if (!_tourHolds && _hud is not null) host.TitleScreen.ApplyTitleCamera();
         // A flight puts the focus where it lands, so the towns there populate during the flight; otherwise the
         // followed character's pivot is already in the rig.
-        host.CameraSync.ViewAspect = _window.Size.X / (float)Math.Max(_window.Size.Y, 1);
+        host.CameraSync.ViewAspect = _display.Size.X / (float)Math.Max(_display.Size.Y, 1);
         host.CameraSync.SendFocus(_tour.Destination(TourPosition) ?? (_tourHolds ? host.Camera.Target : null));
         // The strategy camera's eye clearance for the followed character and the tour's arcs over hills.
         if (host.Transitions.SkyArrival is null && _hud is not null && !host.TitleScreen.TitleVisible
@@ -3568,11 +3554,11 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// The overlays over the finished picture (<paramref name="target"/>, <paramref name="size"/> big), then the loading screen.
     /// </summary>
     void DrawOverlays(DebugOverlay overlay, Vector2D<int> size, double dt, Vector3 eye, Matrix4x4 view, float aspect, GpuTexture target,
-        bool feedbackShot, Silk.NET.Input.IMouse? pointerMouse, Vector2 pointerAt)
+        bool feedbackShot, PointerKind pointerKind, Vector2 pointerAt)
     {
         overlay.Target = target;
         // One overlay pass: the HUD, the direct HUD lines and the stats/settings text would otherwise each load/store the whole backbuffer.
-        DrawOverlayPass(overlay, size, dt, eye, view, aspect, feedbackShot, pointerMouse, pointerAt);
+        DrawOverlayPass(overlay, size, dt, eye, view, aspect, feedbackShot, pointerKind, pointerAt);
         // F12's chart flushes the overlay itself: after the pass, never in a saved picture.
         if (!feedbackShot && !_shotFrame) DrawProfiler(target, size);
         // The scene changes use the same Kenshi loading screen as Vulkan; it covers the world until the sky arrival is done.
@@ -3593,7 +3579,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         if (host.DebugMenu.Profiler is not { Showing: not FrameProfiler.Mode.Off } profiler) return;
 
         // The framebuffer is 2x the window's points on a Retina display: the chart lays itself out by its face's size, baked at the scale.
-        float pixels = 16 * MathF.Max(1, size.X / (float)Math.Max(_window.Size.X, 1));
+        float pixels = 16 * MathF.Max(1, size.X / (float)Math.Max(_display.Size.X, 1));
         if (_profilerFace is null || _profilerFacePixels != pixels)
         {
             _profilerFace?.Dispose();
@@ -3609,7 +3595,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// One overlay pass: the HUD, the stats and settings text and the pointer.
     /// </summary>
     void DrawOverlayPass(DebugOverlay overlay, Vector2D<int> size, double dt, Vector3 eye, Matrix4x4 view, float aspect, bool feedbackShot,
-        Silk.NET.Input.IMouse? pointerMouse, Vector2 pointerAt)
+        PointerKind pointerKind, Vector2 pointerAt)
     {
         // Disposing the pass draws its runs; Reset empties it for the frame.
         using var overlayPass = (_overlayPass ??= overlay.BeginPass(size.X, size.Y)).Reset(size.X, size.Y);
@@ -3637,7 +3623,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         // The mouse pointer over everything, as Vulkan draws it: the system cursor when Hardware mouse is on (enhanced, with the action's
         // pointer beside it and the hand over what a click acts on), else the game's own pointer. The free camera hides it, and saved
         // pictures never contain it.
-        if (DrawPointer(overlayPass, size, feedbackShot, pointerMouse, pointerAt)) wrote = true;
+        if (DrawPointer(overlayPass, size, feedbackShot, pointerKind, pointerAt)) wrote = true;
         if (wrote) overlay.Flush(size.X, size.Y, null, overlayPass);
     }
 
@@ -3647,7 +3633,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     bool DrawDebugText(DebugOverlay overlay, DebugOverlay.OverlayPass overlayPass, Vector2D<int> size, double dt, bool feedbackShot)
     {
         // The framebuffer is 2x the window's points on a Retina display: the fixed-pixel debug text would be half size.
-        float textScale = MathF.Max(1, size.X / (float)Math.Max(_window.Size.X, 1));
+        float textScale = MathF.Max(1, size.X / (float)Math.Max(_display.Size.X, 1));
         bool wrote = !feedbackShot && !_shotFrame && DrawDebugPanels(overlay, overlayPass, size, dt, textScale);
         if (_settings?.Visible == true && !feedbackShot)
         {
@@ -3748,35 +3734,34 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// </summary>
     string ResolutionText()
     {
-        var screen = _window.FramebufferSize;
+        var screen = _display.FramebufferSize;
         return $"render {_ctx.SceneWidth}x{_ctx.SceneHeight}  screen {screen.X}x{screen.Y}";
     }
 
     /// <summary>
     /// The mouse pointer over everything: the system cursor or the game's own (true: the game's was drawn).
     /// </summary>
-    bool DrawPointer(DebugOverlay.OverlayPass overlayPass, Vector2D<int> size, bool feedbackShot, Silk.NET.Input.IMouse? pointerMouse,
+    bool DrawPointer(DebugOverlay.OverlayPass overlayPass, Vector2D<int> size, bool feedbackShot, PointerKind pointerKind,
         Vector2 pointerAt)
     {
         bool wrote = false;
-        if (!_still && !_shotFrame && !feedbackShot && pointerMouse is not null && _hud is not null)
+        if (!_still && !_shotFrame && !feedbackShot && pointerKind != PointerKind.None && _hud is not null)
         {
             bool pointerWorld = !host.Transitions.Covered && !host.GameOptions.NoPopulation && _settings?.Modal != true && !host.TitleScreen.TitleVisible;
             // Photo mode flies the free camera too, but its panel is worked with the pointer: hidden only while the view is turned or the panel is.
             bool freeLook = pointerWorld && host.Session.Camera.IsFree
                 && (_photo is not { Active: true } || !_photo.PanelShown || host.Input.OrbitHeld());
-            var cursorMode = host.Config.HardwareMouse && !freeLook ? Silk.NET.Input.CursorMode.Normal : Silk.NET.Input.CursorMode.Hidden;
-            if (cursorMode != _windowCursor) pointerMouse.Cursor.CursorMode = _windowCursor = cursorMode;
+            bool hardware = host.Config.HardwareMouse && pointerKind == PointerKind.System;
             string pointerName = pointerWorld && _photo is not { Active: true } ? _hud.PointerPanel.PointerName : "arrow";
             bool crosshair = pointerWorld && _photo is not { Active: true } && _hud.WorldMap.PlacingPinCursor;
-            bool enhanced = host.Config.HardwareMouse && host.Config.EnhancedHardwareMouse && !freeLook;
+            bool enhanced = hardware && host.Config.EnhancedHardwareMouse && !freeLook;
             bool hand = enhanced && !crosshair
                 && (pointerWorld ? _hud.PointerPanel.PointsAtClickable(pointerName) : _settings?.OverClickable(pointerAt) == true);
             var standard = enhanced && crosshair ? Silk.NET.Input.StandardCursor.Crosshair
                 : hand ? Silk.NET.Input.StandardCursor.Hand
                 : Silk.NET.Input.StandardCursor.Default;
-            _systemPointer.Standard(_window, pointerMouse.Cursor, standard);
-            if (!host.Config.HardwareMouse && !freeLook)
+            _input.SetCursor(hardware && !freeLook, standard);
+            if (!hardware && !freeLook)
             {
                 _hud.PointerPanel.DrawPointer(pointerName, pointerAt, size.X, size.Y, overlayPass);
                 wrote = true;
@@ -3908,8 +3893,9 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         if (_titleTimer >= 0.5)
         {
             var s = host.Session.Camera.Current;
-            _window.Title = $"Meitou (metal) | {_fpsText} | {(host.Session.Camera.IsFree ? "free camera" : $"boom {s.Distance:0}")} | " +
+            string title = $"Meitou (metal) | {_fpsText} | {(host.Session.Camera.IsFree ? "free camera" : $"boom {s.Distance:0}")} | " +
                 $"{host.Session.Clock.TimeText} {host.Session.Clock.DayText} | {s.Target.X:0}, {s.Target.Z:0}";
+            if (_desktop is not null) _desktop.Title = title;
             _titleTimer = 0;
         }
     }

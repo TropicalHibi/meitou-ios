@@ -1,4 +1,4 @@
-using Silk.NET.Windowing;
+using Silk.NET.Maths;
 
 namespace Meitou.Game.Host;
 
@@ -9,9 +9,14 @@ namespace Meitou.Game.Host;
 interface ILoadingCanvas
 {
     /// <summary>
-    /// The window the frames are drawn in.
+    /// The size in pixels of the window the frames are drawn in.
     /// </summary>
-    IWindow Window { get; }
+    Vector2D<int> FramebufferSize { get; }
+
+    /// <summary>
+    /// The window is being closed.
+    /// </summary>
+    bool IsClosing { get; }
 
     /// <summary>
     /// Handles the window's events, before each frame.

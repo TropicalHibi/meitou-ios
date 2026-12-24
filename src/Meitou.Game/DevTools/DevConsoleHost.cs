@@ -110,12 +110,17 @@ sealed class DevConsoleHost(GameHost host)
     }
 
     /// <summary>
-    /// A key pressed while the console is open (the toggle key is handled by the caller). <paramref name="editModifier"/>: the host's own
-    /// editing modifier is held (macOS: Command), which counts as Ctrl here.
+    /// A key pressed on <paramref name="keyboard"/> while the console is open (the toggle key is handled by the caller).
     /// </summary>
-    internal void ConsoleKey(Silk.NET.Input.IKeyboard keyboard, SilkKey key, bool editModifier = false)
+    internal void ConsoleKey(Silk.NET.Input.IKeyboard keyboard, SilkKey key) =>
+        ConsoleKey(key, keyboard.IsKeyPressed(SilkKey.ControlLeft) || keyboard.IsKeyPressed(SilkKey.ControlRight), () => keyboard.ClipboardText);
+
+    /// <summary>
+    /// A key pressed while the console is open. <paramref name="ctrl"/>: the host's editing modifier is held (Ctrl, or Command on macOS).
+    /// <paramref name="clipboard"/> is read only to paste.
+    /// </summary>
+    internal void ConsoleKey(SilkKey key, bool ctrl, Func<string?> clipboard)
     {
-        bool ctrl = editModifier || keyboard.IsKeyPressed(SilkKey.ControlLeft) || keyboard.IsKeyPressed(SilkKey.ControlRight);
         switch (key)
         {
             case SilkKey.Escape:
@@ -157,7 +162,7 @@ sealed class DevConsoleHost(GameHost host)
             case SilkKey.PageDown:
                 DevConsole.Scroll = Math.Max(0, DevConsole.Scroll - 8);
                 break;
-            case SilkKey.V when ctrl && keyboard.ClipboardText is { } pasted: DevConsole.Paste(pasted);
+            case SilkKey.V when ctrl && clipboard() is { } pasted: DevConsole.Paste(pasted);
             break;
         }
     }

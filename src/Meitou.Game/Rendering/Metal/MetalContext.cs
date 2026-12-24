@@ -123,7 +123,7 @@ public sealed unsafe class MetalContext : IGpuContext, IDisposable
     /// <summary>
     /// The window this context presents to; null for the headless (test) context.
     /// </summary>
-    readonly MetalDisplay? _display;
+    readonly IMetalDisplay? _display;
     /// <summary>
     /// The Metal device every resource is made on.
     /// </summary>
@@ -254,7 +254,7 @@ public sealed unsafe class MetalContext : IGpuContext, IDisposable
     /// <summary>
     /// A context presenting to a window: the display's device, queue and drawable format.
     /// </summary>
-    public MetalContext(MetalDisplay display) : this(display.Device, display.Queue, display.Layer.PixelFormat)
+    internal MetalContext(IMetalDisplay display) : this(display.Device, display.Queue, display.PixelFormat)
     {
         this._display = display;
     }
@@ -1283,7 +1283,7 @@ public sealed unsafe class MetalContext : IGpuContext, IDisposable
         }
 
         ReadLastGpuTime();
-        var size = display.Window.FramebufferSize;
+        var size = display.FramebufferSize;
         EnsureTargets(size.X, size.Y);
         PresentPicture = false;
         StartSlot(command);

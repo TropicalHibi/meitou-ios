@@ -1,5 +1,6 @@
 using Meitou.Game.Rendering.Display;
 using Meitou.Game.Rendering.Overlays;
+using Silk.NET.Maths;
 using Silk.NET.Windowing;
 
 namespace Meitou.Game.Host;
@@ -10,7 +11,10 @@ namespace Meitou.Game.Host;
 sealed class VulkanLoadingCanvas(VulkanDisplay display, IWindow window, DebugOverlay overlay) : ILoadingCanvas
 {
     /// <inheritdoc/>
-    public IWindow Window => window;
+    public Vector2D<int> FramebufferSize => window.FramebufferSize;
+
+    /// <inheritdoc/>
+    public bool IsClosing => window.IsClosing;
 
     /// <inheritdoc/>
     public void HandleEvents() => window.DoEvents();
