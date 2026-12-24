@@ -8,8 +8,9 @@ describes its settings runs ([The game's assembly](#the-games-assembly)).
 - The log is `meitou-ios.log` in the Files app, On My iPhone > Meitou; the launch before is in `meitou-ios-previous.log`. Each line is on disk before
   the next step, so after a crash the last `START` line names the check that was running.
 - It is not in `MeitouClient.slnx`, so desktop builds do not need the iOS workload.
-- `.github/workflows/ios.yml` builds the unsigned `.ipa` (artifact `meitou-ios-unsigned`) for pushes to `ios-port` and pull requests into it.
-  A sideloading tool signs it, `Frameworks/libzstd.framework` included. No certificate or profile belongs in the repo or in the workflow.
+- `.github/workflows/ios.yml` builds the unsigned `.ipa` (artifact `meitou-ios-unsigned`) for pushes to `ios-port` and pull requests into it. It goes
+  on past warnings, fails at the end if there were any, and checks the result with `tools/scripts/check-ipa.sh`.
+- A sideloading tool signs the `.ipa`, `Frameworks/libzstd.framework` included. No certificate or profile belongs in the repo or in the workflow.
 - The workload set decides the Xcode: 11.0.101.1 (iOS SDK 27.2.11078) takes Xcode 27.2 only. Change `TargetFramework`, the workload set and the
   Xcode path together.
 - On a Mac: `dotnet workload install ios --version 11.0.101.1`, `tools/scripts/build-zstd-ios.sh`, then
@@ -70,7 +71,7 @@ compiled against still goes in and imports from `freetype`. Text cannot be drawn
 
 ## Trimming
 
-The .NET libraries are trimmed, Meitou's and the packages' assemblies are not (`TrimMode=partial`), and every trimming warning fails the build.
+The .NET libraries are trimmed, Meitou's and the packages' assemblies are not (`TrimMode=partial`), and every trimming warning fails the job.
 
 - `Trimming/KeptTypes.xml` keeps the .NET types whose members the replication codecs look up by name, and three attributes that code reads and the
   iOS SDK would remove (`TrimAttributes.LinkDescription.xml`, `DebuggerSupport=false`).

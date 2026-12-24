@@ -41,8 +41,14 @@ jobs:
       - name: Build Zstandard
         run: tools/scripts/build-zstd-ios.sh
 
+      # Goes on past warnings, so that one run shows all it can; "Fail on warnings" then fails the job. The log file has the linker's whole output:
+      # the iOS SDK prints only its first 25 lines as errors.
       - name: Build Release
-        run: dotnet publish "$PROJECT" -c Release -warnaserror -o "$RUNNER_TEMP/ipa"
+        id: build
+        run: >-
+          dotnet publish "$PROJECT" -c Release -p:TreatWarningsAsErrors=false -o "$RUNNER_TEMP/ipa"
+          "-flp1:logfile=$RUNNER_TEMP/build.log;verbosity=normal"
+          "-flp2:logfile=$RUNNER_TEMP/warnings.log;warningsonly"
 
       # Before the checks, so that a failure in them fails the run but still leaves the .ipa.
       - uses: actions/upload-artifact@v7
@@ -52,39 +58,21 @@ jobs:
           if-no-files-found: error
 
       - name: Check the .ipa
-        run: |
-          mkdir "$RUNNER_TEMP/check"
-          unzip -q "$RUNNER_TEMP"/ipa/*.ipa -d "$RUNNER_TEMP/check"
-          cd "$RUNNER_TEMP"/check/Payload/*.app
-          find . -type f -exec ls -l {} + | awk '{print $5, $9}'
-          plutil -p Info.plist
-          test "$(lipo -archs "$(plutil -extract CFBundleExecutable raw Info.plist)")" = arm64
-          test "$(lipo -archs Frameworks/libzstd.framework/libzstd)" = arm64
-          test ! -e embedded.mobileprovision
-          test ! -e _CodeSignature
-
-      # The game's assemblies are in; nothing built for macOS, no SDL and no ASP.NET Core came with them.
-      - name: Check what the game brought
-        run: |
-          ls -l "$RUNNER_TEMP"/ipa/*.ipa
-          cd "$RUNNER_TEMP"/check/Payload/*.app
-          du -sk .
-          test -n "$(find . -name MeitouClient.dll)"
-          test -n "$(find . -name SharpMetal.dll)"
-          unwanted="$(find . -iname '*sdl*' -o -iname 'Microsoft.AspNetCore*' -o -name MeitouClient.revision -o -name MeitouClient.runtimeconfig.json)"
-          echo "Unwanted files: ${unwanted:-none}"
-          test -z "$unwanted"
-          find . -type f -print0 | while IFS= read -r -d '' file; do
-            if ! file -b "$file" | grep -q Mach-O; then continue; fi
-            platform="$(xcrun vtool -show-build "$file" | awk '$1 == "platform" { print toupper($2) }' | sort -u)"
-            echo "$file: $platform"
-            if [ "$platform" != IOS ]; then exit 1; fi
-          done
-          executable="$(plutil -extract CFBundleExecutable raw Info.plist)"
-          otool -L "$executable"
-          if LC_ALL=C grep -q SDL_ "$executable"; then echo "SDL is linked in."; exit 1; fi
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: tools/scripts/check-ipa.sh "$RUNNER_TEMP"/ipa/*.ipa
 
       - name: Report runtime and trimming
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: >-
           dotnet msbuild "$PROJECT" -p:Configuration=Release -p:_IsPublishing=true -t:_ComputeFrameworkVariables
           -getProperty:_XamarinRuntime,UseMonoRuntime,PublishAot,UseInterpreter,MtouchInterpreter,PublishReadyToRun,PublishReadyToRunComposite,PublishTrimmed,TrimMode,MtouchLink,_LinkMode,JsonSerializerIsReflectionEnabledByDefault
+
+      - name: Show the end of a failed build's log
+        if: ${{ !cancelled() && steps.build.outcome == 'failure' }}
+        run: sed -n '/Optimizing assemblies for size/,$p' "$RUNNER_TEMP/build.log"
+
+      - name: Fail on warnings
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' }}
+        run: |
+          sort -u "$RUNNER_TEMP/warnings.log"
+          if grep -q warning "$RUNNER_TEMP/warnings.log"; then exit 1; fi
