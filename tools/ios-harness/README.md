@@ -7,7 +7,7 @@ Checks the iOS app (`src/Meitou.iOS`) on Linux, without a Mac, before a push use
 ./run.sh compile           # compiles all of the app's code against Microsoft's iOS reference assembly
 ./run.sh checks            # the app's own checks, trimmed and precompiled like the app; exit code 0: all passed
 ./run.sh checks false      # the same with reflection-based JSON off: the JSON check must fail
-./run.sh warnings          # every trimming warning, those of Trimming/SilencedWarnings.xml too (592, of which 505 inside packages)
+./run.sh warnings          # every trimming warning, those of Trimming/SilencedWarnings.xml too (614, of which 514 inside packages)
 ./run.sh unused            # the entries of Trimming/SilencedWarnings.xml that hide nothing any more; run it after each upstream sync
 ```
 

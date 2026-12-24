@@ -77,8 +77,8 @@ The .NET libraries are trimmed, Meitou's and the packages' assemblies are not (`
 - `Trimming/Trimming.props` prints every warning inside packages, and restores two of .NET's defaults for a trimmed app that the iOS SDK misses because
   it sets `PublishTrimmed` too late: `System.Data.DataSet.XmlSerializationIsSupported` off, and IL2121 (a silencing that is not needed) off.
   **Verified** on the Mac build: without the second, `Microsoft.Data.Sqlite` 11.0.0 alone gives two IL2121.
-- `Trimming/SilencedWarnings.xml` hides reviewed warnings, one code in one class per entry (packages: below), with the reason. An entry also hides
-  **new** warnings of that code there: review the whole list after every upstream sync, and remove the entries that `run.sh unused` of
+- `Trimming/SilencedWarnings.xml` hides reviewed warnings, one code in one class or method per entry (packages: below), with the reason. An entry also
+  hides **new** warnings of that code there: review the whole list after every upstream sync, and remove the entries that `run.sh unused` of
   [the harness](../tools/ios-harness/README.md) lists.
 - Reflection-based JSON is on (`JsonSerializerIsReflectionEnabledByDefault`): the saves use it. **Verified** in a trimmed Linux build: with it off,
   `ContainerSave` throws `InvalidOperationException` and the trimmer does not say so. The JSON check covers it.
