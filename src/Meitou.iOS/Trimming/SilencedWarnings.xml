@@ -1,7 +1,14 @@
-<!-- Trimming warnings hidden after review: one code in one class each, or in one package for the packages at the end. An entry also hides new
-     warnings of that code there, so review the list after every upstream sync (docs/ios-port.md "Trimming"). -->
+<!-- Trimming warnings hidden after review: one code in one class or method each, or in one package for the packages at the end. An entry also
+     hides new warnings of that code there, so review the list after every upstream sync (docs/ios-port.md "Trimming"). -->
 <linker>
   <assembly fullname="Meitou.Data">
+    <!-- Reads a Lazy that has a factory, so no constructor is looked up. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2091</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Data.World.InteriorVolume.Warm``1(System.Lazy{``0})</property>
+    </attribute>
     <!-- JSON of plain strings only, with reflection kept on. -->
     <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
       <argument>Trimming</argument>
@@ -11,6 +18,27 @@
     </attribute>
   </assembly>
   <assembly fullname="Meitou.Simulation">
+    <!-- JSON of our own records, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Simulation.Replication.Hub.ChatChannelsFile.Reload</property>
+    </attribute>
+    <!-- JSON of our own records, which are not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Simulation.Replication.Hub.ChatChannelsFile.Save</property>
+    </attribute>
+    <!-- JSON of unnamed types of our own assembly, which is not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Simulation.Replication.Hub.HubChatChannels.ListRcon(System.Collections.Generic.IReadOnlyList{Meitou.Simulation.Replication.Hub.HubClient},System.Boolean)</property>
+    </attribute>
     <!-- JSON of our own records, which are not trimmed; reflection is kept on and the JSON check runs it. -->
     <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
       <argument>Trimming</argument>
@@ -148,6 +176,20 @@
     </attribute>
   </assembly>
   <assembly fullname="Meitou.Lua">
+    <!-- Private fields of MoonSharp, which is not trimmed. Review before Lua runs. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2070</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Lua.LuaRuntime.PrivateField(System.Type,System.String)</property>
+    </attribute>
+    <!-- A method of a MoonSharp stack, which is not trimmed. Review before Lua runs. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2075</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Lua.LuaRuntime.ClearStacks</property>
+    </attribute>
     <!-- JSON by reflection of our own types, which are not trimmed; reflection is kept on. -->
     <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
       <argument>Trimming</argument>
@@ -157,6 +199,13 @@
     </attribute>
   </assembly>
   <assembly fullname="MeitouClient">
+    <!-- Every Lazy here has a factory, so no constructor is looked up. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2091</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:Meitou.Game.Rendering.Characters.HairFit.BoundedLazyCache`2</property>
+    </attribute>
     <!-- JSON by reflection of our own types, which are not trimmed; reflection is kept on. -->
     <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
       <argument>Trimming</argument>
@@ -526,6 +575,22 @@
       <argument>Trimming</argument>
       <argument>IL2072</argument>
       <property name="Scope">module</property>
+    </attribute>
+  </assembly>
+  <assembly fullname="SharpGLTF.Core">
+    <!-- Methods of System.Text.Json that the package has kept but never calls. Review when its version changes. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:SharpGLTF.IO.UnknownNode</property>
+    </attribute>
+    <!-- Only the text of an error; the package is not trimmed. Review when its version changes. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2075</argument>
+      <property name="Scope">type</property>
+      <property name="Target">T:SharpGLTF.Validation.ModelException</property>
     </attribute>
   </assembly>
 </linker>
