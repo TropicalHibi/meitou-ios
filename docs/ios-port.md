@@ -46,6 +46,12 @@ settings and calling the entry point come from [KenshiDroid](https://github.com/
 ZstdNet 1.6.0 has no library for iOS. `tools/scripts/build-zstd-ios.sh` builds one from the official 1.6.0 source, whose SHA-256 it checks, and
 `ZstdLibrary` points ZstdNet at it. **Verified**: the Linux library in the ZstdNet 1.6.0 package reports 1.6.0 (`ZSTD_versionString`).
 
+## FreeType
+
+The iOS library in FreeTypeSharp 3.1.0 (`FreeType2.xcframework`) needs 23 libpng functions that the package does not bring, so an app with it does not
+link. **Verified** with the library's symbol list and a Mac build. `Meitou.iOS.csproj` leaves the package's files out; the `FreeTypeSharp.dll` the game is
+compiled against still goes in and imports from `freetype`. Text cannot be drawn on iOS until a FreeType library is added.
+
 ## Trimming
 
 The .NET libraries are trimmed, Meitou's and the packages' assemblies are not (`TrimMode=partial`), and every trimming warning fails the build.

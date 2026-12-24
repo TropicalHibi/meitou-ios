@@ -38,6 +38,11 @@
     <PackageReference Include="Silk.NET.Windowing.Sdl" Version="2.23.0" ExcludeAssets="all" />
     <PackageReference Include="Silk.NET.Input.Sdl" Version="2.23.0" ExcludeAssets="all" />
   </ItemGroup>
+  <!-- No FreeType: the package's iOS library needs libpng, which it does not bring, and the app would not link. The game's own FreeTypeSharp.dll still
+       comes, from its output folder. Nothing may draw text until the library is back (docs/ios-port.md "FreeType"). -->
+  <ItemGroup>
+    <PackageReference Include="FreeTypeSharp" Version="3.1.0" ExcludeAssets="all" />
+  </ItemGroup>
   <!-- The desktop game's commit file and runtime settings have no place in the app bundle (docs/ios-port.md "Runtime settings"). -->
   <Target Name="LeaveOutDesktopGameFiles" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
