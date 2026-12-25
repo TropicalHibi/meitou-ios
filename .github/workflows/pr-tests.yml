@@ -4,9 +4,6 @@ name: PR tests
 
 on:
   pull_request:
-  # push trigger for trying the workflow on its own branch; removed before review
-  push:
-    branches: [claude/project-thread-oli463]
 
 permissions:
   contents: read
