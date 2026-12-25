@@ -13,7 +13,9 @@ that Core, Data, Simulation and the game's assembly work, without game files (`C
 - It is not in `MeitouClient.slnx`, so desktop builds do not need the iOS workload.
 - `.github/workflows/ios.yml` builds the unsigned `.ipa` (artifact `meitou-ios-unsigned`) for pushes to `ios-port` and pull requests into it. It goes
   on past warnings, fails at the end if there were any, and checks the result with `tools/scripts/check-ipa.sh`.
-- `codemagic.yaml` does the same on [Codemagic](https://docs.codemagic.io/specs-macos/xcode-27-2/), started by hand for any branch. Change the two together.
+- `codemagic.yaml` does the same on [Codemagic](https://docs.codemagic.io/specs-macos/xcode-27-2/), started by a push to the branch `codemagic`,
+  which is used for nothing else, or by hand for any branch. The push reaches it through a webhook in the repo's settings, for push events only; a fork has
+  its own settings, so its pushes and pull requests start nothing. A build is stopped after 20 minutes. Change the two together.
 - A sideloading tool signs the `.ipa`, the frameworks in `Frameworks` included. No certificate or profile belongs in the repo or in the workflow.
 - **Observed**: [iloader](https://github.com/nab138/iloader) installs it. When its sign-in failed with error -29004, "Reset Anisette State" and the
   anisette server "SideStore (.io)" in its settings helped.
