@@ -1,6 +1,7 @@
 using Meitou.Game.Host;
 using Meitou.Ios.Checks;
 using Meitou.Ios.Display;
+using Meitou.Ios.Touch;
 using Meitou.Localisation;
 using Meitou.Simulation.Saving;
 
@@ -89,6 +90,16 @@ internal sealed class GameLauncher
     }
 
     /// <summary>
+    /// Called with the player's Kenshi folder when the game takes the screen.
+    /// </summary>
+    public Action<string>? GameStarted { get; set; }
+
+    /// <summary>
+    /// Called when the game has the screen no more.
+    /// </summary>
+    public Action? GameEnded { get; set; }
+
+    /// <summary>
     /// The app's checks are over, however they ended. The log is open by now, for what the saves need.
     /// </summary>
     public void ChecksEnded()
@@ -147,6 +158,7 @@ internal sealed class GameLauncher
         if (_playing) PowerWatch.Log("at the end");
         _playing = false;
         InFront(false);
+        GameEnded?.Invoke();
         TestStatus.Write(step, TestStatus.Ended);
     }
 
@@ -187,9 +199,12 @@ internal sealed class GameLauncher
         Update();
         InFront(true);
         _panel.Hidden = true;
+        GameStarted?.Invoke(kenshi);
         MemoryWatch.Start();
         PowerWatch.Start();
-        thread.Follow(() => GameStart.Run(step, kenshi, save, _options, display));
+
+        HudRoom room = _view.Room;
+        thread.Follow(() => GameStart.Run(step, kenshi, save, _options, display, room));
     }
 
     /// <summary>

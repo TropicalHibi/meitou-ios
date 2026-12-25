@@ -199,17 +199,22 @@ internal sealed class PhoneDisplay : IMetalDisplay
     #region Game thread
 
     /// <inheritdoc/>
-    public void HandleEvents(string during)
+    public void HandleEvents(string during) => HandleEvents(during, newFrame: true);
+
+    /// <summary>
+    /// Handles the events, at the beginning of a frame or in the middle of a slow one.
+    /// </summary>
+    private void HandleEvents(string during, bool newFrame)
     {
         using GamePool pool = new();
 
         // Before the input is taken, so that the frame has the newest.
-        if (during == GameProgress.Frame && Pace is { } pace) Thread.Sleep(pace.Next());
+        if (newFrame && Pace is { } pace) Thread.Sleep(pace.Next());
 
-        TakePosted();
+        TakePosted(newFrame);
 
         // What came while the app was away is taken before the next frame.
-        if (_gate.Pass()) TakePosted();
+        if (_gate.Pass()) TakePosted(newFrame: false);
 
         Progress?.Note(during);
         _eventsStamp = Stopwatch.GetTimestamp();
@@ -218,7 +223,7 @@ internal sealed class PhoneDisplay : IMetalDisplay
     /// <inheritdoc/>
     public void KeepAlive()
     {
-        if (Stopwatch.GetElapsedTime(_eventsStamp) >= KeepAlivePeriod) HandleEvents("a wait");
+        if (Stopwatch.GetElapsedTime(_eventsStamp) >= KeepAlivePeriod) HandleEvents("a wait", newFrame: false);
     }
 
     /// <inheritdoc/>
@@ -269,9 +274,9 @@ internal sealed class PhoneDisplay : IMetalDisplay
     }
 
     /// <summary>
-    /// Applies the newest size and raises the input's events. The drawables change size here, between two frames.
+    /// Applies the newest size and raises the input's events (<see cref="PhoneInput.RaiseEvents"/>). The drawables change size here, between two frames.
     /// </summary>
-    private void TakePosted()
+    private void TakePosted(bool newFrame)
     {
         while (_sizes.TryDequeue(out var size))
         {
@@ -279,7 +284,7 @@ internal sealed class PhoneDisplay : IMetalDisplay
             _layer.DrawableSize = new CGSize(FramebufferSize.X, FramebufferSize.Y);
         }
 
-        _input.RaiseEvents();
+        _input.RaiseEvents(newFrame);
     }
 
     /// <summary>

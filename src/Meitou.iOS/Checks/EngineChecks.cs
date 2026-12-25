@@ -25,6 +25,7 @@ internal static class EngineChecks
         ("Text", TextCheck.Glyph),
         ("Shaders", ShaderCheck.Compile),
         ("Input", InputChecks.Run),
+        ("Touch", TouchChecks.Run),
         ("Background", BackgroundChecks.Run),
         ("Kenshi folder", KenshiFolderChecks.Run),
         ("File name capitals", FileNameChecks.Run),

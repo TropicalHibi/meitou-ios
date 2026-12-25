@@ -216,7 +216,9 @@ SOFTWARE.
 ## KenshiDroid
 
 `src/Meitou.iOS/Meitou.iOS.csproj` references the game with the project settings of KenshiDroid's `android/app/KenshiDroid.csproj`, and
-`src/Meitou.iOS/Checks/GameCheck.cs` calls the game through its entry point as KenshiDroid does. KenshiDroid
+`src/Meitou.iOS/Checks/GameCheck.cs` calls the game through its entry point as KenshiDroid does. The gestures in
+`src/Meitou.iOS/Touch/TouchGestures.cs` follow its `ClrActivity.java`, and the order menu that stays open on iOS
+(`src/Meitou.Game/Ui/ContextMenuWindow.cs`) follows its fork of Meitou (https://github.com/udarmolota/MeitouClient). KenshiDroid
 (https://github.com/udarmolota/KenshiDroid) is by udarmolota and licensed under GPL-3.0, see [LICENSE](LICENSE).
 
 ## Harmony

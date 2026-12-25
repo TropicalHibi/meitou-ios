@@ -14,9 +14,9 @@ namespace Meitou.Game.Ui;
 /// The context menu (the original's ContextMenuGUI, <c>Kenshi_ContextMenu</c>; docs/game/ui-input.md "Context menu verbs"): holding the command
 /// (right) button on a target for <see cref="ContextHoldSeconds"/> opens a menu of the orders the selection can give it, titled with its name; a
 /// quicker click gives the default order at once. The menu lives while that button is held: letting it go over a verb gives it, anywhere else closes
-/// the menu (<see cref="ContextMenuRelease"/>). The verbs carry the original's labels and are listed in the original's order-number order
-/// (<see cref="VerbOrders"/>); one method per target kind builds them: characters here, containers and doors below, sites in BuildMode, rocks in
-/// FurnitureUse.
+/// the menu (<see cref="ContextMenuRelease"/>); on a touch screen it stays open for a tap (<see cref="StaysOpen"/>). The verbs carry the original's
+/// labels and are listed in the original's order-number order (<see cref="VerbOrders"/>); one method per target kind builds them: characters here,
+/// containers and doors below, sites in BuildMode, rocks in FurnitureUse.
 /// </summary>
 sealed class ContextMenuWindow(PlayerInterface player)
 {
@@ -80,9 +80,50 @@ sealed class ContextMenuWindow(PlayerInterface player)
     const string BesideRow = "beside:";
 
     /// <summary>
+    /// How much larger the menu is drawn on a touch screen (<see cref="StaysOpen"/>), so that a finger can hit a row.
+    /// </summary>
+    const float TouchScale = 1.5f;
+
+    /// <summary>
+    /// What the app's own controls take of a touch screen, as parts of it: the stick's side at the left, the buttons at the right and at the top. The menu
+    /// keeps out of there, or its rows could not be tapped.
+    /// </summary>
+    const float TouchLeft = 0.27f, TouchRight = 0.145f, TouchTop = 0.13f;
+
+    /// <summary>
+    /// The title's share of the height of a menu with one option.
+    /// </summary>
+    const float TitleShare = 0.472973f;
+
+    /// <summary>
+    /// The space below the last option, in pixels.
+    /// </summary>
+    const float BottomSpace = 6;
+
+    /// <summary>
+    /// The menu behind <see cref="OpenMenu"/>.
+    /// </summary>
+    ContextMenu? _openMenu;
+
+    /// <summary>
+    /// The button whose hold opened the menu has not been let go since: on a touch screen its release picks no row and closes nothing.
+    /// </summary>
+    bool _openedByHold;
+
+    /// <summary>
     /// The open menu; null for none.
     /// </summary>
-    internal ContextMenu? OpenMenu;
+    internal ContextMenu? OpenMenu
+    {
+        get => _openMenu;
+        set => (_openMenu, _openedByHold) = (value, value is not null);
+    }
+
+    /// <summary>
+    /// iOS: the menu stays open when the finger that opened it lifts, since that finger cannot also point at a row; a tap on a row gives its order and
+    /// one beside the menu closes it. After KenshiDroid's fork of Meitou by udarmolota (GPL-3.0, https://github.com/udarmolota/MeitouClient).
+    /// </summary>
+    static bool StaysOpen => OperatingSystem.IsIOS();
 
     /// <summary>
     /// The target the code mods' rows were last asked for (<see cref="PlayerInterface.ModTargetVerbs"/>), for the menu being built; the next
@@ -1150,6 +1191,8 @@ sealed class ContextMenuWindow(PlayerInterface player)
         if (_contextPending is not { } pending
             || !now && System.Diagnostics.Stopwatch.GetElapsedTime(pending.Since).TotalSeconds < pending.Hold)
         {
+            // On a touch screen no held button keeps the menu, so a window that takes the whole input ends it.
+            if (StaysOpen && player.ModalOpen) CloseContextMenu();
             return;
         }
 
@@ -1172,18 +1215,17 @@ sealed class ContextMenuWindow(PlayerInterface player)
     /// A mouse button let go while the menu is open (<c>FUN_1407a7f10</c>, <c>FUN_1407ac8c0</c>): a verb row under the cursor gives its order,
     /// whichever button it is (the row's release handler tests none), and the menu closes. The menu opens on the held command button and closes when
     /// that button is let go, so the right release always ends it; a left release over a row acts, elsewhere nothing (the menu stays while the
-    /// command button is held). True when the event was the menu's.
+    /// command button is held). A touch screen has its own rules (<see cref="TouchRelease"/>). True when the event was the menu's.
     /// </summary>
     internal bool ContextMenuRelease(MouseButton button, Vector2 p)
     {
         if (OpenMenu is null) return false;
 
-        var row = player.UiVisible ? MyGuiPresentation.HitTest(player.ArrangeUi(), p.X, p.Y) : null;
+        if (StaysOpen) return TouchRelease(button, p);
 
-        if (row is { Action: "meitou:context" })
+        if (RowAt(p) is { } row)
         {
-            player.InterfaceSounds.SoundForAction("context", row.Argument);
-            ContextAction(row.Argument);
+            PickRow(row);
             return true;
         }
 
@@ -1192,6 +1234,42 @@ sealed class ContextMenuWindow(PlayerInterface player)
 
         CloseContextMenu();
         return true;
+    }
+
+    /// <summary>
+    /// A button let go on a touch screen while the menu is open. The release that ends the opening hold changes nothing; after that one on a row gives its
+    /// order and one beside the menu closes it. Another button's is not the menu's: two fingers turn the camera with it. True when the event was the
+    /// menu's.
+    /// </summary>
+    bool TouchRelease(MouseButton button, Vector2 p)
+    {
+        if (button is not (MouseButton.Left or MouseButton.Right)) return false;
+
+        if (_openedByHold && button == MouseButton.Right)
+        {
+            _openedByHold = false;
+            return true;
+        }
+
+        if (RowAt(p) is { } row) PickRow(row);
+        else CloseContextMenu();
+
+        return true;
+    }
+
+    /// <summary>
+    /// The menu row at <paramref name="p"/>, as its control's argument; null for none.
+    /// </summary>
+    string? RowAt(Vector2 p) =>
+        player.UiVisible && MyGuiPresentation.HitTest(player.ArrangeUi(), p.X, p.Y) is { Action: "meitou:context" } row ? row.Argument : null;
+
+    /// <summary>
+    /// Gives the order of the row <paramref name="argument"/> names, with its sound.
+    /// </summary>
+    void PickRow(string argument)
+    {
+        player.InterfaceSounds.SoundForAction("context", argument);
+        ContextAction(argument);
     }
 
     /// <summary>
@@ -1235,23 +1313,47 @@ sealed class ContextMenuWindow(PlayerInterface player)
     {
         if (OpenMenu is not { } menu) return;
 
-        float w = MathF.Max(200, player.Width * 0.125f);
-        float x = Math.Clamp(menu.At.X + 12, 0, Math.Max(0, player.Width - w));
-        if (menu.Verbs.Count > 0) AddMenuPanel(controls, menu, x, w, "context-", "");
-        if (menu.Beside is { Verbs.Count: > 0 } beside) AddMenuPanel(controls, beside, x - w, w, "context-beside-", BesideRow);
+        float scale = MenuScale(menu);
+        float w = MathF.Max(200, player.Width * 0.125f) * scale;
+
+        // On a touch screen both menus stay in view and clear of the app's controls.
+        float left = StaysOpen ? player.Width * TouchLeft + (menu.Beside is { Verbs.Count: > 0 } ? w : 0) : 0;
+        float right = StaysOpen ? player.Width * TouchRight : 0;
+        float x = Math.Clamp(menu.At.X + 12, left, Math.Max(left, player.Width - right - w));
+        if (menu.Verbs.Count > 0) AddMenuPanel(controls, menu, x, w, scale, "context-", "");
+        if (menu.Beside is { Verbs.Count: > 0 } beside) AddMenuPanel(controls, beside, x - w, w, scale, "context-beside-", BesideRow);
     }
 
     /// <summary>
-    /// One menu's panel at <paramref name="x"/>, <paramref name="w"/> wide, its controls named with <paramref name="names"/> and its rows'
-    /// arguments with <paramref name="rows"/>.
+    /// The height of a menu with one option (Kenshi_ContextMenu's Root: 0.0685 of the screen).
     /// </summary>
-    void AddMenuPanel(List<UiControl> controls, ContextMenu menu, float x, float w, string names, string rows)
+    float OptionPanelHeight => MathF.Max(64, player.Height * 0.0685185f);
+
+    /// <summary>
+    /// How much larger than the original's <paramref name="menu"/> is drawn: 1, on a touch screen <see cref="TouchScale"/>, or less where that many
+    /// rows would not fit the screen.
+    /// </summary>
+    float MenuScale(ContextMenu menu)
+    {
+        if (!StaysOpen) return 1;
+
+        int rows = Math.Max(menu.Verbs.Count, menu.Beside?.Verbs.Count ?? 0);
+        float height = OptionPanelHeight * (TitleShare + (1 - TitleShare) * rows);
+        return Math.Clamp((player.Height * (1 - TouchTop) - BottomSpace) / height, 1, TouchScale);
+    }
+
+    /// <summary>
+    /// One menu's panel at <paramref name="x"/>, <paramref name="w"/> wide and its rows <paramref name="scale"/> times the original's height, its
+    /// controls named with <paramref name="names"/> and its rows' arguments with <paramref name="rows"/>.
+    /// </summary>
+    void AddMenuPanel(List<UiControl> controls, ContextMenu menu, float x, float w, float scale, string names, string rows)
     {
         // Kenshi_ContextMenu: Root 0.125 x 0.0685 of the screen for the title and one option, the title 47.3 % of that height, an option the rest; in
         // an option the button at x 0.0208 w 0.7917 and the Value box at x 0.8125 w 0.1875, both y 0.0513 h 0.8974.
-        float full = MathF.Max(64, player.Height * 0.0685185f);
-        float titleH = full * 0.472973f, optionH = full - titleH, h = titleH + optionH * menu.Verbs.Count + 6;
-        float y = Math.Clamp(menu.At.Y, 0, Math.Max(0, player.Height - h));
+        float full = OptionPanelHeight * scale;
+        float titleH = full * TitleShare, optionH = full - titleH, h = titleH + optionH * menu.Verbs.Count + BottomSpace;
+        float bottom = Math.Max(0, player.Height - h), top = StaysOpen ? Math.Min(player.Height * TouchTop, bottom) : 0;
+        float y = Math.Clamp(menu.At.Y, top, bottom);
         var ink = new Vector4(0.86f, 0.82f, 0.71f, 1);
         bool chances = menu.Verbs.Any(v => SplitChance(v.Caption).Chance is not null);
         float buttonW = chances ? w * 0.791667f : w * (1 - 2 * 0.0208333f);

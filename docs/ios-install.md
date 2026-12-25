@@ -54,7 +54,23 @@ folder into On My iPhone > Meitou with the Files app.
 **Check it:** open the app and tap Check again. Its number of files and bytes must be `Count` and `Sum`. Then `C:\KenshiPhone` is no longer needed. Once
 the game itself has run, the bytes can differ: it may change `settings.cfg` in the phone's copy.
 
-## 3. Update without losing files
+## 3. Play with touch
+
+| Do this | For |
+| --- | --- |
+| Tap; double tap a portrait | Select or press a button; go to that character |
+| Drag with one finger | Select several, move items and windows, scroll bars |
+| Press for about half a second, then lift | Walk there, or open the order menu; then tap an order, or beside the menu to close it |
+| Hold Right click (lower right) and tap | Quick order: attack, talk, open, trade |
+| Stick (left) | Move the camera |
+| Drag with two fingers | Turn the camera |
+| Pinch over the world or a list | Zoom, or scroll the list |
+
+The buttons at the top are menu, pause, the three speeds, inventory, stop, save, load and hide. Hold menu and load for a moment. When a button covers
+something of the game, hide the controls. At the right are magnify, where two
+fingers move the picture, and the keyboard.
+
+## 4. Update without losing files
 
 - **Deleting the app deletes the Kenshi files and your saves with it.** Install a newer build over the old one instead.
 - Use the same Apple account. Another account makes a second, separate app without your files.
