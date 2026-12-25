@@ -2,6 +2,27 @@
      hides new warnings of that code there, so review the list after every upstream sync (docs/ios-port.md "Trimming"). -->
 <linker>
   <assembly fullname="Meitou.Data">
+    <!-- JSON of our own records, which are not trimmed; reflection is kept on. Only a dedicated server fills them. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Data.Save.HouseMarketFile.ReadLedger(System.Text.Json.JsonElement)</property>
+    </attribute>
+    <!-- JSON of our own records, which are not trimmed; reflection is kept on. Only a dedicated server fills them. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Data.Save.HouseMarketFile.ReadAccounts(System.Text.Json.JsonElement)</property>
+    </attribute>
+    <!-- JSON of our own records, which are not trimmed; reflection is kept on. Only a dedicated server fills them. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Data.Save.HouseMarketFile.WriteUpkeep(System.Text.Json.Utf8JsonWriter,Meitou.Data.Save.SavedPropertyUpkeep)</property>
+    </attribute>
     <!-- Reads a Lazy that has a factory, so no constructor is looked up. -->
     <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
       <argument>Trimming</argument>
@@ -199,6 +220,20 @@
     </attribute>
   </assembly>
   <assembly fullname="MeitouClient">
+    <!-- JSON of our own types, which are not trimmed; reflection is kept on. Only a dedicated server's economy report runs it. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Game.Administration.EconomyMonitor.BuildJson(System.Int32)</property>
+    </attribute>
+    <!-- JSON of our own types, which are not trimmed; reflection is kept on. Only a dedicated server's economy report runs it. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Game.Administration.GdpReport.Command(System.String,System.Boolean)</property>
+    </attribute>
     <!-- Every Lazy here has a factory, so no constructor is looked up. -->
     <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
       <argument>Trimming</argument>
