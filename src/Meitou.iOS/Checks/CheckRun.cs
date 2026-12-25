@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Meitou.Ios.Files;
 using Metal;
 
 namespace Meitou.Ios.Checks;
@@ -29,7 +30,7 @@ internal static class CheckRun
     {
         try
         {
-            using CheckLog log = new(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+            using CheckLog log = new(PhoneFolders.Documents);
             Describe(log, metal);
             NativeLibraries.Use();
             ShaderCheck.MetalCompiler = MetalError;

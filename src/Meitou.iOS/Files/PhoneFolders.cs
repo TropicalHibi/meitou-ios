@@ -11,7 +11,7 @@ internal sealed class PhoneFolders : IGameFolders
     /// <summary>
     /// The app's Documents folder.
     /// </summary>
-    private static string Documents => Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+    public static string Documents => Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
 
     /// <inheritdoc/>
     public string Logs => Path.Combine(Documents, "Logs");

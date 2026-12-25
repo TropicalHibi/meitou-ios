@@ -2,7 +2,7 @@
 
 `src/Meitou.iOS` is an iPhone app (`net11.0-ios`, arm64, iOS 27.0 or later, landscape) on .NET's own UIKit and Metal bindings. At launch it checks
 that Core, Data, Simulation and the game's assembly work, without game files (`Checks/EngineChecks.cs`), while a test screen (`Trial`) uses the
-[platform's parts](#the-platforms-parts) in the game's place. Of the game itself only the mode that describes its settings runs
+[platform's parts](#the-platforms-parts) in the game's place, under a panel about [the player's Kenshi files](#the-kenshi-files). Of the game itself only the mode that describes its settings runs
 ([The game's assembly](#the-games-assembly)).
 
 - The screen pulses: blue while the checks run, then green (all passed) or red (one failed). A tap or a key makes it flash white, and a soft tone
@@ -80,6 +80,34 @@ the game's entry point. The rules each class follows are in the interfaces' comm
 - SharpMetal marks its types as macOS only, so the files in `Display` that use it silence CA1416. Its calls go to the Objective-C runtime, as on a Mac.
 
 The Mac window has [not been tested](metal-backend.md#the-window-on-macos) since it went behind these interfaces.
+
+## The Kenshi files
+
+The app ships no game files. The player copies their own Kenshi folder into the app's folder; `Files/KenshiFolder` finds, counts and reads it, and never
+writes to it. The panel (`Display/FilesPanel`) shows the result; the details are in `kenshi-files.log`, beside `meitou-ios.log`.
+
+**Copying.** The phone needs room for the whole folder (Steam lists 14 GB for Kenshi, mods come on top).
+
+1. On the PC, copy the `Kenshi` folder (Steam: Manage > Browse local files, one folder up) to a USB drive formatted as exFAT.
+2. To play without mods, delete `mods` and `data/mods.cfg` **on the USB drive**. Without `mods.cfg` the game starts without mods; a mod it lists that is not
+   there is skipped.
+3. On the phone, open the Files app and copy the folder from the drive into On My iPhone > Meitou, so that `Meitou/Kenshi/data/gamedata.base` exists.
+4. Open the app. Its number of files and bytes must be those of the folder on the drive.
+
+**Deleting the app deletes the Kenshi files and the saves with it.** Install a newer build over the old one instead.
+
+- Kenshi's own saves are not in that folder ([where saves live](formats/save.md#where-saves-live)). Meitou's go to `Documents/Meitou/save`.
+- The check needs the four base data files and `resources.cfg`, reads the data without mods, and repeats while the number or size of the files changes.
+  A copy that pauses for over 3 seconds counts as finished: tap Check again before comparing the numbers.
+  Folders that `resources.cfg` names and that are not there are only listed, since the game goes on without them.
+- A cut-off texture or sound is not noticed: only the data files are read to their end.
+- The folder is marked as left out of iCloud and device backups at every check, since copying it anew loses the mark (`Files/BackupMark`).
+- iPhone storage tells `Data` from `data`. `GameFiles.Resolve` finds other capitals, also below folders that may be entered but not listed.
+  **Verified** on Linux (`GameFilesTests`). That an iPhone app can't list the folders above its own is expected, not yet seen on a phone; the check
+  "File name capitals" goes through them.
+- The `data` folder, the four base data files, `data/mods.cfg` and `data/particles` are opened exactly as written: the panel names one whose capitals
+  differ.
+- The panel's Copy and Paste use the clipboard through the game's input, as the game does.
 
 ## Native libraries
 
@@ -176,3 +204,16 @@ Codemagic without warnings.
 | The game's assembly | loaded in 13 ms; 5552 types, 1 not loaded (above) |
 | `--settings-schema` | 23 ms; 11 sections, 181 settings |
 | Memory | 117.5 MB before the check of the game, 158.3 MB after |
+
+**Verified** on the same phone and versions, with the platform's parts and the native libraries (PR #16, commit 4e15b3261): blue, then green, all 13 passed
+in half a second. The test screen pulsed and flashed on a tap; silent mode muted its tone; drawing and sound stopped and went on around the Home Screen and
+the lock.
+
+| What | Result |
+| --- | --- |
+| Screen | 2622 x 1206, 60 frames per second; longest frame 32.8 ms |
+| A Metal call from C# | 35 ns |
+| Sound | played on the speaker |
+| Settings, logs, screenshots, caches | their folders can be written to |
+| FreeType 2.13.2 | font opened in 2.5 ms, a square of 8 x 8 pixels drawn |
+| One small shader, first use | GLSL to SPIR-V 38 ms, to Metal's language 9 ms, compiled by Metal in 128 ms |
