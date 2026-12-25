@@ -244,3 +244,19 @@ the lock.
 | Left out of backups | the folder's mark is set |
 | Copy and paste | both ways with Notes |
 | The same build installed over the app | the files stayed, found in about 3 s |
+
+**Verified** by hand and with `phone-test.ps1` on the same phone, with the Kenshi files (PR #17, commit 89b527e6e, and PR #19, commit 50116492): all four
+steps of [Starting the game](#starting-the-game) end without a crash report, and all 16 checks pass. The loading picture, the character on the floor and the
+menu with its 3D scene show; the Options button works. The picture goes on after 10 seconds on the Home Screen, and the screen stays on past a 30-second
+auto-lock. The menu's text is very small.
+
+| What | Result |
+| --- | --- |
+| The increased memory limit | granted: 6144 MB; the GPU recommends 8192 MB |
+| Test floor | 1581 MB when shown |
+| Main menu, Potato, 1311 x 603 | loaded in about 50 s; 4495 MB when shown, 3838 MB soon after |
+| Main menu, first 600 frames | 19 ms each, 434.5 ms at most |
+| Check all shaders | 47 s; 178 passed, 10 refused, 14 not whole |
+
+The 10 refused shaders are not ones the game compiles. Their static strings are sources with more samplers than Metal's 16; the renderers port them to read
+their textures through [the bindless table](metal-backend.md#the-bindless-table) first. **Verified** on Linux: the ported ones have no sampler outside the table.
