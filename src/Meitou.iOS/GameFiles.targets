@@ -1,0 +1,19 @@
+<Project>
+  <!-- Which of the game's files go into the app, and where. In a file of its own because the Linux harness checks it (tools/ios-harness). -->
+  <!-- The desktop game's commit file and runtime settings have no place in the app bundle (docs/ios-port.md "Runtime settings"). -->
+  <Target Name="LeaveOutDesktopGameFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(Filename)%(Extension)' == 'MeitouClient.revision' Or '%(Filename)%(Extension)' == 'MeitouClient.runtimeconfig.json'" />
+    </ItemGroup>
+  </Target>
+  <!-- The game's own files keep their folders beside the executable, where it reads them (AppContext.BaseDirectory). The iOS SDK knows only a few
+       file types, such as .png, and leaves the others out with a warning unless they are marked as resources. -->
+  <Target Name="BringGameFolders" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)" PublishFolderType="Resource"
+                             Condition="$([System.String]::Copy('%(RelativePath)').Replace('\', '/').StartsWith('Assets/')) Or
+                                        $([System.String]::Copy('%(RelativePath)').Replace('\', '/').StartsWith('locale/'))" />
+    </ItemGroup>
+  </Target>
+</Project>

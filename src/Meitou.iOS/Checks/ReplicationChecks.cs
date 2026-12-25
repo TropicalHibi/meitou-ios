@@ -68,7 +68,7 @@ internal static class ReplicationChecks
     /// </summary>
     public static void Zstd(CheckLog log)
     {
-        log.Write("  native library " + ZstdLibrary.Version());
+        log.Write("  native library " + NativeLibraries.ZstandardVersion());
 
         byte[] segment = SampleSegment();
         PackedSegment? packed = null;

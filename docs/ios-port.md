@@ -1,22 +1,25 @@
 # iOS
 
 `src/Meitou.iOS` is an iPhone app (`net11.0-ios`, arm64, iOS 27.0 or later, landscape) on .NET's own UIKit and Metal bindings. At launch it checks
-that Core, Data, Simulation and the game's assembly work, without game files (`Checks/EngineChecks.cs`). Of the game itself only the mode that
-describes its settings runs ([The game's assembly](#the-games-assembly)).
+that Core, Data, Simulation and the game's assembly work, without game files (`Checks/EngineChecks.cs`), while a test screen (`Trial`) uses the
+[platform's parts](#the-platforms-parts) in the game's place. Of the game itself only the mode that describes its settings runs
+([The game's assembly](#the-games-assembly)).
 
-- The screen pulses blue while the checks run, then stays green (all passed) or red (one failed). Orange: no Metal, whatever the checks found.
+- The screen pulses: blue while the checks run, then green (all passed) or red (one failed). A tap or a key makes it flash white, and a soft tone
+  sounds every two seconds. Orange: Metal or the test screen failed; the reason is in the logs.
+- `Logs/log.txt` in the same folder as the log below is the game's own log: the folders, frame times, input, sound and interruptions of the test screen.
 - The log is `meitou-ios.log` in the Files app, On My iPhone > Meitou; the launch before is in `meitou-ios-previous.log`. Each line is on disk before
   the next step, so after a crash the last `START` line names the check that was running.
 - It is not in `MeitouClient.slnx`, so desktop builds do not need the iOS workload.
 - `.github/workflows/ios.yml` builds the unsigned `.ipa` (artifact `meitou-ios-unsigned`) for pushes to `ios-port` and pull requests into it. It goes
   on past warnings, fails at the end if there were any, and checks the result with `tools/scripts/check-ipa.sh`.
 - `codemagic.yaml` does the same on [Codemagic](https://docs.codemagic.io/specs-macos/xcode-27-2/), started by hand for any branch. Change the two together.
-- A sideloading tool signs the `.ipa`, `Frameworks/libzstd.framework` included. No certificate or profile belongs in the repo or in the workflow.
+- A sideloading tool signs the `.ipa`, the frameworks in `Frameworks` included. No certificate or profile belongs in the repo or in the workflow.
 - **Observed**: [iloader](https://github.com/nab138/iloader) installs it. When its sign-in failed with error -29004, "Reset Anisette State" and the
   anisette server "SideStore (.io)" in its settings helped.
 - The workload set decides the Xcode: 11.0.101.1 (iOS SDK 27.2.11078) takes Xcode 27.2 only. Change `TargetFramework`, the workload set and the
   Xcode in both build files together.
-- On a Mac: `dotnet workload install ios --version 11.0.101.1`, `tools/scripts/build-zstd-ios.sh`, then
+- On a Mac: `dotnet workload install ios --version 11.0.101.1`, every `tools/scripts/build-*-ios.sh` (needs CMake), then
   `dotnet publish src/Meitou.iOS -c Release`.
 
 ## The game's assembly
@@ -30,8 +33,8 @@ settings and calling the entry point come from [KenshiDroid](https://github.com/
   an admin port and a password, so singleplayer does not reach it. `JitWarmup` lists every type of the game, but goes on without those that do not load.
 - `UseAppHost=false` on the reference keeps the game's desktop launcher file out of the published app.
 - The game's `Assets` and `locale` folders go beside the executable, where the game reads them. The iOS SDK copies only file types it knows and leaves
-  the rest out with a warning, so the project marks both folders as resources (`PublishFolderType`). **Verified** with the SDK's own
-  `ComputeBundleLocation` task on Linux: it warned about the same 22 files as the Mac build, and places all of them with the mark.
+  the rest out with a warning, so `GameFiles.targets` marks both folders as resources (`PublishFolderType`). **Verified** with `run.sh files` of
+  [the harness](../tools/ios-harness/README.md), which runs that step of the SDK: without the mark it fails on the same 22 files as the Mac build.
 - Silk.NET picks SDL for iOS, which would link SDL2, CoreBluetooth and OpenGLES into the app: the project excludes its four packages.
 - Silk.NET.Vulkan 2.23.0's iOS version imports 234 functions from `__Internal`, which the iOS SDK has the linker require (**Verified** in
   `dotnet-linker`'s `ListExportedSymbols`). The project leaves it out; the game's own `Silk.NET.Vulkan.dll`, which loads Vulkan at run time, still goes in.
@@ -55,27 +58,62 @@ settings and calling the entry point come from [KenshiDroid](https://github.com/
 ## The platform's parts
 
 `GamePlatform` (`src/Meitou.Game/Host`) holds what the system supplies to the game: the desktop's classes, unless `GamePlatform.Use` replaced them before
-the game's entry point. The rules each class follows are in the interfaces' comments. The app's own classes go here:
+the game's entry point. The rules each class follows are in the interfaces' comments.
 
-| Folder in `src/Meitou.iOS` | Holds | Desktop's class |
+| Interface | iPhone's class in `src/Meitou.iOS` | Desktop's class |
 | --- | --- | --- |
-| `Display` | `IMetalDisplay` | `MetalDisplay`, also an `IDesktopWindow` |
-| `Input` | `IGameInput` | `SilkGameInput` |
-| `Audio` | `IAudioOutput`, fed by `MixBlocks` | `AudioOutput` |
-| `Files` | `IGameFolders` | `DesktopFolders` |
+| `IMetalDisplay` | `Display/PhoneDisplay` | `MetalDisplay`, also an `IDesktopWindow` |
+| `IGameInput` | `Input/PhoneInput` | `SilkGameInput` |
+| `IAudioOutput`, fed by `MixBlocks` | `Audio/PhoneAudio` | `AudioOutput` |
+| `IGameFolders` | `Files/PhoneFolders` | `DesktopFolders` |
+
+- **Threads:** the game runs on a thread of its own with an 8 MB stack. The main thread only posts sizes, keys and touches, which the game thread takes
+  in `HandleEvents`. The game thread must never wait for the main one: `PhoneDisplay.Leave` has the main thread wait for the game.
+- **Background:** iOS [refuses GPU work](https://developer.apple.com/documentation/metal/preparing-your-metal-app-to-run-in-the-background) that is not
+  scheduled when the app goes to the background. `BackgroundGate` holds the game thread between two frames until the app is back.
+- **Frame rate:** iOS keeps the app at 60 without `CADisableMinimumFrameDurationOnPhone` in `Info.plist`.
+- **Input:** a Bluetooth keyboard, and a tap as a left click. On-screen controls can post to the same `PhoneInput`.
+- **Sound:** an Apple audio queue, without OpenAL. The ring switch mutes it. The voice chat microphone is off: it uses OpenAL directly.
+- **Files:** .NET's per-user data folder is the app's Documents, so settings and saves are in `Documents/Meitou`, seen in the Files app and backed up.
+  Logs go to `Documents/Logs`, screenshots to `Documents/Screenshots`. `--cache-root` is to be `Library/Caches/Meitou`, which is not backed up.
+  **Verified** in .NET 11.0.1's iOS library (`Environment.GetFolderPath`).
+- SharpMetal marks its types as macOS only, so the files in `Display` that use it silence CA1416. Its calls go to the Objective-C runtime, as on a Mac.
 
 The Mac window has [not been tested](metal-backend.md#the-window-on-macos) since it went behind these interfaces.
 
-## Zstandard
+## Native libraries
 
-ZstdNet 1.6.0 has no library for iOS. `tools/scripts/build-zstd-ios.sh` builds one from the official 1.6.0 source, whose SHA-256 it checks, and
-`ZstdLibrary` points ZstdNet at it. **Verified**: the Linux library in the ZstdNet 1.6.0 package reports 1.6.0 (`ZSTD_versionString`).
+The app brings four, each a signed framework that `NativeLibraries` points its package at. One script per library, `tools/scripts/build-*-ios.sh`, builds
+it from pinned source whose SHA-256 it checks. With `linux`, the script builds the same source with the same options for
+[the harness](../tools/ios-harness/README.md).
 
-## FreeType
+| Library | Source | Why the package's own way fails on iOS | What the app does |
+| --- | --- | --- | --- |
+| Zstandard | 1.6.0 | ZstdNet 1.6.0 has no library for iOS | Resolver on ZstdNet |
+| FreeType | 2.13.2, without PNG | `FreeTypeSharp.dll` (net9.0) sets a resolver of its own, which throws `PlatformNotSupportedException` on iOS. The package's iOS library needs 23 libpng functions that it does not bring. | The package's netstandard2.0 DLL, which has no resolver (`FreeType.targets`), and a resolver on it |
+| shaderc | v2024.1 | Silk.NET.Shaderc.Native 2.23.0 has no library for iOS | `ResolvingUnmanagedDll`, which .NET raises for the game's own lookup |
+| SPIRV-Cross | `vulkan-sdk-1.4.321.0` | None for iOS; Silk.NET looks for it inside the program, and its loader throws `ArgumentNullException` | Silk.NET's platform set to macOS, and a path of the app's in its resolver |
 
-The iOS library in FreeTypeSharp 3.1.0 (`FreeType2.xcframework`) needs 23 libpng functions that the package does not bring, so an app with it does not
-link. **Verified** with the library's symbol list and a Mac build. `Meitou.iOS.csproj` leaves the package's files out; the `FreeTypeSharp.dll` the game is
-compiled against still goes in and imports from `freetype`. Text cannot be drawn on iOS until a FreeType library is added.
+- **Verified** by running each on Linux, and in the packages' code. The netstandard2.0 DLL has the same assembly version and the same 155 imports.
+- Both build files keep the built libraries between builds. A script builds its library again unless the two scripts (pinned version, hash and options) and
+  Xcode are the same as when it was built (`<library>.stamp`).
+- OpenAL Soft is not in: the phone plays the mix through Apple's audio. Voice chat therefore has no microphone on iOS.
+- The desktop libraries report Zstandard 1.6.0, FreeType 2.13.2, glslang 14.1.0 and SPIRV-Cross 0.67.0 (**Verified**).
+
+### Shader compilers
+
+The phone compiles the game's shaders as a Mac does ([the shader chain](metal-backend.md#the-shader-chain)), and the libraries have to give the same result
+as the desktop's. **Verified** on Linux with `run.sh compare`: the 188 shaders in static strings that compile as they stand give the same SPIR-V and the
+same Metal code, byte for byte, with the versions above. SPIRV-Cross of SDK 1.4.328.0, which also reports 0.67.0, changes 34 of them.
+
+`MslTranslator` asks for iOS's Metal code on iOS. **Verified** on Linux with that setting: `MetalComputeKernelTests` passes. Metal's own compiler on the
+phone is the app's "Shaders" check.
+
+### FreeType
+
+- PNG is needed only for fonts that store glyphs as PNG pictures (`sbix`, `CBDT`). **Verified** on the 15 font files of a Steam install (`data/gui/fonts` and the
+  Japanese, Korean, Russian and Chinese `locale` folders): all have outlines and none has such a table. A mod's font could; those glyphs would not draw.
+- **Verified** on Linux: DejaVu Sans and Inter, 400 glyphs at 4 sizes and 4 ways of hinting each, come out the same as with the desktop's library.
 
 ## Trimming
 
@@ -101,9 +139,9 @@ The .NET libraries are trimmed, Meitou's and the packages' assemblies are not (`
 | MoonSharp.Interpreter (MoonSharp) | 3.0.0-beta.1 | 7 | no Lua runs | Lua, mods |
 | Newtonsoft.Json | 13.0.1 | 11 | only DiscordRPC uses it | Discord |
 | DiscordRPC (DiscordRichPresence) | 1.6.1.70 | 2 | Discord is not used | Discord |
-| Silk.NET.OpenAL | 2.23.0 | 2 | no sound is played | sound |
-| Silk.NET.Input.Common | 2.23.0 | 1 | no input is read | input |
-| Silk.NET.Windowing.Common | 2.23.0 | 1 | Silk.NET opens no window | input |
+| Silk.NET.OpenAL | 2.23.0 | 2 | sound does not go through OpenAL | OpenAL |
+| Silk.NET.Input.Common | 2.23.0 | 1 | only its key and button names are used | its devices |
+| Silk.NET.Windowing.Common | 2.23.0 | 1 | Silk.NET opens no window | its windows |
 
 ## Confirmed on the phone
 

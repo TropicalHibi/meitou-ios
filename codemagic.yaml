@@ -5,6 +5,9 @@ workflows:
     name: iOS unsigned .ipa
     instance_type: mac_mini_m2
     max_build_duration: 60
+    cache:
+      cache_paths:
+        - $CM_BUILD_DIR/ios-runtime
     environment:
       # The workload set and the Xcode go together: the build refuses any other Xcode major.minor.
       xcode: "27.2"
@@ -37,11 +40,13 @@ workflows:
           export PATH="$DOTNET_ROOT:$PATH"
           dotnet workload install ios --version 11.0.101.1
 
-      - name: Build Zstandard
+      # shaderc is the long one. The cache below keeps them all between builds: a script skips what it already built with the same script and Xcode.
+      - name: Build the native libraries
         script: |
           #!/bin/bash
           set -euo pipefail
-          tools/scripts/build-zstd-ios.sh
+          command -v cmake || brew install cmake
+          for script in tools/scripts/build-*-ios.sh; do "$script"; done
 
       # Goes on past warnings, so that one run shows all it can; the last step then fails the build. The log file has the linker's whole output:
       # the iOS SDK prints only its first 25 lines as errors.

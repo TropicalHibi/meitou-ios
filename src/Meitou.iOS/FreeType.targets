@@ -1,0 +1,10 @@
+<Project>
+  <!-- In a file of its own because the Linux harness needs the same (tools/ios-harness). -->
+  <!-- FreeTypeSharp's netstandard2.0 version, not the net9.0 one the game is compiled against: that one looks for FreeType itself and throws on a system
+       it does not know, such as iOS. The package's iOS version needs a FreeType linked into the app. All have the same functions (docs/ios-port.md
+       "Native libraries"). -->
+  <ItemGroup>
+    <PackageReference Include="FreeTypeSharp" Version="3.1.0" ExcludeAssets="all" GeneratePathProperty="true" />
+    <Reference Include="FreeTypeSharp" HintPath="$(PkgFreeTypeSharp)/lib/netstandard2.0/FreeTypeSharp.dll" />
+  </ItemGroup>
+</Project>

@@ -2,6 +2,8 @@
   <!-- The iOS app's checks as a Linux program, trimmed and precompiled the way the app is. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <!-- The app's name: the game shows its internals to it. -->
+    <AssemblyName>Meitou.iOS</AssemblyName>
     <!-- The game is referenced as in Meitou.iOS.csproj. -->
     <DisableTransitiveFrameworkReferences>true</DisableTransitiveFrameworkReferences>
     <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
@@ -30,10 +32,17 @@
     <_DefaultValueAttributeSupport>true</_DefaultValueAttributeSupport>
     <_TrimmerShowRedundantSuppressions>true</_TrimmerShowRedundantSuppressions>
     <_DesignerHostSupport>true</_DesignerHostSupport>
+    <!-- As in the iOS SDK, which sets them to keep a PublishFolderType given in a referenced project. None of ours gives one today, so `run.sh files`
+         has the same result without them. -->
+    <MSBuildDisableGetCopyToOutputDirectoryItemsOptimization>true</MSBuildDisableGetCopyToOutputDirectoryItemsOptimization>
+    <MSBuildDisableGetCopyToPublishDirectoryItemsOptimization>true</MSBuildDisableGetCopyToPublishDirectoryItemsOptimization>
     <!-- HarnessSilenced=false shows every warning, the reviewed ones too. -->
     <_ExtraTrimmerArgs Condition="'$(HarnessSilenced)' != 'false'">$(_ExtraTrimmerArgs) --link-attributes "$(App)Trimming/SilencedWarnings.xml"</_ExtraTrimmerArgs>
   </PropertyGroup>
   <Import Project="$(App)Trimming/Trimming.props" />
+  <Import Project="$(App)GameFiles.targets" />
+  <Import Project="$(App)FreeType.targets" />
+  <Import Project="AppFiles.targets" />
   <!-- HarnessUnused=true shows each silencing that is not needed. -->
   <PropertyGroup Condition="'$(HarnessUnused)' == 'true'">
     <NoWarn>$(NoWarn.Replace(';IL2121', ''))</NoWarn>
@@ -43,7 +52,9 @@
     <RuntimeHostConfigurationOption Include="ObjCRuntime.AggressiveAttributeTrimming" Value="true" Trim="true" />
     <Using Include="Foundation" />
     <Compile Include="$(App)Checks/*.cs" Exclude="$(App)Checks/CheckRun.cs" LinkBase="App" />
-    <Compile Include="$(App)ZstdLibrary.cs" LinkBase="App" />
+    <Compile Include="$(App)NativeLibraries.cs" LinkBase="App" />
+    <Compile Include="$(App)Display/BackgroundGate.cs" LinkBase="App" />
+    <Compile Include="$(App)Input/PhoneInput.cs" LinkBase="App" />
     <TrimmerRootDescriptor Include="$(App)Trimming/KeptTypes.xml" />
     <ProjectReference Include="../../../src/Meitou.Game/Meitou.Game.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained"
                       UndefineProperties="RuntimeIdentifier;SelfContained" AdditionalProperties="UseAppHost=false" />
@@ -57,8 +68,7 @@
     <PackageReference Include="Silk.NET.GLFW" Version="2.23.0" ExcludeAssets="all" />
     <PackageReference Include="Silk.NET.Windowing.Glfw" Version="2.23.0" ExcludeAssets="all" />
     <PackageReference Include="Silk.NET.Input.Glfw" Version="2.23.0" ExcludeAssets="all" />
-    <!-- As in the app: only the game's own FreeTypeSharp.dll and Silk.NET.Vulkan.dll. -->
-    <PackageReference Include="FreeTypeSharp" Version="3.1.0" ExcludeAssets="all" />
+    <!-- As in the app: only the game's own Silk.NET.Vulkan.dll. -->
     <PackageReference Include="Silk.NET.Vulkan" Version="2.23.0" ExcludeAssets="all" />
   </ItemGroup>
 </Project>

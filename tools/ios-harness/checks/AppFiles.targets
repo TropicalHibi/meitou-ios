@@ -1,0 +1,23 @@
+<Project>
+  <!-- run.sh files: places the published files with the iOS SDK's own task, which warns about each file that it leaves out of the app. -->
+  <UsingTask TaskName="Xamarin.MacDev.Tasks.ComputeBundleLocation" AssemblyFile="$(IosTasks)/Xamarin.MacDev.Tasks.dll" />
+  <Target Name="CheckAppFiles" DependsOnTargets="PrepareProjectReferences;ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <AppFile Include="@(ResolvedFileToPublish)" />
+      <!-- The harness's own files. The iOS SDK deals with the app's before this step. -->
+      <AppFile Remove="@(AppFile)" Condition="'%(RelativePath)' == '$(AssemblyName)' Or '%(RelativePath)' == '$(AssemblyName).runtimeconfig.json'
+                                              Or '%(RelativePath)' == 'createdump'" />
+    </ItemGroup>
+    <ComputeBundleLocation SessionId="" ProjectDir="$(MSBuildProjectDirectory)" TargetFrameworkMoniker="net11.0-ios" BundlerDebug="false"
+                           PackageDebugSymbols="false" AssemblyDirectory="Meitou.app/" ResourceDirectory="Meitou.app/"
+                           FrameworksDirectory="Meitou.app/Frameworks" PlugInsDirectory="Meitou.app/PlugIns" XpcServicesDirectory="Meitou.app/XPCServices"
+                           BundleResource="@(BundleResource)" Content="@(Content)" EmbeddedResource="@(EmbeddedResource)" ResolvedFileToPublish="@(AppFile)">
+      <Output TaskParameter="UpdatedResolvedFileToPublish" ItemName="PlacedFile" />
+    </ComputeBundleLocation>
+    <ItemGroup>
+      <GameFile Include="@(PlacedFile)" Condition="'%(PlacedFile.PublishFolderType)' == 'Resource'" />
+    </ItemGroup>
+    <Message Importance="high" Text="%(GameFile.RelativePath)" Condition="'@(GameFile)' != ''" />
+    <Error Condition="'@(GameFile)' == ''" Text="No game files found, so nothing was checked." />
+  </Target>
+</Project>

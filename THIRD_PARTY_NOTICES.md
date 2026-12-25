@@ -161,9 +161,10 @@ Used as packages (not copied into this repository); each is distributed under it
 | Ultz.Native.GLFW 3.4.0 (ships `glfw3.dll`) | `tools/Meitou.ModelViewer`, via Silk.NET | Zlib |
 | Silk.NET.Vulkan, .Vulkan.Extensions.KHR, .Vulkan.Extensions.EXT 2.23.0 | `src/Meitou.Game/Rendering` | MIT |
 | Silk.NET.Shaderc 2.23.0 | `src/Meitou.Game/Rendering` (GLSL to SPIR-V at run time) | MIT |
-| Silk.NET.Shaderc.Native 2.23.0 (ships `shaderc_shared.dll`: Google's shaderc with glslang and SPIRV-Tools) | `src/Meitou.Game/Rendering` | Apache-2.0 (shaderc, SPIRV-Tools); glslang under its own BSD-3-Clause / MIT-style terms |
+| Silk.NET.Shaderc.Native 2.23.0 (ships `shaderc_shared.dll`: Google's shaderc with glslang and SPIRV-Tools) | `src/Meitou.Game/Rendering`; `src/Meitou.iOS` ships its own build of shaderc v2024.1 | Apache-2.0 (shaderc, SPIRV-Tools); glslang under its own BSD-3-Clause / MIT-style terms |
+| Silk.NET.SPIRV.Cross, .SPIRV.Cross.Native 2.23.0 (ships `spirv-cross.dll`, `libspirv-cross.dylib`: Khronos' SPIRV-Cross) | `src/Meitou.Game/Rendering/Metal` (SPIR-V to Metal code at run time); `src/Meitou.iOS` ships its own build of SPIRV-Cross `vulkan-sdk-1.4.321.0` | MIT (Silk.NET); Apache-2.0 (SPIRV-Cross) |
 | StbTrueTypeSharp 1.26.12 | `src/Meitou.Game/Rendering` (debug overlay text from a system monospace font, else the installed game's Exo2 SemiBold, kerning pairs of UI fonts; no font is shipped) | Public domain |
-| FreeTypeSharp 3.1.0 (ships `freetype.dll`, `libfreetype.so`, `libfreetype.dylib`: FreeType 2.13.2) | `src/Meitou.Game/Rendering` (UI font rasterisation and hinting). Portions of this software are copyright The FreeType Project (www.freetype.org). All rights reserved. | MIT (FreeTypeSharp); FreeType License (FTL) or GPLv2, used here under the FTL |
+| FreeTypeSharp 3.1.0 (ships `freetype.dll`, `libfreetype.so`, `libfreetype.dylib`: FreeType 2.13.2) | `src/Meitou.Game/Rendering` (UI font rasterisation and hinting); `src/Meitou.iOS` ships its own build of FreeType 2.13.2. Portions of this software are copyright The FreeType Project (www.freetype.org). All rights reserved. | MIT (FreeTypeSharp); FreeType License (FTL) or GPLv2, used here under the FTL |
 | Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent 12.1.4 (with SkiaSharp and HarfBuzzSharp) | `launcher/Meitou.Launcher` (UI) | MIT |
 | Velopack 1.2.161 | `launcher/Meitou.Launcher` (install and self-update) | MIT |
 | Markdig 1.4.2 | `launcher/Meitou.Launcher` (news posts) | BSD-2-Clause |
