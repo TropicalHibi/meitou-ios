@@ -60,6 +60,10 @@ internal static class StartChecks
         EngineChecks.Require(water.NoPopulation && swamp.Town == "Shark", "The water picture is elsewhere.");
         (_, WorldOptions grass) = Parse(StartStep.Menu, folder, ["--no-population", "--at", "-48153,-25640", "--distance", "300", "--pitch", "20", "--time", "12"]);
         EngineChecks.Require(grass is { X: -48153, Z: -25640, Distance: 300 }, "The grass picture is elsewhere.");
+
+        // The script's playthrough that pauses itself.
+        (GameOptions paused, _) = Parse(StartStep.Menu, folder, ["--new-game", "Wanderer", "--exec", "pause"]);
+        EngineChecks.Require(paused is { NewGame: true, NewGameName: "Wanderer", Exec: "pause" }, "The playthrough does not pause itself.");
     }
 
     /// <summary>
