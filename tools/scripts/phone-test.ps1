@@ -3,8 +3,8 @@
 # (docs/ios-port.md "Starting the game"). The phone keeps two changes: Apple's developer image stays mounted until the next restart, and Meitou has a save
 # or a benchmark's results when a step makes them.
 # Steps of its own, beside the app's: "leave" opens the phone's Settings over the game that the step before started, which has to save then, so that
-# "newgame,leave,continue" plays, saves and loads. "tryworld" and "trygame" start the real game with an older build, through launch-options.txt, which
-# gets its old text back.
+# "newgame,leave,continue" plays, saves and loads. "trymenu", "tryworld" and "trygame" are for a build without the app's own memory settings and New game
+# button: they give .NET the settings at the launch, and the game its options through launch-options.txt, which gets its old text back.
 #   powershell -ExecutionPolicy Bypass -File tools/scripts/phone-test.ps1 [-Steps picture,menu] [-Output <folder>]
 # Needs uv (winget install --id=astral-sh.uv -e), the iPhone connected and unlocked, Developer Mode on, and the Kenshi files on the phone.
 # Only Meitou's files are read. Your team's ID and the phone's identifiers are taken out of the texts. The results belong outside the repo.
@@ -27,11 +27,13 @@ $appId = "com.tropicalhibi.meitou"
 
 # -File hands "picture,menu" over as one word.
 $Steps = @($Steps | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
-$known = @("shaders", "picture", "floor", "menu", "newgame", "leave", "continue", "benchmark", "tryworld", "trygame")
+$known = @("shaders", "picture", "floor", "menu", "newgame", "leave", "continue", "benchmark", "trymenu", "tryworld", "trygame")
 $unknown = @($Steps | Where-Object { $_ -notin $known })
 if ($unknown.Count -gt 0) { Write-Host "Unknown step: $($unknown -join ', '). There are $($known -join ', ')."; exit 2 }
 if (-not (Get-Command uvx -ErrorAction SilentlyContinue)) { Write-Host "uv is missing: winget install --id=astral-sh.uv -e, then a new window."; exit 2 }
 
+# RuntimeMemory.props of the app, as .NET reads them from the environment (both in hexadecimal).
+$memorySettings = @("--env", "DOTNET_GCConserveMemory=5", "--env", "DOTNET_GCGen0MaxBudget=0x1000000")
 # Seconds between two looks at the phone.
 $pause = 5
 $folder = Join-Path $Output (Get-Date -Format "yyyy-MM-dd_HH-mm-ss")
@@ -137,11 +139,13 @@ function Format-Result([string] $Name, [bool] $Good, [string] $Text) {
 function Test-Step([string] $Step, [string] $Name = $Step, [string] $Expected = "done") {
     Write-Host "$Name ..."
     # The tool ends a running copy of the app first.
-    $lines = Invoke-Phone @("developer", "dvt", "launch", "$app --start $Step")
+    $launch = @("developer", "dvt", "launch", "$app --start $Step")
+    if ($Name -like "try*") { $launch += $memorySettings }
+    $lines = Invoke-Phone $launch
     Assert-Phone "Starting Meitou" $lines
 
     $result = Wait-Step $Step
-    if ($result -eq "done" -and $Name -in "newgame", "continue", "trygame") { $result = Wait-Play $Step }
+    if ($result -eq "done" -and $Name -in "newgame", "continue", "trymenu", "trygame") { $result = Wait-Play $Step }
     Save-Results $Name
 
     $good = $result -eq $Expected
@@ -215,6 +219,7 @@ function Invoke-Step([string] $Step, [string] $Before) {
     switch ($Step) {
         "leave" { Test-Leave $Before }
         "benchmark" { Test-Step $Step $Step "ended" }
+        "trymenu" { Test-Step "menu" $Step }
         "tryworld" { Test-WithOptions $Step "--no-gpu --new-game Wanderer --quit-after 300" "ended" }
         "trygame" { Test-WithOptions $Step "--new-game Wanderer" "done" }
         default { Test-Step $Step }

@@ -100,6 +100,13 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
 | The app's two | 1.4 GB | 35 ms |
 | A hard limit of 2000 MB | 2.0 GB | 517 ms |
 
+On the phone **without** these two settings (PR #19's build, 6144 MB for the app, Potato), **Observed** in one run each:
+
+| Step | Memory when shown | Highest logged | Managed heap at most |
+| --- | --- | --- | --- |
+| Test floor | 1.6 GB | 1.7 GB | 0.6 GB |
+| Main menu with its 3D scene | 4.5 GB | 4.5 GB, then 3.8 GB | 2.3 GB |
+
 The desktop's settings:
 
 | Setting | Desktop value |
