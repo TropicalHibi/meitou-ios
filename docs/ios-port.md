@@ -12,6 +12,8 @@ describes its settings runs ([The game's assembly](#the-games-assembly)).
   on past warnings, fails at the end if there were any, and checks the result with `tools/scripts/check-ipa.sh`.
 - `codemagic.yaml` does the same on [Codemagic](https://docs.codemagic.io/specs-macos/xcode-27-2/), started by hand for any branch. Change the two together.
 - A sideloading tool signs the `.ipa`, `Frameworks/libzstd.framework` included. No certificate or profile belongs in the repo or in the workflow.
+- **Observed**: [iloader](https://github.com/nab138/iloader) installs it. When its sign-in failed with error -29004, "Reset Anisette State" and the
+  anisette server "SideStore (.io)" in its settings helped.
 - The workload set decides the Xcode: 11.0.101.1 (iOS SDK 27.2.11078) takes Xcode 27.2 only. Change `TargetFramework`, the workload set and the
   Xcode in both build files together.
 - On a Mac: `dotnet workload install ios --version 11.0.101.1`, `tools/scripts/build-zstd-ios.sh`, then
@@ -22,8 +24,10 @@ describes its settings runs ([The game's assembly](#the-games-assembly)).
 `Meitou.iOS.csproj` references `Meitou.Game.csproj` as it is, and the last check calls its entry point with `--settings-schema`. The reference's
 settings and calling the entry point come from [KenshiDroid](https://github.com/udarmolota/KenshiDroid) by udarmolota (GPL-3.0).
 
-- iOS has no ASP.NET Core. **Verified** in a trimmed, precompiled Linux build: neither step needs it, and the only type that does not load is
-  `Administration.AdminSite`'s `<Command>d__15`. The check logs such types; they do not fail it.
+- iOS has no ASP.NET Core. **Verified** in a trimmed, precompiled Linux build and on the phone: neither step needs it, and the only type that does not
+  load is `Administration.AdminSite`'s `<Command>d__15`. The check logs such types; they do not fail it.
+- That type answers commands sent from a dedicated server's admin page. Only `HeadlessGameLoop` (`--no-gpu`) starts the page, and only with `--server`,
+  an admin port and a password, so singleplayer does not reach it. `JitWarmup` lists every type of the game, but goes on without those that do not load.
 - `UseAppHost=false` on the reference keeps the game's desktop launcher file out of the published app.
 - The game's `Assets` and `locale` folders go beside the executable, where the game reads them. The iOS SDK copies only file types it knows and leaves
   the rest out with a warning, so the project marks both folders as resources (`PublishFolderType`). **Verified** with the SDK's own
@@ -116,3 +120,21 @@ back from the Home Screen, lock and unlock.
 | Generic method | 229 ns per call |
 | 288 commands | built in 69 ms |
 | Zstandard 1.6.0, JSON | passed |
+
+**Verified** on the same phone and versions, with the check of the game (PR #9): blue, then green, all 9 passed. The app was commit b3637e0af, built by
+Codemagic without warnings.
+
+| What | Result |
+| --- | --- |
+| App size | 236 MB installed |
+| GPU | Apple A20 Pro, BC textures supported |
+| Dynamic code | supported, not compiled |
+| Expression tree | 34 ns per call; plain C# 25 ns; first compile 2.9 ms |
+| Generic method | 209 ns per call |
+| Simulation codec | write 405 ns, read 340 ns |
+| 289 commands | built, with the first write, in 97 ms |
+| Zstandard 1.6.0 | 256 KiB packed in 0.9 ms, unpacked in 0.4 ms |
+| JSON | first write 13.3 ms, first read 1.1 ms |
+| The game's assembly | loaded in 13 ms; 5552 types, 1 not loaded (above) |
+| `--settings-schema` | 23 ms; 11 sections, 181 settings |
+| Memory | 117.5 MB before the check of the game, 158.3 MB after |
