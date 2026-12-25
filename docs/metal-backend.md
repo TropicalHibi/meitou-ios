@@ -46,7 +46,7 @@ The options that matter:
 | Option | Value | Why |
 |---|---|---|
 | `MslVersion` | 30000 | Metal 3 (macOS 13+); tier-2 argument buffers with runtime-sized arrays need it |
-| `MslPlatform` | `Macos` | |
+| `MslPlatform` | `Macos`; `Ios` on iOS | the platform's own rules |
 | `MslEnableDecorationBinding` | on | the MSL resource indices equal the SPIR-V binding numbers, so a Metal backend mirrors the Vulkan binding scheme instead of carrying a per-shader mapping table |
 
 Three facts about the translation:

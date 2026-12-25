@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Writes down what the native libraries make of the game's shaders and of fonts, to compare two sets of them (run.sh compare). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- The app's name: the game shows its internals to it. -->
+    <AssemblyName>Meitou.iOS</AssemblyName>
+    <App>$(MSBuildThisFileDirectory)../../../src/Meitou.iOS/</App>
+  </PropertyGroup>
+  <Import Project="$(App)FreeType.targets" />
+  <ItemGroup>
+    <Using Include="Foundation" />
+    <Compile Include="$(App)NativeLibraries.cs" LinkBase="App" />
+    <Compile Include="../checks/NSBundle.cs" LinkBase="App" />
+    <ProjectReference Include="../../../src/Meitou.Game/Meitou.Game.csproj" />
+  </ItemGroup>
+  <!-- The desktop's libraries, in the layout of the app's frameworks. The versions are those of Meitou.Game.csproj. -->
+  <ItemGroup>
+    <PackageReference Include="Silk.NET.Shaderc.Native" Version="2.23.0" GeneratePathProperty="true" />
+    <PackageReference Include="Silk.NET.SPIRV.Cross.Native" Version="2.23.0" GeneratePathProperty="true" />
+    <DesktopLibrary Include="freetype" Path="$(PkgFreeTypeSharp)/runtimes/linux-x64/native/libfreetype.so" />
+    <DesktopLibrary Include="shaderc_shared" Path="$(PkgSilk_NET_Shaderc_Native)/runtimes/linux-x64/native/libshaderc_shared.so" />
+    <DesktopLibrary Include="libspirv-cross" Path="$(PkgSilk_NET_SPIRV_Cross_Native)/runtimes/linux-x64/native/libspirv-cross.so" />
+  </ItemGroup>
+  <Target Name="CopyDesktopLibraries" AfterTargets="Build">
+    <Copy SourceFiles="%(DesktopLibrary.Path)" DestinationFiles="$(MSBuildThisFileDirectory)bin/desktop/%(DesktopLibrary.Identity).framework/%(DesktopLibrary.Identity)" />
+  </Target>
+</Project>

@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Metal;
 
 namespace Meitou.Ios.Checks;
 
@@ -35,7 +36,8 @@ internal static class CheckRun
         {
             using CheckLog log = new(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
             Describe(log, metal);
-            ZstdLibrary.Use();
+            NativeLibraries.Use();
+            ShaderCheck.MetalCompiler = MetalError;
 
             return EngineChecks.Run(log);
         }
@@ -44,6 +46,17 @@ internal static class CheckRun
             Console.Error.WriteLine(e);
             return false;
         }
+    }
+
+    /// <summary>
+    /// Metal's error for a shader, compiled with the game's options (none); null when it takes it.
+    /// </summary>
+    private static string? MetalError(string shader)
+    {
+        IMTLDevice device = MTLDevice.SystemDefault ?? throw new InvalidOperationException("There is no Metal device.");
+        using MTLCompileOptions options = new();
+        using IMTLLibrary? library = device.CreateLibrary(shader, options, out NSError? error);
+        return library is null ? error?.LocalizedDescription ?? "no reason given" : null;
     }
 
     /// <summary>

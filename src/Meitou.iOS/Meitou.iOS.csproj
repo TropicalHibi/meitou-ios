@@ -2,6 +2,7 @@
   <!-- Not in MeitouClient.slnx: it needs the iOS workload, on a Mac (docs/ios-port.md). -->
   <Import Project="Trimming/Trimming.props" />
   <Import Project="GameFiles.targets" />
+  <Import Project="FreeType.targets" />
   <PropertyGroup>
     <TargetFramework>net11.0-ios27.2</TargetFramework>
     <RuntimeIdentifier>ios-arm64</RuntimeIdentifier>
@@ -39,11 +40,6 @@
     <PackageReference Include="Silk.NET.Windowing.Sdl" Version="2.23.0" ExcludeAssets="all" />
     <PackageReference Include="Silk.NET.Input.Sdl" Version="2.23.0" ExcludeAssets="all" />
   </ItemGroup>
-  <!-- No FreeType: the package's iOS library needs libpng, which it does not bring, and the app would not link. The game's own FreeTypeSharp.dll still
-       comes, from its output folder. Nothing may draw text until the library is back (docs/ios-port.md "FreeType"). -->
-  <ItemGroup>
-    <PackageReference Include="FreeTypeSharp" Version="3.1.0" ExcludeAssets="all" />
-  </ItemGroup>
   <!-- Not Silk.NET.Vulkan's iOS version: it wants 234 Vulkan functions linked into the app. The game's own Silk.NET.Vulkan.dll still comes. -->
   <ItemGroup>
     <PackageReference Include="Silk.NET.Vulkan" Version="2.23.0" ExcludeAssets="all" />
@@ -51,14 +47,17 @@
   <ItemGroup>
     <TrimmerRootDescriptor Include="Trimming/KeptTypes.xml" />
   </ItemGroup>
-  <!-- ZstdNet ships no library for iOS (docs/ios-port.md). -->
-  <PropertyGroup>
-    <ZstdFramework>$(MSBuildThisFileDirectory)../../ios-runtime/libzstd.framework</ZstdFramework>
-  </PropertyGroup>
+  <!-- The native libraries, whose packages ship none for iOS or one that does not link (docs/ios-port.md "Native libraries"). -->
   <ItemGroup>
-    <NativeReference Include="$(ZstdFramework)" Kind="Framework" />
+    <NativeFramework Include="libzstd" Script="build-zstd-ios.sh" />
+    <NativeFramework Include="freetype" Script="build-freetype-ios.sh" />
+    <NativeFramework Include="shaderc_shared" Script="build-shaderc-ios.sh" />
+    <NativeFramework Include="libspirv-cross" Script="build-spirv-cross-ios.sh" />
+    <NativeFramework Update="@(NativeFramework)" Path="$(MSBuildThisFileDirectory)../../ios-runtime/%(Identity).framework" />
+    <NativeReference Include="@(NativeFramework->'%(Path)')" Kind="Framework" />
   </ItemGroup>
-  <Target Name="CheckZstdFramework" BeforeTargets="BeforeBuild">
-    <Error Condition="!Exists('$(ZstdFramework)/libzstd')" Text="No Zstandard for iOS: run tools/scripts/build-zstd-ios.sh on a Mac first." />
+  <Target Name="CheckNativeFrameworks" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('%(NativeFramework.Path)/%(Identity)')"
+           Text="No %(NativeFramework.Identity) for iOS: run tools/scripts/%(NativeFramework.Script) on a Mac first." />
   </Target>
 </Project>
