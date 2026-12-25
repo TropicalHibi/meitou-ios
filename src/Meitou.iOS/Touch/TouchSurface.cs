@@ -53,6 +53,15 @@ internal sealed class TouchSurface : UIView
     }
 
     /// <summary>
+    /// Moves the picture up as far as a field that ends at <paramref name="fieldBottom"/> shows over a keyboard <paramref name="keyboard"/> high.
+    /// </summary>
+    public void LiftOver(float fieldBottom, float keyboard)
+    {
+        _magnifier.LiftOver(fieldBottom, keyboard);
+        ShowPicture();
+    }
+
+    /// <summary>
     /// Lets go of what the fingers hold.
     /// </summary>
     public void LetGo()

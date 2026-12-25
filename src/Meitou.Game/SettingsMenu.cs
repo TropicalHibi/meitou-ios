@@ -151,7 +151,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// <summary>
     /// The left navigation sidebar's logical width when centered.
     /// </summary>
-    internal const float SidebarWidth = 176;
+    internal float SidebarWidth => _small ? 124 : 176;
     /// <summary>
     /// Symmetric outer horizontal margin around the content column (left and right).
     /// </summary>
@@ -187,7 +187,19 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// <summary>
     /// Current logical window width (1440 centered, 560 when docked on Graphics).
     /// </summary>
-    internal float WindowWidth => FullWidth + (DockedWidth - FullWidth) * Dock;
+    internal float WindowWidth => _roomWidth + (DockedWidth - _roomWidth) * Dock;
+    /// <summary>
+    /// The centered window's logical size on this screen: <see cref="FullWidth"/> x <see cref="FullHeight"/>, or what a phone has room for.
+    /// </summary>
+    float _roomWidth = FullWidth, _roomHeight = FullHeight;
+    /// <summary>
+    /// The window is on a phone's small screen (<see cref="Ui.PhoneWindow.Small"/>): a narrower sidebar, which leaves the game menu's actions to that menu.
+    /// </summary>
+    bool _small;
+    /// <summary>
+    /// The least size the pages can be arranged in, in units: the room an iPhone mini has.
+    /// </summary>
+    const float LeastWidth = 730, LeastHeight = 340;
     /// <summary>
     /// Left logical X of the content column (SidebarWidth + OuterMargin when centered, OuterMargin when docked).
     /// </summary>
@@ -537,6 +549,15 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// Whether the settings window is open and blocking the world (false while closed or minimized to its floating bar).
     /// </summary>
     public bool Modal => Visible && !Window.Minimized;
+    /// <summary>
+    /// A text or a number is being typed (<see cref="TextInput"/> takes it).
+    /// </summary>
+    internal bool Typing => Modal && (PresetNaming.Open || Search.Focused || ModsPage.FilterFocused || KeybindOverview.Filter.Focused
+        || TextEdit.Editing is not null || EditingNumber is not null);
+    /// <summary>
+    /// Where the text being typed is, in pixels; null when only the field that was clicked knows.
+    /// </summary>
+    internal UiRect? TypingField => PresetNaming.Open ? PresetNaming.BoxBounds : TextEdit.Editing is not null ? TextEdit.Bounds : null;
 
     /// <summary>
     /// Opens the settings window, restores it if minimized, or closes it if already expanded.
@@ -2484,9 +2505,15 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         float fullScale = Math.Max(0.35f, Math.Min(width / (FullWidth * 1.2f), height / (FullHeight * 1.2f)));
         float dockScale = Math.Max(0.35f, Math.Min(fullScale, (width * 0.34f) / DockedWidth));
         float dock = Dock;
-        Scale = fullScale + (dockScale - fullScale) * dock;
         float targetDockHeight = Math.Clamp((height - 24f) / Math.Max(0.35f, dockScale), FullHeight, 1140f);
-        WindowHeight = FullHeight + (targetDockHeight - FullHeight) * dock;
+        if (Player.PhoneScreen?.Window(width, height, fullScale, FullWidth, FullHeight, LeastWidth, LeastHeight) is { } phone)
+        {
+            (_roomWidth, _roomHeight, _small) = (phone.Width, phone.Height, phone.Small);
+            (fullScale, dockScale, targetDockHeight) = (phone.Scale, phone.Scale, phone.Height);
+        }
+
+        Scale = fullScale + (dockScale - fullScale) * dock;
+        WindowHeight = _roomHeight + (targetDockHeight - _roomHeight) * dock;
         Canvas.TextViewportHeight = height;
         float slide = (1 - MenuMotion.Ease(Motion.MenuProgress)) * 8 * Scale;
         Bounds = Window.Place(width, height, Scale, slide);
@@ -2562,7 +2589,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
                     selected: Page == i && !Search.Active, badge: badge, interactive: interactive);
             }
 
-            if (!Player.TitleOpen) DrawGameMenuActions(interactive);
+            if (!Player.TitleOpen && !_small) DrawGameMenuActions(interactive);
             Motion.Opacity(sidebarStart, 1f - dock);
         }
     }

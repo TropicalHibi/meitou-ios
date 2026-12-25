@@ -1,6 +1,7 @@
 using System.Numerics;
 using Meitou.Data.Ui;
 using Meitou.Game.Rendering.Ui;
+using Meitou.Game.Ui;
 using Meitou.Game.Ui.Kit;
 
 namespace Meitou.Game.Title;
@@ -23,6 +24,13 @@ internal static class MeitouDialogWidgets
         float fitH = (viewportH - MathF.Max(24f, viewportH * 0.04f)) / logicalH;
         return Math.Max(0.35f, MathF.Min(baseScale, MathF.Min(fitW, fitH)));
     }
+
+    /// <summary>
+    /// The room on a phone's screen for a dialog of <paramref name="logicalW"/> x <paramref name="logicalH"/>; null on a PC, where
+    /// <see cref="ComputeScale"/> sizes it. The least size is the room an iPhone mini has.
+    /// </summary>
+    public static PhoneWindow? OnPhone(PlayerInterface player, float viewportW, float viewportH, float logicalW, float logicalH) =>
+        player.PhoneScreen?.Window(viewportW, viewportH, ComputeScale(viewportW, viewportH, logicalW, logicalH), logicalW, logicalH, 700f, 340f);
 
     /// <summary>
     /// Draws a subtle dark dimmed backdrop over the entire framebuffer behind a modal dialog.
@@ -230,6 +238,21 @@ internal static class MeitouDialogWidgets
     #region Text Inputs
 
     /// <summary>
+    /// The text field edited in the frame just drawn, in pixels; null when there is none.
+    /// </summary>
+    static UiRect? s_editedField;
+
+    /// <summary>
+    /// The text field edited since this was last asked, in pixels; null when there was none.
+    /// </summary>
+    public static UiRect? TakeEditedField()
+    {
+        var field = s_editedField;
+        s_editedField = null;
+        return field;
+    }
+
+    /// <summary>
     /// Draws a live search input well with magnifying glass glyph, caret, drag selection, and clear (<c>×</c>) button.
     /// Returns the updated query text.
     /// </summary>
@@ -309,6 +332,7 @@ internal static class MeitouDialogWidgets
         if (editing)
         {
             canvas.Input.SetEditRect(fieldR);
+            s_editedField = fieldR;
             if (dbl)
             {
                 canvas.Input.SelectEditWord(canvas.Renderer.HitCharIndex(Display(shown), px, canvas.Input.Pointer.X - textX));

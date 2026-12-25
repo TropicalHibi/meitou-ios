@@ -1,6 +1,8 @@
 using System.Numerics;
+using Meitou.Data.Ui;
 using Meitou.Game.Host;
 using Meitou.Game.Host.Input;
+using Meitou.Game.Ui;
 using Meitou.Game.Ui.Hud;
 using Meitou.Ios.Input;
 using Meitou.Ios.Touch;
@@ -27,6 +29,9 @@ internal static class TouchChecks
         TwoFingersNeverClick();
         NothingStaysHeld();
         MagnifiedTouchesLand();
+        MenusScroll();
+        PictureMovesOverTheKeyboard();
+        NeedsAreToldOnce();
         log.Write("  gestures");
 
         StickMovesTheCamera();
@@ -208,6 +213,69 @@ internal static class TouchChecks
 
         fingers.Magnifier.Toggle();
         EngineChecks.Require(fingers.Magnifier.ToPicture(new Vector2(7, 8)) == new Vector2(7, 8), "The whole picture is not where it was.");
+    }
+
+    /// <summary>
+    /// In a menu a finger that moves up or down turns the wheel under where it came down, one that moves to the side drags, and a tap still clicks.
+    /// </summary>
+    private static void MenusScroll()
+    {
+        Fingers fingers = new();
+        List<Vector2> tapped = [];
+        fingers.Gestures.InMenu = true;
+        fingers.Gestures.Tapped = tapped.Add;
+        fingers.Gestures.Begin(1, new Vector2(100, 200), 0);
+        fingers.Move(1, new Vector2(102, 130), 0.1);
+        fingers.Move(1, new Vector2(102, 170), 0.2);
+        fingers.Gestures.End(1, 0.3);
+        fingers.Expect("placed 100 200, wheel -1, wheel -1, wheel 1");
+
+        fingers.Gestures.Begin(1, new Vector2(100, 200), 1);
+        fingers.Move(1, new Vector2(130, 205), 1.1);
+        fingers.Gestures.End(1, 1.2);
+        fingers.Expect("placed 100 200, Left down 100 200");
+        fingers.Expect("moved 130 205, Left up 130 205");
+        EngineChecks.Require(tapped.Count == 0, "A drag counted as a tap.");
+
+        fingers.Gestures.Begin(1, new Vector2(7, 8), 2);
+        fingers.Gestures.End(1, 2.1);
+        fingers.Expect("placed 7 8, Left down 7 8, Left up 7 8");
+        EngineChecks.Require(tapped.SequenceEqual([new Vector2(7, 8)]), "The tap was not told.");
+    }
+
+    /// <summary>
+    /// The picture moves up only as far as the text field needs, a touch still lands on what is under it, and the picture comes back.
+    /// </summary>
+    private static void PictureMovesOverTheKeyboard()
+    {
+        Magnifier magnifier = new();
+        magnifier.Resize(new Vector2(800, 400));
+        magnifier.LiftOver(100, 220);
+        EngineChecks.Require(magnifier.Lift == 0, "The picture moved up by " + magnifier.Lift + " for a field that showed.");
+
+        magnifier.LiftOver(300, 220);
+        EngineChecks.Require(magnifier.Lift == 128, "The picture moved up by " + magnifier.Lift + ".");
+        EngineChecks.Require(magnifier.ToPicture(new Vector2(10, 172)) == new Vector2(10, 300), "A touch lands beside the lifted field.");
+
+        magnifier.LiftOver(300, 0);
+        EngineChecks.Require(magnifier.Lift == 0, "The picture did not come back.");
+    }
+
+    /// <summary>
+    /// The app hears of a change once, and a frame without the text field's place keeps the last one.
+    /// </summary>
+    private static void NeedsAreToldOnce()
+    {
+        PhoneInput input = new(() => null, _ => { });
+        List<InterfaceNeeds> told = [];
+        input.NeedsChanged += told.Add;
+        InterfaceNeeds field = new(true, true, new UiRect(0.1f, 0.2f, 0.3f, 0.1f));
+        input.ShowNeeds(field);
+        input.ShowNeeds(field);
+        input.ShowNeeds(field with { Field = null });
+        input.ShowNeeds(default);
+
+        EngineChecks.Require(told.SequenceEqual([field, default]), "The app was told " + string.Join(" | ", told) + ".");
     }
 
     #endregion

@@ -169,7 +169,8 @@ internal sealed class MeitouPauseMenu
         float prevScale = canvas.Scale;
         bool prevBlocked = canvas.Input.BlockedByWindow;
         float height = player.Frontend.CanRestart ? 495f : player.HostMenu.Offered ? 450f : 410f;
-        float s = HudComposer.WindowScale(baseScale, MathF.Min((viewportW - 32f) / MenuWidth, (viewportH - 32f) / height), 0.65f);
+        float s = player.PhoneScreen?.ColumnScale(viewportW, viewportH, baseScale, ButtonHeight, ButtonHeight, height)
+            ?? HudComposer.WindowScale(baseScale, MathF.Min((viewportW - 32f) / MenuWidth, (viewportH - 32f) / height), 0.65f);
         canvas.Scale = s;
         canvas.Input.BlockedByWindow = !isOpen || player.FaithfulScreens.IsOpen("message");
 

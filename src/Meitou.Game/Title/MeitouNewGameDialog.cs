@@ -29,6 +29,11 @@ internal sealed class MeitouNewGameDialog
     const float HeaderHeight = 42f, FooterHeight = 44f, Pad = 12f, LeftWidth = 296f, ColumnGap = 12f;
 
     /// <summary>
+    /// On a small screen: the starts list's width, and the height the custom start's generator needs, in units.
+    /// </summary>
+    const float SmallLeftWidth = 224f, SmallSetupHeight = 270f;
+
+    /// <summary>
     /// Open/close animation timings (seconds) and vertical glide distance (matching <see cref="MeitouLoadDialog"/>).
     /// </summary>
     const float OpenDuration = 0.22f, CloseDuration = 0.13f, OpenSlidePx = 28f;
@@ -91,6 +96,16 @@ internal sealed class MeitouNewGameDialog
     /// The custom start's tab: 0 its generator, 1 the world settings.
     /// </summary>
     int _customTab;
+
+    /// <summary>
+    /// The same tabs of the other starts, which only a small screen has.
+    /// </summary>
+    int _startTab;
+
+    /// <summary>
+    /// The dialog has its small arrangement (<see cref="PhoneWindow.Small"/>): a narrow list, and the start and the world settings in two tabs.
+    /// </summary>
+    bool _small;
 
     /// <summary>
     /// Record ID of the start whose description was last displayed (resets description scroll when switching starts).
@@ -181,7 +196,9 @@ internal sealed class MeitouNewGameDialog
         bool prevBlocked = canvas.Input.BlockedByWindow;
         float prevScale = canvas.Scale;
 
-        float s = MeitouDialogWidgets.ComputeScale(viewportW, viewportH, LogicalWidth, LogicalHeight);
+        var phone = MeitouDialogWidgets.OnPhone(player, viewportW, viewportH, LogicalWidth, LogicalHeight);
+        _small = phone is { Small: true };
+        float s = phone?.Scale ?? MeitouDialogWidgets.ComputeScale(viewportW, viewportH, LogicalWidth, LogicalHeight);
         canvas.Scale = s;
         canvas.Input.BlockedByWindow = !isOpen || blockedByMessage;
 
@@ -191,7 +208,7 @@ internal sealed class MeitouNewGameDialog
         float winH = MathF.Round(LogicalHeight * s);
         float winX = MathF.Round((viewportW - winW) * 0.5f);
         float winY = MathF.Round((viewportH - winH) * 0.5f + (1f - ease) * OpenSlidePx * s);
-        var winR = new UiRect(winX, winY, winW, winH);
+        var winR = phone?.Bounds ?? new UiRect(winX, winY, winW, winH);
         if (isOpen) canvas.Input.RegisterOverlayHitArea(winR);
 
         canvas.Renderer.PushOpacity(ease);
@@ -202,7 +219,7 @@ internal sealed class MeitouNewGameDialog
         float pad = Pad * s;
         float bodyY = winR.Y + HeaderHeight * s + 8f * s;
         float bodyH = winR.Height - HeaderHeight * s - FooterHeight * s - 16f * s;
-        float leftW = LeftWidth * s;
+        float leftW = (_small ? SmallLeftWidth : LeftWidth) * s;
         float colGap = ColumnGap * s;
 
         var leftR = new UiRect(winR.X + pad, bodyY, leftW, bodyH);
@@ -323,6 +340,14 @@ internal sealed class MeitouNewGameDialog
             ? starts[Math.Clamp(player.Frontend.StartIndex, 0, starts.Count - 1)]
             : null;
 
+        if (_small)
+        {
+            var tabR = DrawTabs(canvas, r, ref _startTab, s);
+            if (_startTab == 0) DrawStartDetail(canvas, start, tabR, s);
+            else _difficultyPanel.Draw(canvas, player, tabR, twoColumnSliders: true, s, small: true);
+            return;
+        }
+
         float detailH = 188f * s;
         var detailR = new UiRect(r.X, r.Y, r.Width, detailH);
         DrawStartDetail(canvas, start, detailR, s);
@@ -340,14 +365,33 @@ internal sealed class MeitouNewGameDialog
     /// </summary>
     void DrawCustomStart(KitCanvas canvas, PlayerInterface player, UiRect r, float s)
     {
+        var bodyR = DrawTabs(canvas, r, ref _customTab, s);
+        if (_customTab == 0) DrawCustomSetup(canvas, player, bodyR, s);
+        else _difficultyPanel.Draw(canvas, player, bodyR, twoColumnSliders: true, s, _small);
+    }
+
+    /// <summary>
+    /// Draws the start and world settings tabs at the top of <paramref name="r"/>, <paramref name="tab"/> the chosen one; returns the room below them.
+    /// </summary>
+    static UiRect DrawTabs(KitCanvas canvas, UiRect r, ref int tab, float s)
+    {
         float tabsH = 28f * s;
         string[] tabs = [Loc.Tr("Start setup"), Loc.Tr("World settings")];
-        _customTab = canvas.SegmentedSwitch(IdCustomTabs, new UiRect(r.X, r.Y, r.Width, tabsH), tabs, _customTab);
+        tab = canvas.SegmentedSwitch(IdCustomTabs, new UiRect(r.X, r.Y, r.Width, tabsH), tabs, tab);
 
         float bodyY = r.Y + tabsH + 10f * s;
-        var bodyR = new UiRect(r.X, bodyY, r.Width, MathF.Max(120f * s, r.Y + r.Height - bodyY));
-        if (_customTab == 0) _customPanel.Draw(canvas, player, bodyR, s);
-        else _difficultyPanel.Draw(canvas, player, bodyR, twoColumnSliders: true, s);
+        return new(r.X, bodyY, r.Width, MathF.Max(120f * s, r.Y + r.Height - bodyY));
+    }
+
+    /// <summary>
+    /// Draws the custom start's generator, on a small screen reduced until its lists have room.
+    /// </summary>
+    void DrawCustomSetup(KitCanvas canvas, PlayerInterface player, UiRect r, float s)
+    {
+        float fit = _small ? MathF.Min(s, r.Height / SmallSetupHeight) : s;
+        canvas.Scale = fit;
+        _customPanel.Draw(canvas, player, r, fit);
+        canvas.Scale = s;
     }
 
     /// <summary>

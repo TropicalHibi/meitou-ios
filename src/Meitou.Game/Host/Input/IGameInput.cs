@@ -1,4 +1,5 @@
 using System.Numerics;
+using Meitou.Game.Ui;
 using Silk.NET.Input;
 using SilkButton = Silk.NET.Input.MouseButton;
 using SilkKey = Silk.NET.Input.Key;
@@ -87,6 +88,13 @@ internal interface IGameInput : IDisposable
     /// The clipboard's text; null when it holds none. Setting null changes nothing.
     /// </summary>
     string? Clipboard { get; set; }
+
+    /// <summary>
+    /// What the interface needs now, told once a frame. An input made of controls on the screen shows and hides them by it; others need nothing.
+    /// </summary>
+    void ShowNeeds(InterfaceNeeds needs)
+    {
+    }
 }
 
 /// <summary>

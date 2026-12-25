@@ -162,6 +162,7 @@ the game's entry point. The rules each class follows are in the interfaces' comm
 | Drag | Select button held |
 | Long press, 0.35 s | Command button (right) held until the finger lifts, at least 0.3 s |
 | Tap with Right click held | Command button, pressed and let go in one frame |
+| Drag up or down in a menu | The wheel, one notch per 32 points; sideways it still drags |
 | Two-finger pinch | One notch of the wheel per 12% |
 | Two-finger drag | Orbit's button held; magnified, it moves the picture instead |
 | Stick | The four camera keys, in eight directions |
@@ -178,6 +179,8 @@ the game's entry point. The rules each class follows are in the interfaces' comm
   mark writes both again.
 - **Sizes on the phone** (**Verified**, screenshots of an iPhone 18 Pro, 100%): a bar's unit is 0.41 points, the bars' text is 4 to 5 points and the main
   menu's rows are 13 points high. The tutorial notes take the left 13% of the screen, so the stick stands beside them.
+- The app passes the screen's size as `--phone-screen`, which [sizes the menus](meitou-ui.md#on-a-phone). In a menu the touch controls are hidden, but for
+  Magnify and Keyboard at the side. The keyboard opens when a finger taps into a text field, and the picture moves up as far as the field needs.
 - The gestures, the stick, the keys and the settings need no UIKit, and the check "Touch" runs them.
 
 The Mac window has [not been tested](metal-backend.md#the-window-on-macos) since it went behind these interfaces.

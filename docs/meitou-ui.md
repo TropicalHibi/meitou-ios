@@ -154,6 +154,21 @@ The project site ([site/](../site/), Astro + nginx container) uses a texture-fre
 - Focus 2px `brass-light` ring offset 2. Meitou-only keyboard focus (Tab, Shift+Tab over a window's buttons) draws it round the button in the Meitou UI mode, also on the original layouts' windows ([ui-input](game/ui-input.md#edit-boxes-and-keyboard-focus)); the Faithful mode shows none. Disabled `greyed-bright`, plate at 50%. Paper brightens 10%
   on hover and drops 1px on press. Settings/title hover brightening eases in/out over 160ms.
 
+## On a phone
+
+`--phone-screen` gives the screen's real size, and `PhoneScreen` sizes the main menu, New game, Load, Save, Import, Settings and the game menu from it, by one
+rule for every device. Without the option nothing changes.
+
+- A window's unit is one point, or the PC's scale where that is larger. A window is as large as the free part of the screen allows, at most its PC size,
+  and its unit shrinks only when its least size does not fit (New game, Load, Import 700×340, Settings 730×340). Rows of the main menu are 28 points high,
+  or as high as lets the whole menu show.
+- With less than 0.8 of its PC width or height a window takes its small arrangement: New game and Import put the world settings on a second tab, Load
+  drops columns from the right and scrolls its preview, Settings has a narrow sidebar and shows no game-menu actions.
+- Options in a game opens the game menu, as in [KenshiDroid](https://github.com/udarmolota/MeitouClient) by udarmolota (GPL-3.0).
+- `InterfaceNeeds` tells the host each frame whether a menu is open and where the text field being edited is, for a phone's keyboard.
+- **Verified** by drawing them on Linux (llvmpipe) as on an iPhone mini, an iPhone 18 Pro and an iPad: every window inside the free part of the screen.
+  The check "Menu sizes" repeats the arithmetic.
+
 ## Copy
 
 Nouns for labels, verbs for buttons, title case in source (menu styles uppercase it). Numbers in

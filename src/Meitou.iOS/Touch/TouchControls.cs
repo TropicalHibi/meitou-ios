@@ -37,6 +37,16 @@ internal sealed class TouchControls : UIView
     private const float BarsShare = 0.45f;
 
     /// <summary>
+    /// The room at a side of the screen that a menu leaves free and that is wide enough for a button: beside the Dynamic Island.
+    /// </summary>
+    private const float SideRoom = 50;
+
+    /// <summary>
+    /// How far a button in that room is from the top or bottom edge, clear of the screen's round corners.
+    /// </summary>
+    private const float CornerRoom = 36;
+
+    /// <summary>
     /// How long Menu and Load have to be held: a slip must not load an old game, or end the game on its title screen, where Esc quits.
     /// </summary>
     private const double SafeHold = 0.5;
@@ -67,6 +77,21 @@ internal sealed class TouchControls : UIView
     private readonly UIButton _magnify;
 
     /// <summary>
+    /// The Magnify and Keyboard buttons beside a menu.
+    /// </summary>
+    private readonly UIButton _menuMagnify, _menuKeyboard;
+
+    /// <summary>
+    /// The player hid the controls.
+    /// </summary>
+    private bool _collapsed;
+
+    /// <summary>
+    /// A menu is open.
+    /// </summary>
+    private bool _inMenu;
+
+    /// <summary>
     /// Builds the controls.
     /// </summary>
     public TouchControls(PlayerKeys keys)
@@ -74,8 +99,10 @@ internal sealed class TouchControls : UIView
         _keys = keys;
         StickKeys stickKeys = new(keys);
         _stick.Pushed = stickKeys.Push;
-        _hide = Button("eye.slash", Loc.Tr("Hide controls"), () => Collapse(!_hideable![0].Hidden));
+        _hide = Button("eye.slash", Loc.Tr("Hide controls"), ToggleCollapsed);
         _magnify = Button("plus.magnifyingglass", Loc.Tr("Magnify"), () => Magnify?.Invoke());
+        _menuMagnify = Button("plus.magnifyingglass", Loc.Tr("Magnify"), () => Magnify?.Invoke());
+        _menuKeyboard = Button("keyboard", Loc.Tr("Keyboard"), () => Keyboard?.Invoke());
 
         UIView left = Stack(UILayoutConstraintAxis.Horizontal,
             HeldKey("line.3.horizontal", Loc.Tr("Menu"), InputAction.Quit), Key("pause.fill", Loc.Tr("Pause"), InputAction.Pause),
@@ -90,6 +117,8 @@ internal sealed class TouchControls : UIView
 
         _hideable = [left, right, _stick, column];
         Place(left, right, column);
+        PlaceBesideMenu();
+        ShowOrHide();
     }
 
     /// <summary>
@@ -110,7 +139,28 @@ internal sealed class TouchControls : UIView
     /// <summary>
     /// Shows on its button whether the picture is magnified.
     /// </summary>
-    public void ShowMagnified(bool on) => _magnify.TintColor = on ? UIColor.SystemYellow : UIColor.White;
+    public void ShowMagnified(bool on) => _magnify.TintColor = _menuMagnify.TintColor = on ? UIColor.SystemYellow : UIColor.White;
+
+    /// <summary>
+    /// Takes the controls away while a menu is open, which they would cover, and brings them back after it.
+    /// </summary>
+    public void ShowMenu(bool open)
+    {
+        if (open == _inMenu) return;
+
+        LetGo();
+        _inMenu = open;
+        ShowOrHide();
+    }
+
+    /// <summary>
+    /// The room at the side depends on the way round the phone is held, and is not known at first.
+    /// </summary>
+    public override void SafeAreaInsetsDidChange()
+    {
+        base.SafeAreaInsetsDidChange();
+        ShowOrHide();
+    }
 
     /// <summary>
     /// Lets go of everything the controls hold.
@@ -255,13 +305,40 @@ internal sealed class TouchControls : UIView
     /// <summary>
     /// Hides every control but the button that brings them back, or shows them.
     /// </summary>
-    private void Collapse(bool hidden)
+    private void ToggleCollapsed()
     {
         LetGo();
-        foreach (UIView view in _hideable) view.Hidden = hidden;
+        _collapsed = !_collapsed;
+        ShowOrHide();
 
-        _hide.SetImage(UIImage.GetSystemImage(hidden ? "eye" : "eye.slash"), UIControlState.Normal);
-        _hide.AccessibilityLabel = hidden ? Loc.Tr("Show controls") : Loc.Tr("Hide controls");
+        _hide.SetImage(UIImage.GetSystemImage(_collapsed ? "eye" : "eye.slash"), UIControlState.Normal);
+        _hide.AccessibilityLabel = _collapsed ? Loc.Tr("Show controls") : Loc.Tr("Hide controls");
+    }
+
+    /// <summary>
+    /// Shows the controls for the world, or the two beside a menu where there is room.
+    /// </summary>
+    private void ShowOrHide()
+    {
+        foreach (UIView view in _hideable) view.Hidden = _collapsed || _inMenu;
+        _hide.Hidden = _inMenu;
+        _menuMagnify.Hidden = _menuKeyboard.Hidden = !_inMenu || SafeAreaInsets.Left < SideRoom;
+    }
+
+    /// <summary>
+    /// Puts the two buttons beside a menu at the left edge, over and under the Dynamic Island.
+    /// </summary>
+    private void PlaceBesideMenu()
+    {
+        foreach (UIView view in (UIView[])[_menuMagnify, _menuKeyboard])
+        {
+            view.TranslatesAutoresizingMaskIntoConstraints = false;
+            AddSubview(view);
+            view.LeadingAnchor.ConstraintEqualTo(LeadingAnchor, Space).Active = true;
+        }
+
+        _menuKeyboard.TopAnchor.ConstraintEqualTo(TopAnchor, CornerRoom).Active = true;
+        _menuMagnify.BottomAnchor.ConstraintEqualTo(BottomAnchor, -CornerRoom).Active = true;
     }
 
     #endregion

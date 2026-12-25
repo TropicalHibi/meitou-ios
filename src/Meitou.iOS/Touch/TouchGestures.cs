@@ -7,7 +7,8 @@ namespace Meitou.Ios.Touch;
 
 /// <summary>
 /// Turns fingers on the picture into the mouse the game knows. One finger: a tap clicks, a drag holds the left button, and a long press holds the right
-/// button until the finger lifts. Two fingers never click: a pinch turns the wheel, and a drag turns the camera or, magnified, moves the picture.
+/// button until the finger lifts. In a menu a drag up or down scrolls, and one to the side still holds the left button, for sliders. Two fingers never
+/// click: a pinch turns the wheel, and a drag turns the camera or, magnified, moves the picture.
 /// The gestures and their times follow KenshiDroid by udarmolota (GPL-3.0, https://github.com/udarmolota/KenshiDroid). Main thread; positions are points
 /// on the screen, times seconds of any clock.
 /// </summary>
@@ -51,6 +52,11 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
     private const float Notch = 1.12f;
 
     /// <summary>
+    /// How far a finger moves in a menu for one notch of the wheel: a list goes on by one row or a little more.
+    /// </summary>
+    private const float ScrollStep = 32;
+
+    /// <summary>
     /// What the fingers are doing.
     /// </summary>
     private enum Gesture
@@ -74,6 +80,11 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
         /// One finger holds a button and moves the pointer.
         /// </summary>
         Dragging,
+
+        /// <summary>
+        /// One finger scrolls a menu.
+        /// </summary>
+        Scrolling,
 
         /// <summary>
         /// Two fingers are down, and nothing was sent yet.
@@ -152,6 +163,16 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
     public bool RightClick { get; set; }
 
     /// <summary>
+    /// A menu is open: there is no world, so a finger that moves up or down scrolls.
+    /// </summary>
+    public bool InMenu { get; set; }
+
+    /// <summary>
+    /// Called with the place in the picture where a finger tapped.
+    /// </summary>
+    public Action<Vector2>? Tapped { get; set; }
+
+    /// <summary>
     /// Called when two fingers moved the magnified picture.
     /// </summary>
     public Action? PictureMoved { get; set; }
@@ -214,6 +235,9 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
             case Gesture.Dragging:
                 input.MovePointerTo(magnifier.ToPicture(_fingers.Values.First()));
                 break;
+            case Gesture.Scrolling:
+                Scroll();
+                break;
             case Gesture.Pinching:
                 Pinch();
                 break;
@@ -231,7 +255,7 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
         Elapsed(time);
         if (!_fingers.Remove(finger)) return;
 
-        if (_gesture == Gesture.Deciding) input.Tap(magnifier.ToPicture(_start), Button());
+        if (_gesture == Gesture.Deciding) Tap();
         else if (_gesture == Gesture.Turning) keys.Release(InputAction.Orbit);
         else ReleaseButton();
 
@@ -278,8 +302,40 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
     /// </summary>
     private void StartDrag()
     {
-        if (_gesture == Gesture.Deciding) PressButton();
+        if (_gesture == Gesture.Deciding)
+        {
+            Vector2 way = _fingers.Values.First() - _start;
+            if (InMenu && Math.Abs(way.Y) > Math.Abs(way.X))
+            {
+                input.PlacePointer(magnifier.ToPicture(_start));
+                _gesture = Gesture.Scrolling;
+                return;
+            }
+
+            PressButton();
+        }
+
         _gesture = Gesture.Dragging;
+    }
+
+    /// <summary>
+    /// Turns the wheel by whole notches, the list following the finger.
+    /// </summary>
+    private void Scroll()
+    {
+        int notches = (int)((_fingers.Values.First().Y - _start.Y) / ScrollStep);
+        _start.Y += notches * ScrollStep;
+        for (int i = 0; i < Math.Abs(notches); i++) input.Scroll(Math.Sign(notches));
+    }
+
+    /// <summary>
+    /// Clicks where the finger came down.
+    /// </summary>
+    private void Tap()
+    {
+        Vector2 at = magnifier.ToPicture(_start);
+        input.Tap(at, Button());
+        Tapped?.Invoke(at);
     }
 
     /// <summary>

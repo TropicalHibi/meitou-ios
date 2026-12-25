@@ -51,6 +51,11 @@ internal sealed class MeitouDifficultyPanel
     bool _focusNamePending;
 
     /// <summary>
+    /// The height of the sliders and ticks on a small screen as the last frame drew them, in pixels.
+    /// </summary>
+    float _smallListHeight;
+
+    /// <summary>
     /// Creates a difficulty panel using <paramref name="idPrefix"/> for its <see cref="KitInput"/> widget IDs.
     /// </summary>
     public MeitouDifficultyPanel(ulong idPrefix) => _idPrefix = idPrefix;
@@ -117,10 +122,17 @@ internal sealed class MeitouDifficultyPanel
     #region Drawing
 
     /// <summary>
-    /// Draws the complete Advanced / World Difficulty Settings panel inside <paramref name="r"/>.
+    /// Draws the complete Advanced / World Difficulty Settings panel inside <paramref name="r"/>; <paramref name="small"/>: the arrangement for a small
+    /// screen.
     /// </summary>
-    public void Draw(KitCanvas canvas, PlayerInterface player, UiRect r, bool twoColumnSliders, float s)
+    public void Draw(KitCanvas canvas, PlayerInterface player, UiRect r, bool twoColumnSliders, float s, bool small = false)
     {
+        if (small)
+        {
+            DrawSmall(canvas, player, r, s);
+            return;
+        }
+
         var t = canvas.Tokens;
         var adv = player.AdvancedOptions;
         var settings = adv.NewGameOptions;
@@ -164,6 +176,51 @@ internal sealed class MeitouDifficultyPanel
 
         if (_dropdownOpen)
             DrawProfileDropdown(canvas, adv, pickerR, r.Y + r.Height, s);
+    }
+
+    /// <summary>
+    /// The arrangement for a small screen: the profile bar with Reset, then the sliders and ticks one under the other, which scroll, over the explanation of
+    /// the one touched last.
+    /// </summary>
+    void DrawSmall(KitCanvas canvas, PlayerInterface player, UiRect r, float s)
+    {
+        var adv = player.AdvancedOptions;
+        float barH = 28f * s, gap = 6f * s, resetW = 104f * s, helpH = 58f * s;
+        var pickerR = DrawProfileBar(canvas, player, new UiRect(r.X, r.Y, r.Width - resetW - gap, barH), s);
+        var resetR = new UiRect(r.X + r.Width - resetW, r.Y, resetW, barH);
+        if (canvas.ForgedButton(_idPrefix ^ 0x100UL, resetR, Loc.Tr("Reset defaults"), disabled: !HasCustomDifficulty(adv.NewGameOptions), fontSize: 10.5f))
+        {
+            adv.NewGameOptions = new NewGameSettings();
+            _dropdownOpen = false;
+        }
+
+        bool prevBlocked = canvas.Input.BlockedByWindow;
+        if (_dropdownOpen) canvas.Input.BlockedByWindow = true;
+
+        float listY = r.Y + barH + gap;
+        DrawSmallList(canvas, adv, new UiRect(r.X, listY, r.Width, r.Y + r.Height - helpH - gap - listY), s);
+        DrawHelpBox(canvas, player, new UiRect(r.X, r.Y + r.Height - helpH, r.Width, helpH), s);
+        canvas.Input.BlockedByWindow = prevBlocked;
+
+        if (_dropdownOpen) DrawProfileDropdown(canvas, adv, pickerR, r.Y + r.Height, s);
+    }
+
+    /// <summary>
+    /// The sliders and ticks one under the other, scrolled inside <paramref name="r"/>.
+    /// </summary>
+    void DrawSmallList(KitCanvas canvas, AdvancedOptions adv, UiRect r, float s)
+    {
+        ulong scrollId = _idPrefix ^ 0x207UL;
+        float scroll = canvas.Input.Scroll(scrollId, r, _smallListHeight, 30f * s, barPadY: 2f * s, barHitW: 12f * s);
+        float width = r.Width - 14f * s, top = r.Y - scroll;
+
+        canvas.Renderer.PushClip(r);
+        float below = DrawSlidersGrid(canvas, adv, r.X, top, width, twoColumnSliders: false, s);
+        below = DrawTickCards(canvas, adv, r.X, below, width, s, stacked: true);
+        canvas.Renderer.PopClip();
+
+        _smallListHeight = below - top;
+        MeitouDialogWidgets.DrawScrollbar(canvas, scrollId, r, _smallListHeight);
     }
 
     /// <summary>
@@ -430,9 +487,9 @@ internal sealed class MeitouDifficultyPanel
     }
 
     /// <summary>
-    /// Draws the two difficulty checkboxes side by side with inline summaries, returning the Y coordinate below them.
+    /// Draws the two difficulty checkboxes side by side (or <paramref name="stacked"/>) with inline summaries, returning the Y coordinate below them.
     /// </summary>
-    float DrawTickCards(KitCanvas canvas, AdvancedOptions adv, float x, float curY, float width, float s)
+    float DrawTickCards(KitCanvas canvas, AdvancedOptions adv, float x, float curY, float width, float s, bool stacked = false)
     {
         var t = canvas.Tokens;
         int sliderCount = NewGameSettings.Options.Length;
@@ -443,7 +500,8 @@ internal sealed class MeitouDifficultyPanel
         for (int i = 0; i < NewGameSettings.Ticks.Length; i++)
         {
             var tick = NewGameSettings.Ticks[i];
-            var tickR = new UiRect(x + i * (tickColW + colGap), curY, tickColW, tickH);
+            if (stacked && i > 0) curY += tickH + 6f * s;
+            var tickR = stacked ? new UiRect(x, curY, width, tickH) : new UiRect(x + i * (tickColW + colGap), curY, tickColW, tickH);
             int optIdx = sliderCount + i;
             bool isHovered = !canvas.Input.BlockedByWindow && canvas.Input.Hovers(tickR);
             if (isHovered) _hoveredOption = optIdx;

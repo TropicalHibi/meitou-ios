@@ -1,4 +1,7 @@
+using System.Numerics;
+using CoreGraphics;
 using Meitou.Game.Host;
+using Meitou.Game.Ui;
 using Meitou.Ios.Display;
 
 namespace Meitou.Ios.Touch;
@@ -17,6 +20,26 @@ internal sealed class PlayController : UIViewController
     /// The player's keys.
     /// </summary>
     private readonly PlayerKeys _keys;
+
+    /// <summary>
+    /// What the fingers do.
+    /// </summary>
+    private readonly TouchGestures _gestures;
+
+    /// <summary>
+    /// What the game's interface needs.
+    /// </summary>
+    private InterfaceNeeds _needs;
+
+    /// <summary>
+    /// Where a finger tapped last, in the picture: a text field the game has not placed is there.
+    /// </summary>
+    private Vector2 _tap;
+
+    /// <summary>
+    /// How much of the screen's height iOS's keyboard takes.
+    /// </summary>
+    private float _keyboardHeight;
 
     /// <summary>
     /// The picture's place on the screen.
@@ -39,7 +62,7 @@ internal sealed class PlayController : UIViewController
     public PlayController(GameView picture)
     {
         _keys = new PlayerKeys(picture.Input);
-        TouchGestures gestures = new(picture.Input, _keys, _magnifier);
+        TouchGestures gestures = _gestures = new(picture.Input, _keys, _magnifier) { Tapped = OnTap };
         _surface = new TouchSurface(picture, gestures, _magnifier);
         _keyboard = new GameKeyboard(picture.Input) { Closed = () => picture.BecomeFirstResponder() };
         _controls = new TouchControls(_keys)
@@ -49,6 +72,10 @@ internal sealed class PlayController : UIViewController
             Magnify = ToggleMagnifier,
             Keyboard = _keyboard.Toggle,
         };
+
+        picture.Input.NeedsChanged += needs => BeginInvokeOnMainThread(() => ShowNeeds(needs));
+        UIKeyboard.Notifications.ObserveWillChangeFrame((_, change) => ShowKeyboard(change.FrameEnd));
+        UIKeyboard.Notifications.ObserveWillHide((_, _) => ShowKeyboard(CGRect.Empty));
     }
 
     /// <summary>
@@ -106,6 +133,59 @@ internal sealed class PlayController : UIViewController
         _surface.LetGo();
         _controls.LetGo();
     }
+
+    #region Menus and typing
+
+    /// <summary>
+    /// Half the height of a text field that only the tap on it has placed.
+    /// </summary>
+    private const float HalfField = 16;
+
+    /// <summary>
+    /// A menu opened or closed, or a text field was entered or left. The keyboard opens with the field; when the player closes it, it stays closed.
+    /// </summary>
+    private void ShowNeeds(InterfaceNeeds needs)
+    {
+        bool typed = _needs.Typing;
+        _needs = needs;
+        _gestures.InMenu = needs.MenuOpen;
+        _controls.ShowMenu(needs.MenuOpen);
+
+        if (needs.Typing && !typed) _keyboard.Show();
+        else if (!needs.Typing && typed) _keyboard.Close();
+        Lift();
+    }
+
+    /// <summary>
+    /// A finger tapped the picture. The field that is typed in brings the keyboard back.
+    /// </summary>
+    private void OnTap(Vector2 at)
+    {
+        _tap = at;
+        if (_needs is { Typing: true, Field: { } field } && field.Contains(at.X / (float)_surface.Bounds.Width, at.Y / (float)_surface.Bounds.Height))
+            _keyboard.Show();
+    }
+
+    /// <summary>
+    /// iOS's keyboard comes, goes or changes: <paramref name="frame"/> is what it covers of the screen.
+    /// </summary>
+    private void ShowKeyboard(CGRect frame)
+    {
+        CGRect covered = CGRect.Intersect(_surface.ConvertRectFromView(frame, null), _surface.Bounds);
+        _keyboardHeight = covered.IsEmpty ? 0 : (float)covered.Height;
+        Lift();
+    }
+
+    /// <summary>
+    /// Moves the picture up as far as the text field shows over the keyboard.
+    /// </summary>
+    private void Lift()
+    {
+        float bottom = _needs.Field is { } field ? (field.Y + field.Height) * (float)_surface.Bounds.Height : _tap.Y + HalfField;
+        _surface.LiftOver(bottom, _needs.Typing ? _keyboardHeight : 0);
+    }
+
+    #endregion
 
     /// <summary>
     /// Enlarges the picture, or shows it whole again.

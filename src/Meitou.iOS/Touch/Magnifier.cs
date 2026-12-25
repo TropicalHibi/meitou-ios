@@ -14,6 +14,11 @@ internal sealed class Magnifier
     private const float Enlargement = 2;
 
     /// <summary>
+    /// The space between a text field and the keyboard.
+    /// </summary>
+    private const float FieldSpace = 8;
+
+    /// <summary>
     /// The screen's size.
     /// </summary>
     private Vector2 _screen;
@@ -34,9 +39,14 @@ internal sealed class Magnifier
     public Vector2 Corner { get; private set; }
 
     /// <summary>
+    /// How far the picture is moved up for the keyboard.
+    /// </summary>
+    public float Lift { get; private set; }
+
+    /// <summary>
     /// The middle of the picture on the screen.
     /// </summary>
-    public Vector2 Middle => Corner + _screen * Scale / 2;
+    public Vector2 Middle => Corner + _screen * Scale / 2 - new Vector2(0, Lift);
 
     /// <summary>
     /// Takes the screen's size.
@@ -64,5 +74,15 @@ internal sealed class Magnifier
     /// <summary>
     /// The point of the picture at a position on the screen, as the game counts it.
     /// </summary>
-    public Vector2 ToPicture(Vector2 at) => (at - Corner) / Scale;
+    public Vector2 ToPicture(Vector2 at) => (at + new Vector2(0, Lift) - Corner) / Scale;
+
+    /// <summary>
+    /// Moves the picture up just as far as a text field that ends at <paramref name="fieldBottom"/> in the picture shows over a keyboard
+    /// <paramref name="keyboard"/> high (0: there is none).
+    /// </summary>
+    public void LiftOver(float fieldBottom, float keyboard)
+    {
+        float bottom = Corner.Y + fieldBottom * Scale + FieldSpace;
+        Lift = Math.Clamp(bottom - (_screen.Y - keyboard), 0, keyboard);
+    }
 }

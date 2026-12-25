@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Numerics;
 using Meitou.Game.Host.Input;
+using Meitou.Game.Ui;
 using Silk.NET.Input;
 using SilkButton = Silk.NET.Input.MouseButton;
 using SilkKey = Silk.NET.Input.Key;
@@ -74,6 +75,16 @@ internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> wri
 
     /// <inheritdoc/>
     public event Action<bool>? FocusChanged;
+
+    /// <summary>
+    /// What the game's interface needs has changed. Raised on the game thread.
+    /// </summary>
+    public event Action<InterfaceNeeds>? NeedsChanged;
+
+    /// <summary>
+    /// What the interface needed last. Game thread.
+    /// </summary>
+    private InterfaceNeeds _needs;
 
     /// <inheritdoc/>
     public Vector2? Pointer { get; set; }
@@ -224,6 +235,17 @@ internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> wri
     /// </summary>
     public void SetCursor(bool visible, StandardCursor shape)
     {
+    }
+
+    /// <inheritdoc/>
+    public void ShowNeeds(InterfaceNeeds needs)
+    {
+        // The game does not draw its text field in every frame.
+        if (needs.Typing && needs.Field is null && _needs.Typing) needs = needs with { Field = _needs.Field };
+        if (needs == _needs) return;
+
+        _needs = needs;
+        NeedsChanged?.Invoke(needs);
     }
 
     /// <summary>
