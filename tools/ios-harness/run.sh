@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # compile: compiles the iOS app's code. checks [true|false]: publishes the checks trimmed, with JSON reflection on (default) or off, and runs them.
 # warnings: lists every trimming warning, the silenced ones too. unused: lists the entries of SilencedWarnings.xml that hide nothing.
+# files: places the game's files as the iOS SDK does, and fails on each one that it would leave out of the app.
 # Run setup.sh first.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -44,8 +45,11 @@ case "${1:-}" in
     unused="$(listed "SilencedWarnings\.xml.*IL2121" -p:HarnessUnused=true)"
     echo "${unused:-Every entry of SilencedWarnings.xml is needed.}"
     ;;
+  files)
+    dotnet msbuild "$here/checks/Harness.csproj" -restore -p:Configuration=Release "-p:IosTasks=$tools/ios-sdk-tasks" -t:CheckAppFiles -warnaserror
+    ;;
   *)
-    echo "Usage: run.sh compile | checks [true|false] | warnings | unused" >&2
+    echo "Usage: run.sh compile | checks [true|false] | warnings | unused | files" >&2
     exit 2
     ;;
 esac
