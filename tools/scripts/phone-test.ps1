@@ -1,6 +1,10 @@
 # Goes through the iPhone app's steps from a Windows PC and collects what a phone test needs: a screenshot of each step, Meitou's own logs, its memory
 # numbers and its crash reports. It taps nothing: it starts the app with "--start <step>" and waits for the app's Logs/test-status.txt
-# (docs/ios-port.md "Starting the game"). It changes nothing on the phone, except that Apple's developer image gets mounted until the next restart.
+# (docs/ios-port.md "Starting the game"). The phone keeps two changes: Apple's developer image stays mounted until the next restart, and Meitou has a save
+# or a benchmark's results when a step makes them.
+# Steps of its own, beside the app's: "leave" opens the phone's Settings over the game that the step before started, which has to save then, so that
+# "newgame,leave,continue" plays, saves and loads. "tryworld" and "trygame" start the real game with an older build, through launch-options.txt, which
+# gets its old text back.
 #   powershell -ExecutionPolicy Bypass -File tools/scripts/phone-test.ps1 [-Steps picture,menu] [-Output <folder>]
 # Needs uv (winget install --id=astral-sh.uv -e), the iPhone connected and unlocked, Developer Mode on, and the Kenshi files on the phone.
 # Only Meitou's files are read. Your team's ID and the phone's identifiers are taken out of the texts. The results belong outside the repo.
@@ -10,7 +14,9 @@
 param(
     [string[]] $Steps = @("shaders", "picture", "floor", "menu"),
     [string] $Output = (Join-Path ([Environment]::GetFolderPath("MyDocuments")) "MeitouPhoneTest"),
-    [int] $TimeoutMinutes = 15
+    [int] $TimeoutMinutes = 15,
+    # How long the real game goes on after its picture came.
+    [int] $PlayMinutes = 5
 )
 # Not "Stop": Windows PowerShell would take the tool's progress lines for errors. Exit codes are checked instead.
 $ErrorActionPreference = "Continue"
@@ -21,11 +27,13 @@ $appId = "com.tropicalhibi.meitou"
 
 # -File hands "picture,menu" over as one word.
 $Steps = @($Steps | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
-$known = @("shaders", "picture", "floor", "menu", "newgame", "continue", "benchmark")
+$known = @("shaders", "picture", "floor", "menu", "newgame", "leave", "continue", "benchmark", "tryworld", "trygame")
 $unknown = @($Steps | Where-Object { $_ -notin $known })
 if ($unknown.Count -gt 0) { Write-Host "Unknown step: $($unknown -join ', '). There are $($known -join ', ')."; exit 2 }
 if (-not (Get-Command uvx -ErrorAction SilentlyContinue)) { Write-Host "uv is missing: winget install --id=astral-sh.uv -e, then a new window."; exit 2 }
 
+# Seconds between two looks at the phone.
+$pause = 5
 $folder = Join-Path $Output (Get-Date -Format "yyyy-MM-dd_HH-mm-ss")
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ("meitou-phone-test-" + [Guid]::NewGuid().ToString("N"))
 
@@ -71,39 +79,146 @@ function Copy-FromPhone([string] $Remote, [string] $Name) {
     $true
 }
 
-# Waits until the app says that the step is done or has ended; what it said, or "timeout".
+# Whether the app still runs; true when the phone does not say.
+function Test-Running {
+    $answer = @(Invoke-Phone @("developer", "dvt", "process-id-for-bundle-id", $app)) | Where-Object { $_ -match "^\s*\d+\s*$" } | Select-Object -Last 1
+    $LASTEXITCODE -ne 0 -or $null -eq $answer -or [int] $answer -ne 0
+}
+
+# The app's status line, without its line end; empty when there is none.
+function Get-Status {
+    if (-not (Copy-FromPhone "Logs/test-status.txt" "status.txt")) { return "" }
+
+    $file = Join-Path $folder "status.txt"
+    [IO.File]::ReadAllText($file).Trim()
+    Remove-Item $file
+}
+
+# Waits until the app says that the step is done or has ended; what it said, "closed" when the app is gone without a word, or "timeout".
 function Wait-Step([string] $Step) {
-    $name = "status.txt"
     $limit = (Get-Date).AddMinutes($TimeoutMinutes)
     while ((Get-Date) -lt $limit) {
         # The app replaces the line of the launch before right at its start.
-        Start-Sleep -Seconds 5
-        if (-not (Copy-FromPhone "Logs/test-status.txt" $name)) { continue }
-
-        $status = [IO.File]::ReadAllText((Join-Path $folder $name)).Trim()
-        Remove-Item (Join-Path $folder $name)
-        if ($status -match "^${Step}: (done|ended)$") { return $Matches[1] }
+        Start-Sleep -Seconds $pause
+        if ((Get-Status) -match "^${Step}: (done|ended)$") { return $Matches[1] }
+        if (-not (Test-Running)) { return "closed" }
     }
     "timeout"
 }
 
-# Starts the app with one step, waits for it, and takes its picture and log.
-function Test-Step([string] $Step) {
-    Write-Host "$Step ..."
+# Lets the game go on for a while, for its memory, heat and frame times; "done", or how it stopped before that.
+function Wait-Play([string] $Step) {
+    $limit = (Get-Date).AddMinutes($PlayMinutes)
+    while ((Get-Date) -lt $limit) {
+        Start-Sleep -Seconds $pause
+        if ((Get-Status) -match "^${Step}: ended$") { return "ended" }
+        if (-not (Test-Running)) { return "closed" }
+    }
+    "done"
+}
+
+# Takes the picture and the logs of a step.
+function Save-Results([string] $Name) {
+    Invoke-Phone @("developer", "dvt", "screenshot", (Join-Path $folder "$Name.png")) | Out-Null
+    Copy-FromPhone "Logs/log.txt" "$Name-log.txt" | Out-Null
+    if ($Name -eq "shaders") { Copy-FromPhone "shaders.log" "shaders.log" | Out-Null }
+    if ($Name -eq "benchmark") {
+        foreach ($file in "summary.md", "result.json", "frames.csv") { Copy-FromPhone "Benchmark/$file" "benchmark-$file" | Out-Null }
+    }
+}
+
+# A line of the summary: whether the step went as it should, and how it ended.
+function Format-Result([string] $Name, [bool] $Good, [string] $Text) {
+    $picture = if (Test-Path (Join-Path $folder "$Name.png")) { "screenshot taken" } else { "no screenshot" }
+    "$(if ($Good) { "OK  " } else { "FAIL" }) ${Name}: $Text, $picture"
+}
+
+# Starts the app with one of its steps and waits for it; the real game then goes on for a while. "$Name" is the step's name in the results.
+function Test-Step([string] $Step, [string] $Name = $Step, [string] $Expected = "done") {
+    Write-Host "$Name ..."
     # The tool ends a running copy of the app first.
     $lines = Invoke-Phone @("developer", "dvt", "launch", "$app --start $Step")
     Assert-Phone "Starting Meitou" $lines
 
     $result = Wait-Step $Step
-    Invoke-Phone @("developer", "dvt", "screenshot", (Join-Path $folder "$Step.png")) | Out-Null
-    Copy-FromPhone "Logs/log.txt" "$Step-log.txt" | Out-Null
-    if ($Step -eq "benchmark") {
-        foreach ($name in "summary.md", "result.json", "frames.csv") { Copy-FromPhone "Benchmark/$name" "benchmark-$name" | Out-Null }
-    }
-    if ($Step -eq "shaders") { Copy-FromPhone "shaders.log" "shaders.log" | Out-Null }
+    if ($result -eq "done" -and $Name -in "newgame", "continue", "trygame") { $result = Wait-Play $Step }
+    Save-Results $Name
 
-    $picture = if (Test-Path (Join-Path $folder "$Step.png")) { "screenshot taken" } else { "no screenshot" }
-    "${Step}: $result, $picture"
+    $good = $result -eq $Expected
+    if ($good -and $Expected -eq "ended") { $good = Test-LastRun $Name $Step "the game ended with code 0" }
+    Format-Result $Name $good $result
+}
+
+# Whether the log of a step has a text since the step's last start.
+function Test-LastRun([string] $Name, [string] $Step, [string] $Text) {
+    @(Get-LastRun $Name $Step | Select-String -SimpleMatch $Text).Count -gt 0
+}
+
+# The lines of a step's log since its last start: the log keeps earlier launches.
+function Get-LastRun([string] $Name, [string] $Step) {
+    $log = Join-Path $folder "$Name-log.txt"
+    if (-not (Test-Path $log)) { return }
+
+    $all = @(Get-Content $log)
+    $starts = @($all | Select-String "phone     starting $Step")
+    $first = if ($starts.Count -gt 0) { $starts[-1].LineNumber - 1 } else { 0 }
+    $all | Select-Object -Skip $first
+}
+
+# Opens the phone's Settings over the running game, which has to save, and waits for the save.
+function Test-Leave([string] $Before) {
+    Write-Host "leave ..."
+    if (-not (Test-Running)) { return "FAIL leave: no game runs; put it after newgame or continue" }
+
+    $made = "save on leaving the app: written"
+    Copy-FromPhone "Logs/log.txt" "leave-log.txt" | Out-Null
+    $earlier = @(Get-LastRun "leave" $Before | Select-String -SimpleMatch $made).Count
+    Invoke-Phone @("developer", "dvt", "launch", "com.apple.Preferences") | Out-Null
+
+    # iOS gives the app about half a minute.
+    foreach ($try in 1..8) {
+        Start-Sleep -Seconds $pause
+        Copy-FromPhone "Logs/log.txt" "leave-log.txt" | Out-Null
+        $saves = @(Get-LastRun "leave" $Before | Select-String -SimpleMatch $made)
+        if ($saves.Count -gt $earlier) { return "OK   leave: $($saves[-1].Line.Trim())" }
+    }
+    "FAIL leave: the log has no save"
+}
+
+# Runs the main menu step with options for the game, in place of the ones on the phone, which come back afterwards.
+function Test-WithOptions([string] $Name, [string] $Options, [string] $Expected) {
+    $kept = Join-Path $scratch "options-before.txt"
+    Invoke-Phone @("apps", "pull", "--documents", $app, "/Documents/launch-options.txt", $kept) | Out-Null
+    # Without a file before, one that only holds a comment stays: this script deletes nothing on the phone.
+    if (-not (Test-Path $kept)) { [IO.File]::WriteAllText($kept, "# Options for the game, see docs/ios-port.md`n") }
+
+    try {
+        Send-Options "$Options`n"
+        Test-Step "menu" $Name $Expected
+    }
+    finally {
+        Send-Options ([IO.File]::ReadAllText($kept))
+        Remove-Item $kept
+    }
+}
+
+# Replaces the text of the phone's launch-options.txt.
+function Send-Options([string] $Text) {
+    $file = Join-Path $scratch "launch-options.txt"
+    [IO.File]::WriteAllText($file, $Text)
+    $lines = Invoke-Phone @("apps", "push", "--documents", $app, $file, "/Documents/launch-options.txt")
+    Assert-Phone "Writing launch-options.txt" $lines
+}
+
+# Runs one step of the list; its line for the summary.
+function Invoke-Step([string] $Step, [string] $Before) {
+    switch ($Step) {
+        "leave" { Test-Leave $Before }
+        "benchmark" { Test-Step $Step $Step "ended" }
+        "tryworld" { Test-WithOptions $Step "--no-gpu --new-game Wanderer --quit-after 300" "ended" }
+        "trygame" { Test-WithOptions $Step "--new-game Wanderer" "done" }
+        default { Test-Step $Step }
+    }
 }
 
 # Meitou's crash reports only. Apple's memory reports (JetsamEvent) name other apps, so they stay on the phone.
@@ -118,20 +233,14 @@ function Copy-CrashReports {
     "crash reports of Meitou on the phone, older ones too: $($reports.Count)"
 }
 
-# The lines with memory numbers of every step, in one file.
-function Export-Memory {
-    $lines = foreach ($step in $Steps) {
-        $log = Join-Path $folder "$step-log.txt"
-        if (-not (Test-Path $log)) { continue }
-
-        # The log keeps earlier launches: from the start of this step on.
-        $all = @(Get-Content $log)
-        $starts = @($all | Select-String "phone     starting $step")
-        $first = if ($starts.Count -gt 0) { $starts[-1].LineNumber - 1 } else { 0 }
+# The lines with memory, battery and frame numbers of every step, in one file.
+function Export-Numbers {
+    $lines = foreach ($step in $Steps | Where-Object { $_ -ne "leave" }) {
+        $started = if ($step -like "try*") { "menu" } else { $step }
         "== $step"
-        $all | Select-Object -Skip $first | Where-Object { $_ -match "^phone .*(memory|battery)" }
+        Get-LastRun $step $started | Where-Object { $_ -match "^phone .*(memory|battery|frames:)" }
     }
-    $lines | Set-Content (Join-Path $folder "memory.txt")
+    $lines | Set-Content (Join-Path $folder "numbers.txt")
 }
 
 New-Item -ItemType Directory -Force $folder, $scratch | Out-Null
@@ -146,10 +255,14 @@ try {
     $mount = Invoke-Phone @("mounter", "auto-mount")
     Assert-Phone "Mounting Apple's developer image" $mount
 
-    $summary = @(foreach ($step in $Steps) { Test-Step $step })
+    $before = ""
+    $summary = @(foreach ($step in $Steps) {
+        Invoke-Step $step $before
+        $before = $step
+    })
     foreach ($log in "meitou-ios.log", "kenshi-files.log") { Copy-FromPhone $log $log | Out-Null }
     $summary += Copy-CrashReports
-    Export-Memory
+    Export-Numbers
 
     $summary | Set-Content (Join-Path $folder "summary.txt")
     $summary | ForEach-Object { Write-Host $_ }

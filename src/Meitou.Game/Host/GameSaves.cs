@@ -189,13 +189,14 @@ sealed class GameSaves(GameHost host)
 
     /// <summary>
     /// The save the platform asks for when the game is left (<see cref="GamePlatform.AskForSave"/>), after a write that still runs. Without a game to save,
-    /// under the loading screen and in the launcher benchmark there is none, and no notice: the player did not ask.
+    /// at the title, under the loading screen and in the launcher benchmark there is none, and no notice: the player did not ask.
     /// </summary>
     void SaveForPlatform()
     {
         if (SaveWrite is { IsCompleted: false } || GamePlatform.Current.TakeSaveAsked() is not { } finished) return;
 
-        bool possible = host.GameOptions.Benchmark is null && !host.Transitions.Covered && SavesAvailable(out _) && host.LocalSession.World.Player.Exists;
+        bool playing = host.GameOptions.Benchmark is null && !host.Transitions.Covered && !host.Player.TitleOpen;
+        bool possible = playing && SavesAvailable(out _) && host.LocalSession.World.Player.Exists;
         if (!possible || QuickSaveNow(GamePlatform.LeaveFolder()) is not { } write)
         {
             finished(false);
