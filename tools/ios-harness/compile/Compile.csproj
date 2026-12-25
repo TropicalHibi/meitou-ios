@@ -2,6 +2,8 @@
   <!-- Compiles all of the iOS app's code against Microsoft's iOS reference assembly. Finds compile errors only; nothing here can run. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <!-- The app's name: the game shows its internals to it. -->
+    <AssemblyName>Meitou.iOS</AssemblyName>
     <!-- The game is referenced as in Meitou.iOS.csproj. -->
     <DisableTransitiveFrameworkReferences>true</DisableTransitiveFrameworkReferences>
     <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>

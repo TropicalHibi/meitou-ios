@@ -13,7 +13,8 @@ Checks the iOS app (`src/Meitou.iOS`) on Linux, without a Mac, before a push use
 
 - Everything goes into `~/.cache/meitou-ios`, or `$MEITOU_IOS_TOOLS`. Needs gcc, curl, unzip and access to builds.dotnet.microsoft.com,
   api.nuget.org and GitHub.
-- The app's files are linked, not copied. `checks/NSBundle.cs` is the only stand-in for iOS. A new check that needs UIKit or Metal cannot run here.
+- The app's files are linked, not copied. `checks/NSBundle.cs` is the only stand-in for iOS. A new check that needs UIKit or Metal cannot run here:
+  `checks/Harness.csproj` lists the app's other files that need neither.
 - The trimmer gets the settings and the attribute list of the iOS SDK. `setup.sh` downloads that SDK package (76 MB, its hash pinned) and keeps only
   the list. A warning that comes from the iOS build of a library still shows only on a Mac.
 - The game is referenced as in the app, with the Metal backend compiled in and without Silk.NET's GLFW packages, which iOS does not get.

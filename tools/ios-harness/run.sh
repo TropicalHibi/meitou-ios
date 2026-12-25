@@ -33,7 +33,7 @@ case "${1:-}" in
     publish "-p:HarnessJson=${2:-true}"
     mkdir -p "$here/checks/bin/log"
     status=0
-    "$here/checks/bin/app/Harness" "$tools" "$here/checks/bin/log" || status=$?
+    "$here/checks/bin/app/Meitou.iOS" "$tools" "$here/checks/bin/log" || status=$?
     cat "$here/checks/bin/log/meitou-ios.log"
     exit "$status"
     ;;
