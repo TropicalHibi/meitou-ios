@@ -4,7 +4,7 @@ Checks the iOS app (`src/Meitou.iOS`) on Linux, without a Mac, before a push use
 
 ```
 ./setup.sh                 # once: SDK, the native libraries (minutes: shaderc) and the iOS reference assembly, outside the repo
-./run.sh compile           # compiles all of the app's code against Microsoft's iOS reference assembly
+./run.sh compile           # compiles all of the app's code against Microsoft's iOS reference assembly, with its platform warnings
 ./run.sh checks            # the app's own checks, trimmed and precompiled like the app; exit code 0: all passed
 ./run.sh checks false      # the same with reflection-based JSON off: "JSON" and "Game start", which write it, must fail
 ./run.sh shaders           # the app's "Check all shaders" in the same program, without Metal's compiler
