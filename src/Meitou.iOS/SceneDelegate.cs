@@ -106,7 +106,7 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
         GameLauncher launcher = new(view, files, thread, options);
 
         thread?.Start(
-            error => view.BeginInvokeOnMainThread(() => view.ShowFailure(error.ToString())),
+            error => view.BeginInvokeOnMainThread(() => launcher.Failed(error)),
             (code, error) => view.BeginInvokeOnMainThread(() => launcher.Ended(code, error)));
         CheckRun.Start(view.MetalDescription, passed =>
         {
