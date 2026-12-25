@@ -13,16 +13,11 @@ using Meitou.Ios.Files;
 namespace Meitou.Ios.Trial;
 
 /// <summary>
-/// Stands in for the game until it can start on the phone: uses the phone's display, input, sound and folders the way the game does, on the game's own
+/// Stands in for the game until the player starts it: uses the phone's display, input, sound and folders the way the game does, on the game's own
 /// thread. The screen pulses, blue while the checks run and then green or red; a tap or a key makes it flash. What happens goes to the game's log.
 /// </summary>
 internal sealed class TestScreen(PhoneDisplay display)
 {
-    /// <summary>
-    /// The game thread's stack in bytes: iOS gives a new thread 512 KB, a desktop's main thread has 8 MB.
-    /// </summary>
-    private const int StackBytes = 8 << 20;
-
     /// <summary>
     /// The sound's sample rate in Hz, the game's.
     /// </summary>
@@ -44,18 +39,14 @@ internal sealed class TestScreen(PhoneDisplay display)
     private long _flashStamp;
 
     /// <summary>
-    /// The frames' times, for the log.
+    /// The game takes over.
     /// </summary>
-    private readonly FrameTimes _times = new();
+    private volatile bool _stopped;
 
     /// <summary>
-    /// Starts the thread. <paramref name="failed"/> gets the error that ended it, on that thread.
+    /// The frames' times, for the log.
     /// </summary>
-    public void Start(Action<Exception> failed)
-    {
-        Thread thread = new(() => Run(failed), StackBytes) { IsBackground = true, Name = "Game" };
-        thread.Start();
-    }
+    private readonly FrameTimes _times = new("trial");
 
     /// <summary>
     /// Shows how the checks ended.
@@ -63,36 +54,32 @@ internal sealed class TestScreen(PhoneDisplay display)
     public void ShowResult(bool passed) => _result = passed ? 1 : -1;
 
     /// <summary>
-    /// The log, the parts one after the other, then frames for as long as the app runs.
+    /// Ends <see cref="Run"/> after the running frame.
     /// </summary>
-    private void Run(Action<Exception> failed)
-    {
-        try
-        {
-            // Opening Metal leaves objects to a pool; each frame brings its own.
-            using NSAutoreleasePool pool = new();
-            GameConsole.StartLog();
-            TryFolders();
-            HookInput(display.OpenInput());
-            StartSound();
-            Console.WriteLine($"trial     a Metal call takes {MetalCalls.AverageTime(display)}");
-            using MetalContext context = new(display);
+    public void Stop() => _stopped = true;
 
-            while (true)
-            {
-                display.HandleEvents("a frame");
-                DrawFrame(context);
-            }
-        }
-        catch (Exception e)
+    /// <summary>
+    /// The parts one after the other, then frames until <see cref="Stop"/>. On the game thread, with the log open. It gives everything back at the end,
+    /// for the game to take.
+    /// </summary>
+    public void Run()
+    {
+        // Opening Metal leaves objects to a pool; each frame brings its own.
+        using NSAutoreleasePool pool = new();
+        TryFolders();
+        using IGameInput input = display.OpenInput();
+        HookInput(input);
+        using IAudioOutput? sound = OpenSound();
+        Console.WriteLine($"trial     a Metal call takes {MetalCalls.AverageTime(display)}");
+        using MetalContext context = new(display);
+
+        while (!_stopped)
         {
-            Console.Error.WriteLine($"trial     ended: {e}");
-            failed(e);
+            display.HandleEvents("a frame");
+            DrawFrame(context);
         }
-        finally
-        {
-            display.EndGame();
-        }
+
+        context.Finish();
     }
 
     /// <summary>
@@ -135,13 +122,15 @@ internal sealed class TestScreen(PhoneDisplay display)
     }
 
     /// <summary>
-    /// Plays the test tone, or logs why there is no sound. It plays for as long as the app runs.
+    /// Plays the test tone until it is disposed; null, with the reason in the log, when there is no sound.
     /// </summary>
-    private static void StartSound()
+    private static IAudioOutput? OpenSound()
     {
         TestTone tone = new(SampleRate);
         IAudioOutput? sound = GamePlatform.Current.OpenAudio(SampleRate, tone.Fill, null, out string? error);
         if (sound is null) Console.Error.WriteLine($"audio     none: {error}");
+
+        return sound;
     }
 
     /// <summary>

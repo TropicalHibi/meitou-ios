@@ -32,7 +32,6 @@ internal static class CheckRun
         {
             using CheckLog log = new(PhoneFolders.Documents);
             Describe(log, metal);
-            NativeLibraries.Use();
             ShaderCheck.MetalCompiler = MetalError;
 
             return EngineChecks.Run(log);
@@ -45,12 +44,12 @@ internal static class CheckRun
     }
 
     /// <summary>
-    /// Metal's error for a shader, compiled with the game's options (none); null when it takes it.
+    /// Metal's error for a shader, compiled with the game's options (<c>MetalStage</c>); null when it takes it.
     /// </summary>
     private static string? MetalError(string shader)
     {
         IMTLDevice device = MTLDevice.SystemDefault ?? throw new InvalidOperationException("There is no Metal device.");
-        using MTLCompileOptions options = new();
+        using MTLCompileOptions options = new() { PreserveInvariance = shader.Contains("invariant]]", StringComparison.Ordinal) };
         using IMTLLibrary? library = device.CreateLibrary(shader, options, out NSError? error);
         return library is null ? error?.LocalizedDescription ?? "no reason given" : null;
     }

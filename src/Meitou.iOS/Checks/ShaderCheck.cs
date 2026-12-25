@@ -53,16 +53,8 @@ internal static class ShaderCheck
     /// </summary>
     public static void Compile(CheckLog log)
     {
-        // The Metal backend's options (MetalShaders.Compiler), and nothing from a cache.
-        GlslProgramCompiler compiler = new(new ShaderCompileOptions
-        {
-            FragmentBindingBase = 0,
-            UseDiskCache = false,
-            UseMemoryCache = false,
-            HalfPrecision = true,
-        });
         CompiledProgram program = null!;
-        log.Write("  GLSL to SPIR-V " + Timing.Once(() => program = compiler.Compile(Vertex, Fragment)));
+        log.Write("  GLSL to SPIR-V " + Timing.Once(() => program = GameShaders.Compiler.Compile(Vertex, Fragment)));
 
         string vertex = "", fragment = "";
         log.Write("  SPIR-V to Metal " + Timing.Once(() =>

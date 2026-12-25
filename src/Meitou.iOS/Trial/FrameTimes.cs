@@ -3,9 +3,9 @@ using System.Diagnostics;
 namespace Meitou.Ios.Trial;
 
 /// <summary>
-/// Logs how evenly the frames come, once every <see cref="Frames"/>.
+/// Logs how evenly the frames come, once every <see cref="Frames"/>, under the name <paramref name="source"/>.
 /// </summary>
-internal sealed class FrameTimes
+internal sealed class FrameTimes(string source)
 {
     /// <summary>
     /// Frames per line in the log: ten seconds at 60 a second.
@@ -28,21 +28,22 @@ internal sealed class FrameTimes
     private (int Count, double Total, double Worst) _sum;
 
     /// <summary>
-    /// Counts a frame that just ended.
+    /// Counts a frame that just ended, with the GPU's time for one when it is known.
     /// </summary>
-    public void Add(double gpuMilliseconds)
+    public void Add(double? gpuMilliseconds = null)
     {
         long now = Stopwatch.GetTimestamp();
         double took = _last == 0 ? 0 : Stopwatch.GetElapsedTime(_last, now).TotalMilliseconds;
         _last = now;
 
-        if (took > AwayMilliseconds) Console.WriteLine($"trial     drawing again after {took / 1000:0.0} s");
+        if (took > AwayMilliseconds) Console.WriteLine($"{source,-10}drawing again after {took / 1000:0.0} s");
         if (took is 0 or > AwayMilliseconds) return;
 
         _sum = (_sum.Count + 1, _sum.Total + took, Math.Max(_sum.Worst, took));
         if (_sum.Count < Frames) return;
 
-        Console.WriteLine($"trial     {Frames} frames: {_sum.Total / Frames:0.00} ms each, {_sum.Worst:0.0} ms at most, GPU {gpuMilliseconds:0.00} ms");
+        string gpu = gpuMilliseconds is { } time ? $", GPU {time:0.00} ms" : "";
+        Console.WriteLine($"{source,-10}{Frames} frames: {_sum.Total / Frames:0.00} ms each, {_sum.Worst:0.0} ms at most{gpu}");
         _sum = default;
     }
 }

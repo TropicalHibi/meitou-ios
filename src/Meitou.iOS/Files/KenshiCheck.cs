@@ -4,9 +4,10 @@ namespace Meitou.Ios.Files;
 
 /// <summary>
 /// Runs the check of the player's Kenshi folder on a thread of its own, again and again while the files are still being copied, and hands each text for
-/// the player to <paramref name="show"/> on that thread. Its log is <c>kenshi-files.log</c> beside the app's.
+/// the player to <paramref name="show"/>, and the folder to <paramref name="ready"/> when all is there, on that thread. Its log is
+/// <c>kenshi-files.log</c> beside the app's.
 /// </summary>
-internal sealed class KenshiCheck(Action<string> show)
+internal sealed class KenshiCheck(Action<string> show, Action<string> ready)
 {
     /// <summary>
     /// How long the files must stay the same to count as copied.
@@ -86,6 +87,7 @@ internal sealed class KenshiCheck(Action<string> show)
 
             _ready = report.State == KenshiState.Ready;
             show(KenshiMessage.For(report));
+            if (_ready) ready(report.Folder!);
         }
         while (report.State == KenshiState.Copying);
     }

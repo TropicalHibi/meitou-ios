@@ -3,8 +3,8 @@ using Meitou.Ios.Display;
 namespace Meitou.Ios.Checks;
 
 /// <summary>
-/// Checks that the game thread stands still while the app is away (<see cref="BackgroundGate"/>), and that leaving does not wait for ever for a game
-/// that does not stop, or at all for one that has ended.
+/// Checks that the game sends no GPU work while the app is away (<see cref="BackgroundGate"/>), that none of it is lost, and that leaving does not wait for a
+/// game that is busy.
 /// </summary>
 internal static class BackgroundChecks
 {
@@ -14,35 +14,46 @@ internal static class BackgroundChecks
     private const int Rounds = 2000;
 
     /// <summary>
-    /// How long a stop may take before the check fails.
+    /// The pieces of work of one frame.
+    /// </summary>
+    private const int WorkPerFrame = 3;
+
+    /// <summary>
+    /// The threads that have work while the app is away.
+    /// </summary>
+    private const int BusyThreads = 3;
+
+    /// <summary>
+    /// How long a wait may take before the check fails.
     /// </summary>
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// Runs the three checks.
+    /// Runs the two checks.
     /// </summary>
     public static void Run(CheckLog log)
     {
-        LeavesAndReturns();
-        GivesUpOnABusyGame();
-        DoesNotWaitForAnEndedGame();
-        log.Write("  left and returned " + Rounds + " times");
+        int sent = SendsNothingWhileAway();
+        LeavesABusyGame();
+        log.Write("  left and returned " + Rounds + " times, " + sent + " pieces of work sent in order");
     }
 
     /// <summary>
-    /// A loop draws while the app leaves and returns: its GPU work is handed over before it is held, and nothing is drawn meanwhile.
+    /// A game draws while the app leaves and returns, often in the middle of a frame. Nothing arrives while the app is away, and in the end all has
+    /// arrived, in order. Returns how much.
     /// </summary>
-    private static void LeavesAndReturns()
+    private static int SendsNothingWhileAway()
     {
         BackgroundGate gate = new();
-        long frames = 0, handedOver = 0;
+        List<int> arrived = [];
+        int made = 0;
         bool stop = false;
         Thread game = new(() =>
         {
             while (!Volatile.Read(ref stop))
             {
-                gate.Pass(() => Interlocked.Increment(ref handedOver));
-                Interlocked.Increment(ref frames);
+                gate.Pass();
+                for (int i = 0; i < WorkPerFrame; i++) gate.Send(made++, arrived.Add);
             }
         })
         {
@@ -53,12 +64,7 @@ internal static class BackgroundChecks
 
         try
         {
-            for (int round = 1; round <= Rounds; round++)
-            {
-                EngineChecks.Require(gate.Close(Patience), "The game did not stop in round " + round + ".");
-                RequireStill(round, () => Interlocked.Read(ref frames), () => Interlocked.Read(ref handedOver));
-                gate.Open();
-            }
+            for (int round = 1; round <= Rounds; round++) LeaveAndReturn(gate, arrived, round);
         }
         finally
         {
@@ -66,42 +72,50 @@ internal static class BackgroundChecks
             gate.Open();
             game.Join();
         }
+
+        EngineChecks.Require(arrived.Count > 0 && arrived.SequenceEqual(Enumerable.Range(0, made)), "Of " + made + " pieces of work " + arrived.Count
+            + " arrived, or not in order.");
+        return made;
     }
 
     /// <summary>
-    /// Fails when a frame is drawn while the app is away, or the GPU work was never handed over.
+    /// One round away; fails when something arrives meanwhile.
     /// </summary>
-    private static void RequireStill(int round, Func<long> frames, Func<long> handedOver)
+    private static void LeaveAndReturn(BackgroundGate gate, List<int> arrived, int round)
     {
-        long before = frames();
+        gate.Close();
+        EngineChecks.Require(gate.IsClosed, "The gate is open although the app is away.");
+
+        // Read without a lock: nobody may add to it now.
+        int before = arrived.Count;
         if (round % 100 == 0) Thread.Sleep(1);
         else Thread.Yield();
-
-        EngineChecks.Require(frames() == before, "A frame was drawn while the app was away, in round " + round + ".");
-        EngineChecks.Require(handedOver() > 0, "The GPU work was not handed over.");
-    }
-
-    /// <summary>
-    /// A game that never reaches the gate does not hold the main thread longer than allowed.
-    /// </summary>
-    private static void GivesUpOnABusyGame()
-    {
-        BackgroundGate gate = new();
-        EngineChecks.Require(!gate.Close(TimeSpan.FromMilliseconds(20)), "The gate says a game stopped that is not there.");
-        EngineChecks.Require(gate.IsClosed, "The gate is open although the app is away.");
-    }
-
-    /// <summary>
-    /// A game thread that ends while the app waits for it, or has ended before, does not hold the main thread.
-    /// </summary>
-    private static void DoesNotWaitForAnEndedGame()
-    {
-        BackgroundGate gate = new();
-        Thread game = new(gate.End) { IsBackground = true, Name = "Background check" };
-        game.Start();
-        EngineChecks.Require(gate.Close(Patience), "The app waited for a game that ended.");
+        EngineChecks.Require(arrived.Count == before, "Work was sent while the app was away, in round " + round + ".");
 
         gate.Open();
-        EngineChecks.Require(gate.Close(TimeSpan.Zero), "The app waited for a game that had ended before.");
+        if (round % 10 == 0) Thread.Sleep(0);
+    }
+
+    /// <summary>
+    /// The app leaves while the game loads: that does not wait for it. The work the game then has on several threads waits for the app to be back.
+    /// </summary>
+    private static void LeavesABusyGame()
+    {
+        BackgroundGate gate = new();
+        gate.Close();
+
+        using CountdownEvent sent = new(BusyThreads);
+        Thread[] game = [.. Enumerable.Range(0, BusyThreads).Select(_ => new Thread(() => gate.Send(sent, static done => done.Signal()))
+        {
+            IsBackground = true,
+            Name = "Background check",
+        })];
+        foreach (Thread thread in game) thread.Start();
+        Thread.Sleep(20);
+        EngineChecks.Require(sent.CurrentCount == BusyThreads, "Work was sent while the app was away.");
+
+        gate.Open();
+        EngineChecks.Require(sent.Wait(Patience), "The work was lost.");
+        foreach (Thread thread in game) thread.Join();
     }
 }

@@ -535,7 +535,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     {
         _openSettingsForStill = Environment.GetEnvironmentVariable("MEITOU_METAL_SETTINGS") is "1" or "true";
         // The text/quad painter, shared by the HUD and the debug panels. It is created even for a screenshot: the game's HUD is part of the picture.
-        _overlay = DebugOverlay.TryCreate(_ctx);
+        _overlay = DebugOverlay.TryCreate(_ctx, host.Assets.Find);
         if (_overlay is not null) host.DebugMenu.Profiler = new FrameProfiler(new MetalStageTimer(_ctx), ProfilerMemory);
         _simProfile = new SimProfileWindow(host);
         CreateLoadingScreen();

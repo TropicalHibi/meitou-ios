@@ -20,6 +20,7 @@ Not built, by design: the original's in-game level editor and fog editor (`Kensh
 - [character-viewer](character-viewer.md)
 - [characters](characters.md)
 - [impostors](impostors.md)
+- [ios-install](ios-install.md): for players: the iPhone app and the copy of Kenshi
 - [ios-port](ios-port.md): the iPhone app, its unsigned `.ipa` build and the versions that go together
 - [launch-options](launch-options.md): every command-line option and environment variable
 - [launcher](launcher.md): game release installer, mod list, presets and the server browser
