@@ -1,10 +1,17 @@
 # Builds the unsigned iOS .ipa on Codemagic, as .github/workflows/ios.yml does on GitHub (docs/ios-port.md): change the two together.
-# No signing, no secrets. Without a "triggering" section a build starts only by hand, so a push uses no Mac minutes.
+# No signing, no secrets. Only a push to the branch "codemagic", which is used for nothing else, starts a build by itself: other branches, tags and pull
+# requests use no Mac minutes. Any branch can still be built by hand.
 workflows:
   ios-unsigned:
     name: iOS unsigned .ipa
     instance_type: mac_mini_m2
-    max_build_duration: 60
+    max_build_duration: 20
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: codemagic
+          include: true
     cache:
       cache_paths:
         - $CM_BUILD_DIR/ios-runtime

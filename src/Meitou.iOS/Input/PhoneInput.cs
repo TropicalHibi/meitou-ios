@@ -171,10 +171,12 @@ internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> wri
     }
 
     /// <summary>
-    /// Nothing: it lasts as long as the app.
+    /// Forgets who listens, so that the game can take the input over from the test screen. The input itself lasts as long as the app.
     /// </summary>
     public void Dispose()
     {
+        (KeyDown, KeyUp, Typed, PointerMoved, PointerPlaced) = (null, null, null, null, null);
+        (ButtonDown, ButtonUp, Scrolled, FocusChanged) = (null, null, null, null);
     }
 
     /// <summary>

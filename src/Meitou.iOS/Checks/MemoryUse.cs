@@ -28,9 +28,37 @@ internal static unsafe partial class MemoryUse
     /// </summary>
     public static string Describe()
     {
-        long? used = OperatingSystem.IsIOS() ? Footprint() : Environment.WorkingSet;
+        string used = Used() is { } bytes ? Megabytes(bytes) : "unknown";
+        string left = Available() is { } free ? ", " + Megabytes(free) + " left" : "";
 
-        return (used is { } bytes ? Megabytes(bytes) : "unknown") + ", managed heap " + Megabytes(GC.GetTotalMemory(forceFullCollection: false));
+        return used + left + ", managed heap " + Megabytes(GC.GetTotalMemory(forceFullCollection: false));
+    }
+
+    /// <summary>
+    /// The memory in use, in bytes; null when unknown.
+    /// </summary>
+    public static long? Used() => OperatingSystem.IsIOS() ? Footprint() : Environment.WorkingSet;
+
+    /// <summary>
+    /// The memory in bytes at which iOS ends the app; null when unknown.
+    /// </summary>
+    public static long? Limit() => Used() is { } used && Available() is { } free ? used + free : null;
+
+    /// <summary>
+    /// What iOS lets the app still take, in bytes; null when unknown.
+    /// </summary>
+    private static long? Available()
+    {
+        if (!OperatingSystem.IsIOS()) return null;
+
+        try
+        {
+            return (long)AvailableMemory() is > 0 and var free ? free : null;
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -62,6 +90,12 @@ internal static unsafe partial class MemoryUse
     /// </summary>
     [LibraryImport(SystemLibrary, EntryPoint = "mach_task_self")]
     private static partial uint CurrentTask();
+
+    /// <summary>
+    /// The bytes the app can take before it reaches its limit; 0 when there is none (os/proc.h).
+    /// </summary>
+    [LibraryImport(SystemLibrary, EntryPoint = "os_proc_available_memory")]
+    private static partial nuint AvailableMemory();
 
     /// <summary>
     /// Fills <paramref name="info"/> with facts of a task, <paramref name="count"/> 32-bit words long; 0 on success.

@@ -44,6 +44,11 @@
   <ItemGroup>
     <PackageReference Include="Silk.NET.Vulkan" Version="2.23.0" ExcludeAssets="all" />
   </ItemGroup>
+  <!-- The licence goes with every copy of the app, as in the desktop's packages. -->
+  <ItemGroup>
+    <LicenceFile Include="../../LICENSE;../../LICENSE-EXCEPTION.md;../../THIRD_PARTY_NOTICES.md" />
+    <BundleResource Include="@(LicenceFile)" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
   <ItemGroup>
     <TrimmerRootDescriptor Include="Trimming/KeptTypes.xml" />
   </ItemGroup>

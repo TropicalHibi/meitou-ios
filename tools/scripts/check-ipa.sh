@@ -53,6 +53,13 @@ check_game_files() {
   if LC_ALL=C grep -q SDL_ "$executable"; then problem "SDL is linked into $executable."; fi
 }
 
+check_licences() {
+  local file
+  for file in LICENSE LICENSE-EXCEPTION.md THIRD_PARTY_NOTICES.md; do
+    [ -s "$file" ] || problem "$file is missing."
+  done
+}
+
 check_platforms() {
   local file platform
   while IFS= read -r -d '' file; do
@@ -72,6 +79,7 @@ list_contents
 check_architectures
 check_unsigned
 check_game_files
+check_licences
 check_platforms
 otool -L "$executable"
 

@@ -268,7 +268,7 @@ public sealed unsafe class MetalFrame : IGpuFrame
 
         var committed = _preCommand;
         _preFrame.Finish();
-        committed.Commit();
+        _ctx.Commit(committed);
         _earlierPre.Add(committed);
         _preCommand = default;
         return committed;
@@ -281,7 +281,7 @@ public sealed unsafe class MetalFrame : IGpuFrame
     {
         if (_preCommand.NativePtr == IntPtr.Zero) return;
         _preFrame.Finish();
-        _preCommand.Commit();
+        _ctx.Commit(_preCommand);
         if (wait) _preCommand.WaitUntilCompleted();
     }
 

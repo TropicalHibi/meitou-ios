@@ -298,7 +298,7 @@ public sealed class MetalUploads : IGpuUploads
         public void Dispose()
         {
             _list.EndBlit();
-            _command.Commit();
+            _ctx.Commit(_command);
 
             // The GPU reads the staging buffer after commit; the context releases it once this command has completed.
             if (_staging.NativePtr != IntPtr.Zero) _ctx.RetireUpload(_command, _staging, string.Join(", ", _written));

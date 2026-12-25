@@ -28,6 +28,7 @@ internal static class EngineChecks
         ("Background", BackgroundChecks.Run),
         ("Kenshi folder", KenshiFolderChecks.Run),
         ("File name capitals", FileNameChecks.Run),
+        ("Game start", StartChecks.Run),
     ];
 
     /// <summary>

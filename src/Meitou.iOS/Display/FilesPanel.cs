@@ -1,13 +1,14 @@
 using Meitou.Ios.Files;
 using Meitou.Ios.Input;
+using Meitou.Ios.Start;
 using Meitou.Ios.Trial;
 using Meitou.Localisation;
 
 namespace Meitou.Ios.Display;
 
 /// <summary>
-/// The panel over the test screen: what the app found of the player's Kenshi files, a button to check again, and a try of copy and paste. In iOS's own
-/// text, so it needs none of the game's fonts.
+/// The panel over the test screen: what the app found of the player's Kenshi files, a button to check again, a try of copy and paste,
+/// and the buttons that start the game. In iOS's own text, so it needs none of the game's fonts.
 /// </summary>
 internal sealed class FilesPanel : UIView
 {
@@ -27,9 +28,14 @@ internal sealed class FilesPanel : UIView
     private readonly UILabel _files = NewLabel();
 
     /// <summary>
-    /// What came of the last copy or paste.
+    /// What came of the last button.
     /// </summary>
-    private readonly UILabel _clipboard = NewLabel();
+    private readonly UILabel _note = NewLabel();
+
+    /// <summary>
+    /// The buttons that start something.
+    /// </summary>
+    private readonly UIButton[] _starts;
 
     /// <summary>
     /// The check behind the text and the button.
@@ -41,16 +47,47 @@ internal sealed class FilesPanel : UIView
     /// </summary>
     public FilesPanel(PhoneInput input)
     {
-        _check = new KenshiCheck(text => Show(_files, text));
-        ClipboardTrial clipboard = new(input, text => Show(_clipboard, text));
+        _check = new KenshiCheck(text => Show(_files, text), folder => BeginInvokeOnMainThread(() => KenshiReady?.Invoke(folder)));
+        ClipboardTrial clipboard = new(input, ShowNote);
 
         BackgroundColor = UIColor.Black.ColorWithAlpha(0.65f);
         Layer.CornerRadius = Space;
 
         UIStackView buttons = Stack(UILayoutConstraintAxis.Horizontal,
             Button(Loc.Tr("Check again"), _check.Start), Button(Loc.Tr("Copy"), clipboard.Copy), Button(Loc.Tr("Paste"), clipboard.Paste));
-        Fill(Stack(UILayoutConstraintAxis.Vertical, _files, buttons, _clipboard));
+        _starts =
+        [
+            Button(Loc.Tr("Check all shaders"), () => StartChosen?.Invoke(StartStep.Shaders)),
+            Button(Loc.Tr("First picture"), () => StartChosen?.Invoke(StartStep.Picture)),
+            Button(Loc.Tr("Test floor"), () => StartChosen?.Invoke(StartStep.Floor)),
+            Button(Loc.Tr("Main menu"), () => StartChosen?.Invoke(StartStep.Menu)),
+        ];
+        AllowStart(false);
+        Fill(Stack(UILayoutConstraintAxis.Vertical, _files, buttons, Stack(UILayoutConstraintAxis.Horizontal, _starts), _note));
     }
+
+    /// <summary>
+    /// Called with the step whose button was pressed.
+    /// </summary>
+    public Action<StartStep>? StartChosen { get; set; }
+
+    /// <summary>
+    /// Called with the player's Kenshi folder each time a check found it whole.
+    /// </summary>
+    public Action<string>? KenshiReady { get; set; }
+
+    /// <summary>
+    /// Turns the buttons that start something on or off.
+    /// </summary>
+    public void AllowStart(bool allowed)
+    {
+        foreach (UIButton start in _starts) start.Enabled = allowed;
+    }
+
+    /// <summary>
+    /// Shows a text under the buttons, from any thread.
+    /// </summary>
+    public void ShowNote(string text) => Show(_note, text);
 
     /// <summary>
     /// Puts the panel at the top of <paramref name="view"/>, clear of the Dynamic Island and the round corners.

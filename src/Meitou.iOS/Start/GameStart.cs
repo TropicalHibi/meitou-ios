@@ -1,0 +1,49 @@
+using System.Reflection;
+using Meitou.Content;
+using Meitou.Game.Host;
+using Meitou.Ios.Checks;
+using Meitou.Ios.Display;
+using Meitou.Ios.Files;
+
+namespace Meitou.Ios.Start;
+
+/// <summary>
+/// Starts the game, or its loading screen alone, on the game thread.
+/// </summary>
+internal static class GameStart
+{
+    /// <summary>
+    /// Runs <paramref name="step"/> with the Kenshi files in <paramref name="kenshi"/> until the game ends; its exit code.
+    /// </summary>
+    public static int Run(StartStep step, string kenshi, LaunchOptions options, PhoneDisplay display)
+    {
+        long? limit = MemoryUse.Limit();
+        Console.WriteLine($"phone     starting {step}, memory {MemoryUse.Describe()}, limit {(limit is { } bytes ? bytes >> 20 : 0)} MB (0: unknown), "
+            + $"the GPU recommends {display.RecommendedMemory >> 20} MB");
+        Environment.SetEnvironmentVariable(GameInstall.EnvironmentVariable, kenshi);
+        Action shown = () => Shown(step);
+        display.Progress = new GameProgress(shown);
+
+        if (step == StartStep.Picture)
+        {
+            LoadingPicture.Run(display, GameInstall.Open(kenshi), shown);
+            return 0;
+        }
+
+        if (FirstSettings.WriteIfMissing(UserConfig.DefaultPath)) Console.WriteLine($"phone     wrote the first settings to {UserConfig.DefaultPath}");
+        string[] arguments = GameArguments.For(step, PhoneFolders.Caches, limit, options.Game);
+        Console.WriteLine($"phone     options {string.Join(' ', arguments)}");
+
+        AppLog.HandOver();
+        return GameEntry.Run(Assembly.Load(GameEntry.AssemblyName), arguments);
+    }
+
+    /// <summary>
+    /// The picture is there.
+    /// </summary>
+    private static void Shown(StartStep step)
+    {
+        Console.WriteLine($"phone     shown, memory {MemoryUse.Describe()}");
+        TestStatus.Write(step, TestStatus.Done);
+    }
+}

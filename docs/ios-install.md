@@ -1,0 +1,71 @@
+# Meitou on an iPhone: install guide
+
+**The game isn't playable yet.** The app checks itself and your Kenshi files, and shows the main menu. What works so far is on the
+[progress page](https://github.com/TropicalHibi/meitou-ios/issues/18).
+
+## What you need
+
+- An iPhone 18 Pro or later with iOS 27, with about 14 GB free. Other iPhones are not tested.
+- A Windows PC and a cable. The PC needs about 14 GB free for a clean copy of Kenshi.
+- Your own copy of Kenshi. The app brings no game files.
+- An unsigned `.ipa` of the app. There is no release yet; [developers can build one](ios-port.md).
+
+## 1. Install the app
+
+1. Connect the iPhone and open [iloader](https://github.com/nab138/iloader) on the PC.
+2. Sign in with your Apple account, select the iPhone, choose Import IPA and pick the file.
+3. If the sign-in fails with error -29004: in iloader's settings, set the anisette server to "SideStore (.io)", choose Reset Anisette State, sign in again.
+
+## 2. Copy Kenshi to the phone
+
+This only reads your Steam folder and deletes nothing. Never delete files in the Steam folder itself.
+
+**Make a clean copy on the PC, without mods.** If Kenshi is not in Steam's usual folder, change the first line (Steam: right-click Kenshi > Manage >
+Browse local files). Paste into PowerShell:
+
+```powershell
+$kenshi = "C:\Program Files (x86)\Steam\steamapps\common\Kenshi"
+robocopy $kenshi C:\KenshiPhone\Kenshi /E /XD "$kenshi\mods" "$kenshi\save" /XF "$kenshi\data\mods.cfg"
+Get-ChildItem C:\KenshiPhone\Kenshi -Recurse -File -Force | Measure-Object Length -Sum | Format-List Count, Sum
+```
+
+Keep the last two numbers: `Count` is the number of files, `Sum` the bytes.
+
+**Copy over the cable**, with [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) run by [uv](https://docs.astral.sh/uv/):
+
+1. Unlock the iPhone, tap Trust if it asks, and keep it unlocked during the copy.
+2. In PowerShell, run `winget install --id=astral-sh.uv -e`, then close PowerShell and open it again.
+3. Find the app's name on your phone, to which iloader adds your team's ID. It should print a name that starts with `com.tropicalhibi.meitou`:
+
+   ```powershell
+   $app = (uvx --managed-python pymobiledevice3@11.84.0 apps list --type User | Select-String 'com\.tropicalhibi\.meitou[\w.]*').Matches.Value | Select-Object -First 1
+   $app
+   ```
+
+4. Copy, in the same window. It takes about 20 minutes and can look quiet. If it stops with an error, run the line again:
+
+   ```powershell
+   uvx --managed-python pymobiledevice3@11.84.0 apps push --documents $app C:\KenshiPhone\Kenshi /Documents
+   ```
+
+**Without the cable tool** (not tested): copy `C:\KenshiPhone\Kenshi` to a USB drive formatted as exFAT, connect it to the phone, and copy the `Kenshi`
+folder into On My iPhone > Meitou with the Files app.
+
+**Check it:** open the app and tap Check again. Its number of files and bytes must be `Count` and `Sum`. Then `C:\KenshiPhone` is no longer needed. Once
+the game itself has run, the bytes can differ: it may change `settings.cfg` in the phone's copy.
+
+## 3. Update without losing files
+
+- **Deleting the app deletes the Kenshi files and your saves with it.** Install a newer build over the old one instead.
+- Use the same Apple account. Another account makes a second, separate app without your files.
+
+## If something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| "not here yet" or "wrong place" | The folder must be On My iPhone > Meitou > Kenshi, with `data` in it |
+| "not complete" or "damaged" | Copy again; the panel names the files |
+| The game stopped, or the app closed by itself | Close the app, open it again and send the logs |
+
+With a report, send your iPhone and iOS version, what the panel says, and from On My iPhone > Meitou in the Files app: `meitou-ios.log`,
+`kenshi-files.log` and `Logs/log.txt`. Report iPhone problems [here](https://github.com/TropicalHibi/meitou-ios/issues), not to the MeitouClient team.
