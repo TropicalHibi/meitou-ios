@@ -208,8 +208,8 @@ internal sealed class PhoneDisplay : IMetalDisplay
     {
         using GamePool pool = new();
 
-        // Before the input is taken, so that the frame has the newest.
-        if (newFrame && Pace is { } pace) Thread.Sleep(pace.Next());
+        // Before the input is taken, so that the frame has the newest. Loading screens are not held back.
+        if (during == GameProgress.Frame && Pace is { } pace) Thread.Sleep(pace.Next());
 
         TakePosted(newFrame);
 
