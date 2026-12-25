@@ -1,4 +1,5 @@
 # Builds the iOS app and uploads it as an unsigned .ipa for sideloading (docs/ios-port.md). No signing, no secrets.
+# codemagic.yaml does the same on Codemagic: change the two together.
 name: iOS
 
 on:

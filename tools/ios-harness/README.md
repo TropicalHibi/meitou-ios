@@ -20,4 +20,5 @@ Checks the iOS app (`src/Meitou.iOS`) on Linux, without a Mac, before a push use
 - `checks` fails on any trimming warning that is not silenced, as the Mac build does.
 - `checks`, `warnings` and `unused` share their output folders: don't run them at the same time in one checkout.
 - Not covered: running without a JIT, signing, the real iOS build and `tools/scripts/build-zstd-ios.sh`. Only a Mac run and the phone show those.
-- Pinned versions and hashes are in `setup.sh`; change them with `.github/workflows/ios.yml` and `tools/scripts/build-zstd-ios.sh`.
+- Pinned versions and hashes are in `setup.sh`; change them with `.github/workflows/ios.yml`, `codemagic.yaml` and
+  `tools/scripts/build-zstd-ios.sh`.

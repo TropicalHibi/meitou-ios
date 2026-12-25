@@ -1,0 +1,87 @@
+# Builds the unsigned iOS .ipa on Codemagic, as .github/workflows/ios.yml does on GitHub (docs/ios-port.md): change the two together.
+# No signing, no secrets. Without a "triggering" section a build starts only by hand, so a push uses no Mac minutes.
+workflows:
+  ios-unsigned:
+    name: iOS unsigned .ipa
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      # The workload set and the Xcode go together: the build refuses any other Xcode major.minor.
+      xcode: "27.2"
+      vars:
+        PROJECT: src/Meitou.iOS/Meitou.iOS.csproj
+        DOTNET_ROOT: /Users/builder/dotnet
+        DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+        DOTNET_NOLOGO: "1"
+        OUT: /Users/builder/meitou-out
+    scripts:
+      # The SHA-512 is the one in Microsoft's release list (release-metadata/11.0/releases.json).
+      - name: Install .NET
+        script: |
+          #!/bin/bash
+          set -euo pipefail
+          xcodebuild -version
+          sdk=11.0.101
+          sha512=17157f56307df0688f6c9fc0d1ef7904288b7c61b61a05c7cd046056aa22ba6421ab4b2f8dd9ad5baba7a4292e80f4a92e0f028c6c57b62d6853d285b5fdfbd1
+          mkdir -p "$DOTNET_ROOT" "$OUT"
+          curl --fail --silent --show-error --location --retry 3 --output "$OUT/sdk.tar.gz" \
+            "https://builds.dotnet.microsoft.com/dotnet/Sdk/$sdk/dotnet-sdk-$sdk-osx-arm64.tar.gz"
+          echo "$sha512  $OUT/sdk.tar.gz" | shasum -a 512 -c -
+          tar -xzf "$OUT/sdk.tar.gz" -C "$DOTNET_ROOT"
+          rm "$OUT/sdk.tar.gz"
+
+      - name: Install the iOS workload
+        script: |
+          #!/bin/bash
+          set -euo pipefail
+          export PATH="$DOTNET_ROOT:$PATH"
+          dotnet workload install ios --version 11.0.101.1
+
+      - name: Build Zstandard
+        script: |
+          #!/bin/bash
+          set -euo pipefail
+          tools/scripts/build-zstd-ios.sh
+
+      # Goes on past warnings, so that one run shows all it can; the last step then fails the build. The log file has the linker's whole output:
+      # the iOS SDK prints only its first 25 lines as errors.
+      - name: Build Release
+        script: |
+          #!/bin/bash
+          set -euo pipefail
+          export PATH="$DOTNET_ROOT:$PATH"
+          status=0
+          dotnet publish "$PROJECT" -c Release -p:TreatWarningsAsErrors=false -o "$OUT/ipa" \
+            "-flp1:logfile=$OUT/build.log;verbosity=normal" \
+            "-flp2:logfile=$OUT/warnings.log;warningsonly" || status=$?
+          if [ "$status" -ne 0 ]; then
+            sed -n '/Optimizing assemblies for size/,$p' "$OUT/build.log"
+            sort -u "$OUT/warnings.log"
+          fi
+          exit "$status"
+
+      # One step, because a failed step ends the build: it runs every check, then fails if one found something.
+      - name: Check the .ipa and the warnings
+        script: |
+          #!/bin/bash
+          set -uo pipefail
+          export PATH="$DOTNET_ROOT:$PATH"
+          failed=0
+
+          echo "== The .ipa"
+          tools/scripts/check-ipa.sh "$OUT"/ipa/*.ipa || failed=1
+
+          echo "== Runtime and trimming"
+          dotnet msbuild "$PROJECT" -p:Configuration=Release -p:_IsPublishing=true -t:_ComputeFrameworkVariables \
+            -getProperty:_XamarinRuntime,UseMonoRuntime,PublishAot,UseInterpreter,MtouchInterpreter,PublishReadyToRun,PublishReadyToRunComposite,PublishTrimmed,TrimMode,MtouchLink,_LinkMode,JsonSerializerIsReflectionEnabledByDefault \
+            || failed=1
+
+          echo "== Warnings"
+          sort -u "$OUT/warnings.log" || failed=1
+          if grep -q warning "$OUT/warnings.log"; then failed=1; fi
+
+          echo "Failed: $failed"
+          exit "$failed"
+    artifacts:
+      - /Users/builder/meitou-out/ipa/*.ipa
+      - /Users/builder/meitou-out/*.log

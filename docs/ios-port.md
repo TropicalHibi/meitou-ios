@@ -10,9 +10,10 @@ describes its settings runs ([The game's assembly](#the-games-assembly)).
 - It is not in `MeitouClient.slnx`, so desktop builds do not need the iOS workload.
 - `.github/workflows/ios.yml` builds the unsigned `.ipa` (artifact `meitou-ios-unsigned`) for pushes to `ios-port` and pull requests into it. It goes
   on past warnings, fails at the end if there were any, and checks the result with `tools/scripts/check-ipa.sh`.
+- `codemagic.yaml` does the same on [Codemagic](https://docs.codemagic.io/specs-macos/xcode-27-2/), started by hand for any branch. Change the two together.
 - A sideloading tool signs the `.ipa`, `Frameworks/libzstd.framework` included. No certificate or profile belongs in the repo or in the workflow.
 - The workload set decides the Xcode: 11.0.101.1 (iOS SDK 27.2.11078) takes Xcode 27.2 only. Change `TargetFramework`, the workload set and the
-  Xcode path together.
+  Xcode in both build files together.
 - On a Mac: `dotnet workload install ios --version 11.0.101.1`, `tools/scripts/build-zstd-ios.sh`, then
   `dotnet publish src/Meitou.iOS -c Release`.
 
