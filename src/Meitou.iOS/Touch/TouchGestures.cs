@@ -239,7 +239,8 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
     }
 
     /// <summary>
-    /// The touches were taken away (a call, an edge swipe): what is held is let go, and nothing is clicked.
+    /// The touches were taken away (a call, an edge swipe): what is held is let go, and nothing is clicked. A long press still lasts
+    /// <see cref="LeastHold"/>, or it would be a quick order: at worst an order menu stays open.
     /// </summary>
     public void Cancel()
     {

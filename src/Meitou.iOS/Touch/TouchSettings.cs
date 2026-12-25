@@ -63,7 +63,14 @@ internal static class TouchSettings
             return false;
         }
 
-        File.WriteAllText(done, "The larger interface was written into the settings once. Delete this file to have it written again.\n");
+        try
+        {
+            File.WriteAllText(done, "The larger interface was written into the settings once. Delete this file to have it written again.\n");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"touch     {done} could not be written, so the next start checks the settings again: {error.Message}");
+        }
 
         return true;
     }

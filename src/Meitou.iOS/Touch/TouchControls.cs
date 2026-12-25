@@ -6,7 +6,8 @@ namespace Meitou.Ios.Touch;
 
 /// <summary>
 /// The stick and buttons over the game, inside the screen's safe area. Touches beside them go to the picture. The pictures on the buttons are iOS's own
-/// (SF Symbols). Main thread.
+/// (SF Symbols). The game's order menu keeps clear of them by constants of its own (<c>ContextMenuWindow.TouchLeft</c>), which fit an iPhone 18 Pro.
+/// Main thread.
 /// </summary>
 internal sealed class TouchControls : UIView
 {

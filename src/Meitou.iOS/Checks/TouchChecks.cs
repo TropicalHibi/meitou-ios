@@ -53,6 +53,7 @@ internal static class TouchChecks
         fingers.Gestures.Begin(1, new Vector2(100, 100), 1);
         fingers.Move(1, new Vector2(120, 100), 1.05);
         fingers.Expect("placed 100 100, Left down 100 100");
+        fingers.Expect("", newFrame: false);
         fingers.Expect("moved 120 100");
 
         // A second finger changes nothing, and does not end the drag when it lifts.
@@ -78,7 +79,7 @@ internal static class TouchChecks
 
         fingers.Gestures.End(1, 2);
         EngineChecks.Require(fingers.Gestures.NextTime is null, "Something still waits after the long press.");
-        fingers.Clock.Seconds = 2;
+        fingers.Clock.Now = TimeSpan.FromSeconds(2);
         fingers.Expect("");
         fingers.Expect("");
         fingers.Expect("Right up 50 60");
@@ -105,10 +106,12 @@ internal static class TouchChecks
         fingers.Expect("placed 50 60, Right down 50 60");
         fingers.Expect("");
 
-        fingers.Clock.Seconds = 0.29;
+        fingers.Clock.Now = TimeSpan.FromSeconds(0.29);
         fingers.Expect("");
-        fingers.Clock.Seconds = 5;
+        fingers.Clock.Now = TimeSpan.FromSeconds(5);
+        fingers.Expect("", newFrame: false);
         fingers.Expect("");
+        fingers.Expect("", newFrame: false);
         fingers.Expect("Right up 50 60, placed 10 20, Left down 10 20, Left up 10 20");
     }
 
@@ -170,7 +173,7 @@ internal static class TouchChecks
         fingers.Gestures.Cancel();
         fingers.Expect("placed 50 60, Right down 50 60");
         fingers.Expect("");
-        fingers.Clock.Seconds = 0.5;
+        fingers.Clock.Now = TimeSpan.FromSeconds(0.5);
         fingers.Expect("");
         fingers.Expect("Right up 50 60");
 
@@ -336,7 +339,7 @@ internal static class TouchChecks
         /// <summary>
         /// The game thread's clock.
         /// </summary>
-        public MadeUpClock Clock { get; } = new();
+        public HandClock Clock { get; } = new();
 
         /// <summary>
         /// Moves one finger.
@@ -353,39 +356,13 @@ internal static class TouchChecks
         }
 
         /// <summary>
-        /// Draws a frame and takes what the game saw in it.
+        /// Draws a frame, or only waits in the middle of one, and fails unless the game saw exactly this in it.
         /// </summary>
-        public string Take()
+        public void Expect(string expected, bool newFrame = true)
         {
             _seen.Clear();
-            _input.RaiseEvents();
-            return string.Join(", ", _seen);
-        }
-
-        /// <summary>
-        /// Draws a frame and fails unless the game saw exactly this in it.
-        /// </summary>
-        public void Expect(string expected)
-        {
-            Take();
+            _input.RaiseEvents(newFrame);
             InputChecks.Expect(_seen, expected);
         }
-    }
-
-    /// <summary>
-    /// A clock that stands still until it is set.
-    /// </summary>
-    private sealed class MadeUpClock : TimeProvider
-    {
-        /// <summary>
-        /// What it shows.
-        /// </summary>
-        public double Seconds { get; set; }
-
-        /// <inheritdoc/>
-        public override long TimestampFrequency => 1000;
-
-        /// <inheritdoc/>
-        public override long GetTimestamp() => (long)(Seconds * TimestampFrequency);
     }
 }

@@ -33,7 +33,7 @@ internal sealed class PlayerKeys(PhoneInput input)
     /// <summary>
     /// The player's Kenshi folder; null until the game starts.
     /// </summary>
-    private GameInstall? _kenshi;
+    private string? _kenshi;
 
     /// <summary>
     /// The settings file.
@@ -48,20 +48,12 @@ internal sealed class PlayerKeys(PhoneInput input)
     #region Reading the bindings
 
     /// <summary>
-    /// Takes the bindings of the Kenshi files in <paramref name="kenshi"/> and of the file <paramref name="settings"/>, which may not be there yet. Files
-    /// that cannot be read leave the bindings as they are, and the log says so: the controls still work with the usual keys.
+    /// Takes the bindings of the Kenshi files in <paramref name="kenshi"/> and of the file <paramref name="settings"/>, which may not be there yet.
     /// </summary>
     public void Use(string kenshi, string settings)
     {
-        try
-        {
-            (_kenshi, _settings) = (GameInstall.Open(kenshi), settings);
-            Read(File.GetLastWriteTimeUtc(settings));
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            Console.WriteLine($"touch     the player's keys could not be read: {error.Message}");
-        }
+        (_kenshi, _settings) = (kenshi, settings);
+        Read(File.GetLastWriteTimeUtc(settings));
     }
 
     /// <summary>
@@ -76,13 +68,21 @@ internal sealed class PlayerKeys(PhoneInput input)
     }
 
     /// <summary>
-    /// Reads the bindings as the game does when it starts.
+    /// Reads the bindings as the game does when it starts. Files that cannot be read now leave the bindings as they are, and the log says so: a touch must
+    /// not end the app, and the next one tries again.
     /// </summary>
     private void Read(DateTime written)
     {
-        _settingsWritten = written;
-        _bindings = new InputBindings();
-        GameBoot.UseSavedBindings(_bindings, _kenshi!, UserConfig.LoadFrom(_settings, [], readOnly: true), []);
+        try
+        {
+            InputBindings read = new();
+            GameBoot.UseSavedBindings(read, GameInstall.Open(_kenshi!), UserConfig.LoadFrom(_settings, [], readOnly: true), []);
+            (_bindings, _settingsWritten) = (read, written);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Console.WriteLine($"touch     the player's keys could not be read: {error.Message}");
+        }
     }
 
     #endregion

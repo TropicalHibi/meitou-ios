@@ -14,11 +14,6 @@ namespace Meitou.Ios.Input;
 internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> writeClipboard, TimeProvider? clock = null) : IGameInput
 {
     /// <summary>
-    /// The post that ends a frame's events (<see cref="NextFrame"/>).
-    /// </summary>
-    private static readonly Action FrameEnd = () => { };
-
-    /// <summary>
     /// What was posted and not raised yet.
     /// </summary>
     private readonly ConcurrentQueue<Action> _posted = new();
@@ -47,6 +42,11 @@ internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> wri
     /// How long that button stays down before what is posted next is raised; null while nothing waits (<see cref="Hold"/>).
     /// </summary>
     private TimeSpan? _hold;
+
+    /// <summary>
+    /// The events of this frame are over: what is posted next waits until the game begins another.
+    /// </summary>
+    private bool _frameEnded;
 
     /// <inheritdoc/>
     public event Action<SilkKey>? KeyDown;
@@ -150,7 +150,7 @@ internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> wri
     /// What is posted from here on is raised with the next frame's events: the game's interface looks at the pointer once a frame, so a press has to be
     /// drawn before the pointer moves on.
     /// </summary>
-    public void NextFrame() => _posted.Enqueue(FrameEnd);
+    public void NextFrame() => _posted.Enqueue(() => _frameEnded = true);
 
     /// <summary>
     /// A button went down where the pointer is; ignored while it is held.
@@ -198,23 +198,22 @@ internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> wri
     #region On the game thread
 
     /// <summary>
-    /// Raises what was posted, in order, up to the next <see cref="NextFrame"/> or <see cref="Hold"/>.
+    /// Raises what was posted, in order, up to the next <see cref="NextFrame"/> or <see cref="Hold"/>. Only a call that begins a frame
+    /// (<paramref name="newFrame"/>) goes on after one of those: the game also takes events in the middle of a slow frame, before its interface has seen
+    /// the earlier ones.
     /// </summary>
-    public void RaiseEvents()
+    public void RaiseEvents(bool newFrame = true)
     {
-        if (_hold is { } time)
+        if (newFrame) _frameEnded = false;
+
+        if (newFrame && _hold is { } time && _clock.GetElapsedTime(_pressed) >= time)
         {
-            // Once the time is over, the game still needs this frame to see it.
-            if (_clock.GetElapsedTime(_pressed) >= time) _hold = null;
-            return;
+            // The time is over, but the game sees that in the course of this frame only.
+            _hold = null;
+            _frameEnded = true;
         }
 
-        while (_hold is null && _posted.TryDequeue(out Action? raise))
-        {
-            if (raise == FrameEnd) return;
-
-            raise();
-        }
+        while (!_frameEnded && _hold is null && _posted.TryDequeue(out Action? raise)) raise();
     }
 
     /// <inheritdoc/>
