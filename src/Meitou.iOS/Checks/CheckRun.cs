@@ -10,16 +10,11 @@ namespace Meitou.Ios.Checks;
 internal static class CheckRun
 {
     /// <summary>
-    /// Runs the checks in the background and gives the view the result on the main thread. Call once, on the main thread.
+    /// Runs the checks in the background and hands their result to <paramref name="finished"/> on their thread. Call once.
     /// </summary>
-    public static void Start(MetalView view)
+    public static void Start(string metal, Action<bool> finished)
     {
-        string metal = view.MetalDescription;
-        Thread thread = new(() =>
-        {
-            bool passed = Run(metal);
-            view.InvokeOnMainThread(() => view.ShowResult(passed));
-        })
+        Thread thread = new(() => finished(Run(metal)))
         {
             IsBackground = true,
             Name = "Engine checks",

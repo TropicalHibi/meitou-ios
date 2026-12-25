@@ -1,10 +1,13 @@
 # iOS
 
 `src/Meitou.iOS` is an iPhone app (`net11.0-ios`, arm64, iOS 27.0 or later, landscape) on .NET's own UIKit and Metal bindings. At launch it checks
-that Core, Data, Simulation and the game's assembly work, without game files (`Checks/EngineChecks.cs`). Of the game itself only the mode that
-describes its settings runs ([The game's assembly](#the-games-assembly)).
+that Core, Data, Simulation and the game's assembly work, without game files (`Checks/EngineChecks.cs`), while a test screen (`Trial`) uses the
+[platform's parts](#the-platforms-parts) in the game's place. Of the game itself only the mode that describes its settings runs
+([The game's assembly](#the-games-assembly)).
 
-- The screen pulses blue while the checks run, then stays green (all passed) or red (one failed). Orange: no Metal, whatever the checks found.
+- The screen pulses: blue while the checks run, then green (all passed) or red (one failed). A tap or a key makes it flash white, and a soft tone
+  sounds every two seconds. Orange: Metal or the test screen failed; the reason is in the logs.
+- `Logs/log.txt` in the same folder as the log below is the game's own log: the folders, frame times, input, sound and interruptions of the test screen.
 - The log is `meitou-ios.log` in the Files app, On My iPhone > Meitou; the launch before is in `meitou-ios-previous.log`. Each line is on disk before
   the next step, so after a crash the last `START` line names the check that was running.
 - It is not in `MeitouClient.slnx`, so desktop builds do not need the iOS workload.
@@ -12,6 +15,8 @@ describes its settings runs ([The game's assembly](#the-games-assembly)).
   on past warnings, fails at the end if there were any, and checks the result with `tools/scripts/check-ipa.sh`.
 - `codemagic.yaml` does the same on [Codemagic](https://docs.codemagic.io/specs-macos/xcode-27-2/), started by hand for any branch. Change the two together.
 - A sideloading tool signs the `.ipa`, the frameworks in `Frameworks` included. No certificate or profile belongs in the repo or in the workflow.
+- **Observed**: [iloader](https://github.com/nab138/iloader) installs it. When its sign-in failed with error -29004, "Reset Anisette State" and the
+  anisette server "SideStore (.io)" in its settings helped.
 - The workload set decides the Xcode: 11.0.101.1 (iOS SDK 27.2.11078) takes Xcode 27.2 only. Change `TargetFramework`, the workload set and the
   Xcode in both build files together.
 - On a Mac: `dotnet workload install ios --version 11.0.101.1`, every `tools/scripts/build-*-ios.sh` (needs CMake), then
@@ -22,8 +27,10 @@ describes its settings runs ([The game's assembly](#the-games-assembly)).
 `Meitou.iOS.csproj` references `Meitou.Game.csproj` as it is, and the last check calls its entry point with `--settings-schema`. The reference's
 settings and calling the entry point come from [KenshiDroid](https://github.com/udarmolota/KenshiDroid) by udarmolota (GPL-3.0).
 
-- iOS has no ASP.NET Core. **Verified** in a trimmed, precompiled Linux build: neither step needs it, and the only type that does not load is
-  `Administration.AdminSite`'s `<Command>d__15`. The check logs such types; they do not fail it.
+- iOS has no ASP.NET Core. **Verified** in a trimmed, precompiled Linux build and on the phone: neither step needs it, and the only type that does not
+  load is `Administration.AdminSite`'s `<Command>d__15`. The check logs such types; they do not fail it.
+- That type answers commands sent from a dedicated server's admin page. Only `HeadlessGameLoop` (`--no-gpu`) starts the page, and only with `--server`,
+  an admin port and a password, so singleplayer does not reach it. `JitWarmup` lists every type of the game, but goes on without those that do not load.
 - `UseAppHost=false` on the reference keeps the game's desktop launcher file out of the published app.
 - The game's `Assets` and `locale` folders go beside the executable, where the game reads them. The iOS SDK copies only file types it knows and leaves
   the rest out with a warning, so `GameFiles.targets` marks both folders as resources (`PublishFolderType`). **Verified** with `run.sh files` of
@@ -51,14 +58,26 @@ settings and calling the entry point come from [KenshiDroid](https://github.com/
 ## The platform's parts
 
 `GamePlatform` (`src/Meitou.Game/Host`) holds what the system supplies to the game: the desktop's classes, unless `GamePlatform.Use` replaced them before
-the game's entry point. The rules each class follows are in the interfaces' comments. The app's own classes go here:
+the game's entry point. The rules each class follows are in the interfaces' comments.
 
-| Folder in `src/Meitou.iOS` | Holds | Desktop's class |
+| Interface | iPhone's class in `src/Meitou.iOS` | Desktop's class |
 | --- | --- | --- |
-| `Display` | `IMetalDisplay` | `MetalDisplay`, also an `IDesktopWindow` |
-| `Input` | `IGameInput` | `SilkGameInput` |
-| `Audio` | `IAudioOutput`, fed by `MixBlocks` | `AudioOutput` |
-| `Files` | `IGameFolders` | `DesktopFolders` |
+| `IMetalDisplay` | `Display/PhoneDisplay` | `MetalDisplay`, also an `IDesktopWindow` |
+| `IGameInput` | `Input/PhoneInput` | `SilkGameInput` |
+| `IAudioOutput`, fed by `MixBlocks` | `Audio/PhoneAudio` | `AudioOutput` |
+| `IGameFolders` | `Files/PhoneFolders` | `DesktopFolders` |
+
+- **Threads:** the game runs on a thread of its own with an 8 MB stack. The main thread only posts sizes, keys and touches, which the game thread takes
+  in `HandleEvents`. The game thread must never wait for the main one: `PhoneDisplay.Leave` has the main thread wait for the game.
+- **Background:** iOS [refuses GPU work](https://developer.apple.com/documentation/metal/preparing-your-metal-app-to-run-in-the-background) that is not
+  scheduled when the app goes to the background. `BackgroundGate` holds the game thread between two frames until the app is back.
+- **Frame rate:** iOS keeps the app at 60 without `CADisableMinimumFrameDurationOnPhone` in `Info.plist`.
+- **Input:** a Bluetooth keyboard, and a tap as a left click. On-screen controls can post to the same `PhoneInput`.
+- **Sound:** an Apple audio queue, without OpenAL. The ring switch mutes it. The voice chat microphone is off: it uses OpenAL directly.
+- **Files:** .NET's per-user data folder is the app's Documents, so settings and saves are in `Documents/Meitou`, seen in the Files app and backed up.
+  Logs go to `Documents/Logs`, screenshots to `Documents/Screenshots`. `--cache-root` is to be `Library/Caches/Meitou`, which is not backed up.
+  **Verified** in .NET 11.0.1's iOS library (`Environment.GetFolderPath`).
+- SharpMetal marks its types as macOS only, so the files in `Display` that use it silence CA1416. Its calls go to the Objective-C runtime, as on a Mac.
 
 The Mac window has [not been tested](metal-backend.md#the-window-on-macos) since it went behind these interfaces.
 
@@ -120,9 +139,9 @@ The .NET libraries are trimmed, Meitou's and the packages' assemblies are not (`
 | MoonSharp.Interpreter (MoonSharp) | 3.0.0-beta.1 | 7 | no Lua runs | Lua, mods |
 | Newtonsoft.Json | 13.0.1 | 11 | only DiscordRPC uses it | Discord |
 | DiscordRPC (DiscordRichPresence) | 1.6.1.70 | 2 | Discord is not used | Discord |
-| Silk.NET.OpenAL | 2.23.0 | 2 | no sound is played | sound |
-| Silk.NET.Input.Common | 2.23.0 | 1 | no input is read | input |
-| Silk.NET.Windowing.Common | 2.23.0 | 1 | Silk.NET opens no window | input |
+| Silk.NET.OpenAL | 2.23.0 | 2 | sound does not go through OpenAL | OpenAL |
+| Silk.NET.Input.Common | 2.23.0 | 1 | only its key and button names are used | its devices |
+| Silk.NET.Windowing.Common | 2.23.0 | 1 | Silk.NET opens no window | its windows |
 
 ## Confirmed on the phone
 
@@ -139,3 +158,21 @@ back from the Home Screen, lock and unlock.
 | Generic method | 229 ns per call |
 | 288 commands | built in 69 ms |
 | Zstandard 1.6.0, JSON | passed |
+
+**Verified** on the same phone and versions, with the check of the game (PR #9): blue, then green, all 9 passed. The app was commit b3637e0af, built by
+Codemagic without warnings.
+
+| What | Result |
+| --- | --- |
+| App size | 236 MB installed |
+| GPU | Apple A20 Pro, BC textures supported |
+| Dynamic code | supported, not compiled |
+| Expression tree | 34 ns per call; plain C# 25 ns; first compile 2.9 ms |
+| Generic method | 209 ns per call |
+| Simulation codec | write 405 ns, read 340 ns |
+| 289 commands | built, with the first write, in 97 ms |
+| Zstandard 1.6.0 | 256 KiB packed in 0.9 ms, unpacked in 0.4 ms |
+| JSON | first write 13.3 ms, first read 1.1 ms |
+| The game's assembly | loaded in 13 ms; 5552 types, 1 not loaded (above) |
+| `--settings-schema` | 23 ms; 11 sections, 181 settings |
+| Memory | 117.5 MB before the check of the game, 158.3 MB after |
