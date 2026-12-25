@@ -30,7 +30,8 @@
     <_DefaultValueAttributeSupport>true</_DefaultValueAttributeSupport>
     <_TrimmerShowRedundantSuppressions>true</_TrimmerShowRedundantSuppressions>
     <_DesignerHostSupport>true</_DesignerHostSupport>
-    <!-- As in the iOS SDK: without them the marks in GameFiles.targets and on the game's files are lost. -->
+    <!-- As in the iOS SDK, which sets them to keep a PublishFolderType given in a referenced project. None of ours gives one today, so `run.sh files`
+         has the same result without them. -->
     <MSBuildDisableGetCopyToOutputDirectoryItemsOptimization>true</MSBuildDisableGetCopyToOutputDirectoryItemsOptimization>
     <MSBuildDisableGetCopyToPublishDirectoryItemsOptimization>true</MSBuildDisableGetCopyToPublishDirectoryItemsOptimization>
     <!-- HarnessSilenced=false shows every warning, the reviewed ones too. -->

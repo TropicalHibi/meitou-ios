@@ -14,6 +14,10 @@
                            BundleResource="@(BundleResource)" Content="@(Content)" EmbeddedResource="@(EmbeddedResource)" ResolvedFileToPublish="@(AppFile)">
       <Output TaskParameter="UpdatedResolvedFileToPublish" ItemName="PlacedFile" />
     </ComputeBundleLocation>
-    <Message Importance="high" Text="%(PlacedFile.RelativePath)" Condition="'%(PlacedFile.PublishFolderType)' == 'Resource'" />
+    <ItemGroup>
+      <GameFile Include="@(PlacedFile)" Condition="'%(PlacedFile.PublishFolderType)' == 'Resource'" />
+    </ItemGroup>
+    <Message Importance="high" Text="%(GameFile.RelativePath)" Condition="'@(GameFile)' != ''" />
+    <Error Condition="'@(GameFile)' == ''" Text="No game files found, so nothing was checked." />
   </Target>
 </Project>
