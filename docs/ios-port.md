@@ -25,6 +25,9 @@ settings and calling the entry point come from [KenshiDroid](https://github.com/
 - iOS has no ASP.NET Core. **Verified** in a trimmed, precompiled Linux build: neither step needs it, and the only type that does not load is
   `Administration.AdminSite`'s `<Command>d__15`. The check logs such types; they do not fail it.
 - `UseAppHost=false` on the reference keeps the game's desktop launcher file out of the published app.
+- The game's `Assets` and `locale` folders go beside the executable, where the game reads them. The iOS SDK copies only file types it knows and leaves
+  the rest out with a warning, so the project marks both folders as resources (`PublishFolderType`). **Verified** with the SDK's own
+  `ComputeBundleLocation` task on Linux: it warned about the same 22 files as the Mac build, and places all of them with the mark.
 - Silk.NET picks SDL for iOS, which would link SDL2, CoreBluetooth and OpenGLES into the app: the project excludes its four packages.
 - Silk.NET.Vulkan 2.23.0's iOS version imports 234 functions from `__Internal`, which the iOS SDK has the linker require (**Verified** in
   `dotnet-linker`'s `ListExportedSymbols`). The project leaves it out; the game's own `Silk.NET.Vulkan.dll`, which loads Vulkan at run time, still goes in.
