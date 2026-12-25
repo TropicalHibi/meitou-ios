@@ -1,0 +1,36 @@
+# Runs the desktop's quick tests on every pull request, on Linux only and without game files (docs/ios-port.md). Not in tests.yml: that file is
+# upstream's, and its replay job needs Windows and macOS machines. The steps are those of its quick job: after an upstream sync, compare the two.
+name: PR tests
+
+on:
+  pull_request:
+  # push trigger for trying the workflow on its own branch; removed before review
+  push:
+    branches: [claude/project-thread-oli463]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quick:
+    name: Desktop tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Verify AGENTS.md matches CLAUDE.md
+        run: cmp CLAUDE.md AGENTS.md
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Quick tests
+        run: dotnet test --filter "Category!=Slow&Category!=Bench" -c Release

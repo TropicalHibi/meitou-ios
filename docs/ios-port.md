@@ -17,6 +17,8 @@ that Core, Data, Simulation and the game's assembly work, without game files (`C
 - A sideloading tool signs the `.ipa`, the frameworks in `Frameworks` included. No certificate or profile belongs in the repo or in the workflow.
 - **Observed**: [iloader](https://github.com/nab138/iloader) installs it. When its sign-in failed with error -29004, "Reset Anisette State" and the
   anisette server "SideStore (.io)" in its settings helped.
+- `.github/workflows/pr-tests.yml` runs the desktop's quick tests on every pull request, on Linux. The tests that need Kenshi's files or a GPU are
+  marked `[Slow]` and are not part of it. It repeats the `quick` job of upstream's `tests.yml`: compare the two after an upstream sync.
 - The workload set decides the Xcode: 11.0.101.1 (iOS SDK 27.2.11078) takes Xcode 27.2 only. Change `TargetFramework`, the workload set and the
   Xcode in both build files together.
 - On a Mac: `dotnet workload install ios --version 11.0.101.1`, every `tools/scripts/build-*-ios.sh` (needs CMake), then
