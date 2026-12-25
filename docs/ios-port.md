@@ -29,8 +29,8 @@ settings and calling the entry point come from [KenshiDroid](https://github.com/
   `Administration.AdminSite`'s `<Command>d__15`. The check logs such types; they do not fail it.
 - `UseAppHost=false` on the reference keeps the game's desktop launcher file out of the published app.
 - The game's `Assets` and `locale` folders go beside the executable, where the game reads them. The iOS SDK copies only file types it knows and leaves
-  the rest out with a warning, so the project marks both folders as resources (`PublishFolderType`). **Verified** with the SDK's own
-  `ComputeBundleLocation` task on Linux: it warned about the same 22 files as the Mac build, and places all of them with the mark.
+  the rest out with a warning, so `GameFiles.targets` marks both folders as resources (`PublishFolderType`). **Verified** with `run.sh files` of
+  [the harness](../tools/ios-harness/README.md), which runs that step of the SDK: without the mark it fails on the same 22 files as the Mac build.
 - Silk.NET picks SDL for iOS, which would link SDL2, CoreBluetooth and OpenGLES into the app: the project excludes its four packages.
 - Silk.NET.Vulkan 2.23.0's iOS version imports 234 functions from `__Internal`, which the iOS SDK has the linker require (**Verified** in
   `dotnet-linker`'s `ListExportedSymbols`). The project leaves it out; the game's own `Silk.NET.Vulkan.dll`, which loads Vulkan at run time, still goes in.

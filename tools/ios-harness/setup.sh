@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Puts what the harness needs outside the repo, in $MEITOU_IOS_TOOLS (default ~/.cache/meitou-ios): the .NET SDK, Zstandard built for Linux and
-# Microsoft's iOS reference assembly and the list of attributes the iOS SDK removes. Every download is checked against a pinned hash. Skips what is there already.
+# Microsoft's iOS reference assembly and, from the iOS SDK, the list of attributes it removes and its build tasks.
+# Every download is checked against a pinned hash. Skips what is there already.
 set -euo pipefail
 sdk=11.0.101
 sdk_sha512=295c0ef8402bc44557afca3ec502aae5cff0fd3b0311e3aa617b15b04d5346bec039012c109fc27f116ab4db2b96f3af0846d72b38dfc5fd7d1aa2c0fc2d6c06
@@ -40,12 +41,13 @@ if [ ! -f "$tools/ios-ref/Microsoft.iOS.dll" ]; then
   unzip -q -j "$work/ios.nupkg" ref/net11.0/Microsoft.iOS.dll -d "$tools/ios-ref"
 fi
 
-if [ ! -f "$tools/ios-ref/TrimAttributes.LinkDescription.xml" ]; then
+if [ ! -f "$tools/ios-ref/TrimAttributes.LinkDescription.xml" ] || [ ! -f "$tools/ios-sdk-tasks/Xamarin.MacDev.Tasks.dll" ]; then
   package=microsoft.ios.sdk.net11.0_27.2
   fetch "$work/ios-sdk.nupkg" "https://api.nuget.org/v3-flatcontainer/$package/$ios/$package.$ios.nupkg"
   echo "$ios_sdk_sha256  $work/ios-sdk.nupkg" | sha256sum -c -
-  mkdir -p "$tools/ios-ref"
-  unzip -q -j "$work/ios-sdk.nupkg" tools/TrimAttributes.LinkDescription.xml -d "$tools/ios-ref"
+  mkdir -p "$tools/ios-ref" "$tools/ios-sdk-tasks"
+  unzip -q -o -j "$work/ios-sdk.nupkg" tools/TrimAttributes.LinkDescription.xml -d "$tools/ios-ref"
+  unzip -q -o -j "$work/ios-sdk.nupkg" 'tools/msbuild/net11.0/*.dll' -d "$tools/ios-sdk-tasks"
 fi
 
 echo "Ready in $tools"
