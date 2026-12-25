@@ -1301,6 +1301,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             ItemComparison = host.Config.ItemComparison,
             ItemComparisonDeltas = host.Config.ItemComparisonDeltas,
             ShowWorldRoads = host.Config.ShowWorldRoads,
+            ShowTownLimits = host.Config.ShowTownLimits,
         };
         _hud.MemoryWarning.GuardActive = () => _memoryGuard?.Active == true;
         _hud.MemoryWarning.Enabled = host.Config.MemoryWarning;
@@ -2197,19 +2198,14 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     }
 
     /// <summary>
-    /// The pick and collision inspector's menu and the interior editor (both opened from the debug menu's Tools rows) take every key while open,
-    /// before the game interface, whose Esc would open the game menu instead (true: taken).
+    /// The pick and collision inspector's menu (opened from the debug menu's Tools rows) takes every key while open, before the game interface,
+    /// whose Esc would open the game menu instead (true: taken).
     /// </summary>
     bool ToolMenuKey(SilkKey key)
     {
-        if (host.DebugMenu.InspectorMenuOpen)
-        {
-            if (ModalKeyOf(key) is { } inspectorKey) host.DebugMenu.InspectorMenuKey(inspectorKey);
-            return true;
-        }
+        if (!host.DebugMenu.InspectorMenuOpen) return false;
 
-        if (!host.InteriorEditorHost.InteriorEditorOpen) return false;
-        if (ModalKeyOf(key) is { } editorKey) host.InteriorEditorHost.InteriorEditorKey(editorKey);
+        if (ModalKeyOf(key) is { } inspectorKey) host.DebugMenu.InspectorMenuKey(inspectorKey);
         return true;
     }
 
@@ -2377,7 +2373,10 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         if (_hud is { UiVisible: true } && select && host.Sandbox.SandboxToggleClick(at)) return;
 
         // PlayerInterface sees every click: it takes the HUD's controls, selects, starts a drag box or gives a move order.
-        if (_hud is not null && _hud.MouseDown(host.Input.PlayerButton(mapped), at, _shiftDown, Ctrl(), host.Input.HighlightHeld())) return;
+        bool ctrl = Ctrl();
+        bool alt = host.Input.HighlightHeld();
+        if (_hud is not null && host.Input.SharedPointerDown(mapped, at, _shiftDown, ctrl, alt)) return;
+        if (_hud is not null && _hud.MouseDown(host.Input.PlayerButton(mapped), at, _shiftDown, ctrl, alt)) return;
         host.Session.Input.SetMouseButton(mapped, true);
     }
 
@@ -2387,11 +2386,19 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     void PointerUp(EngineButton? physical, Vector2 at)
     {
         if (physical is { } up) host.Session.Input.SetPointer(up, false);
-        if (host.Transitions.Covered) return;
+        if (host.Transitions.Covered)
+        {
+            host.Input.CancelSharedPress();
+            return;
+        }
         bool menuClick = _debugMenuClick;
         _debugMenuClick = false;
         bool settingsDrag = _settings?.MouseUp(at, physical) == true;
-        if (_settings?.Modal == true || settingsDrag) return;
+        if (_settings?.Modal == true || settingsDrag)
+        {
+            host.Input.CancelSharedPress();
+            return;
+        }
         if (physical is not { } mapped) return;
         if (_photo is { Active: true } photo)
         {
@@ -2401,7 +2408,9 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         }
         bool selectUp = host.Input.PlayerButton(mapped) == EngineButton.Left;
         bool pickerRelease = selectUp && host.Sandbox.SandboxPicker?.MouseUp(at) == true;
-        if (!menuClick && !pickerRelease) _hud?.MouseUp(host.Input.PlayerButton(mapped), at, _shiftDown);
+        bool suppressPlayerUp = menuClick || pickerRelease;
+        if (!host.Input.SharedPointerUp(mapped, allowClick: !suppressPlayerUp) && !suppressPlayerUp)
+            _hud?.MouseUp(host.Input.PlayerButton(mapped), at, _shiftDown);
         host.Session.Input.SetMouseButton(mapped, false);
     }
 
@@ -2477,6 +2486,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             _lastMouse = p;
             return;
         }
+        host.Input.SharedPointerMove(Pixels(p));
         bool hold = _lastMouse is not null && host.Input.MouseLook();
         _hud?.MouseMove(Pixels(hold ? _lastMouse!.Value : p));
         // The panels and their drags own the pointer: the camera must not also turn under them.
@@ -2500,6 +2510,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     void OnFocusChanged(bool focused)
     {
         if (focused) return;
+        host.Input.CancelSharedPress();
         host.Session.Input.ReleaseAll();
         if (_hud is not null) _hud.SlowModifier = false;
         _shiftDown = false;
@@ -3606,6 +3617,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             _hud.Eye = eye;
             _hud.ViewProjection = view * host.Camera.Projection(aspect, host.Camera.Near, host.Camera.ViewDistance);
             // The move order under a held right button follows the cursor once a frame, as the Vulkan host's Steer does.
+            host.Input.UpdateSharedPress();
             _hud.Steer();
 
             // The world draws the marker, so it fades with the interface hidden (F7) too.
@@ -3713,18 +3725,16 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     }
 
     /// <summary>
-    /// The hints of the teleport-on-map and explode-click modes, the pick and collision inspector's menu, the interior editor and the dev console,
+    /// The hints of the teleport-on-map and explode-click modes, the pick and collision inspector's menu and the dev console,
     /// as on the Vulkan host's debug panels: not with the interface hidden (true: something was written).
     /// </summary>
     bool DrawToolPanels(DebugOverlay overlay, DebugOverlay.OverlayPass overlayPass, Vector2D<int> size, float top, float scale)
     {
         if (_hud is null || host.AgentChannel.InterfaceHidden) return false;
         var menu = host.DebugMenu;
-        var editor = host.InteriorEditorHost;
         if (_hud.WorldMap.MapPick is not null && _hud.WorldMap.MapTabShown) menu.DrawMapPickHint(overlay, size.X, size.Y, scale, overlayPass);
         if (menu.ExplodeClickOn) menu.DrawExplodeClickHint(overlay, size.X, size.Y, scale, overlayPass);
         if (menu.InspectorMenuOpen) menu.DrawInspectorMenu(overlay, size.X, size.Y, top, scale, overlayPass);
-        if (editor.InteriorEditorOpen) editor.DrawInteriorEditor(overlay, size.X, size.Y, top, scale, overlayPass);
         if (host.DevConsoleHost.ConsoleOpen) host.DevConsoleHost.DrawConsole(overlay, size.X, size.Y, scale, overlayPass);
         return true;
     }

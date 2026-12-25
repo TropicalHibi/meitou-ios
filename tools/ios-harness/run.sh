@@ -2,6 +2,7 @@
 # compile: compiles the iOS app's code. checks [true|false]: publishes the checks trimmed, with JSON reflection on (default) or off, and runs them.
 # shaders: runs the app's "Check all shaders" in the same trimmed program, without Metal's compiler, which Linux does not have.
 # warnings: lists every trimming warning, the silenced ones too. unused: lists the entries of SilencedWarnings.xml that hide nothing.
+# silenced: compares docs/ios-silenced-warnings.md with every warning that the repo silences.
 # files: places the game's files as the iOS SDK does, and fails on each one that it would leave out of the app.
 # compare <font file>...: compiles the game's shaders and draws the fonts with the app's native libraries and with the desktop's; both have to give the same.
 # Run setup.sh first.
@@ -68,6 +69,9 @@ case "${1:-}" in
     unused="$(listed "SilencedWarnings\.xml.*IL2121" -p:HarnessUnused=true)"
     echo "${unused:-Every entry of SilencedWarnings.xml is needed.}"
     ;;
+  silenced)
+    python3 "$here/silenced.py"
+    ;;
   files)
     dotnet msbuild "$here/checks/Harness.csproj" -restore -p:Configuration=Release "-p:IosTasks=$tools/ios-sdk-tasks" -t:CheckAppFiles -warnaserror
     ;;
@@ -76,7 +80,7 @@ case "${1:-}" in
     compare "$@"
     ;;
   *)
-    echo "Usage: run.sh compile | checks [true|false] | shaders | warnings | unused | files | compare <font file>..." >&2
+    echo "Usage: run.sh compile | checks [true|false] | shaders | warnings | unused | silenced | files | compare <font file>..." >&2
     exit 2
     ;;
 esac

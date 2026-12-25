@@ -12,6 +12,7 @@
     <Compile Include="$(App)NativeLibraries.cs" LinkBase="App" />
     <Compile Include="$(App)Checks/GameMetadata.cs" LinkBase="App" />
     <Compile Include="$(App)Checks/GameShaders.cs" LinkBase="App" />
+    <Compile Include="$(App)Checks/PortedShaders.cs" LinkBase="App" />
     <Compile Include="../checks/NSBundle.cs" LinkBase="App" />
     <ProjectReference Include="../../../src/Meitou.Game/Meitou.Game.csproj" />
   </ItemGroup>

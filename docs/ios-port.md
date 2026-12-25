@@ -34,7 +34,7 @@ that Core, Data, Simulation and the game's assembly work, without game files (`C
 settings and calling the entry point come from [KenshiDroid](https://github.com/udarmolota/KenshiDroid) by udarmolota (GPL-3.0).
 
 - iOS has no ASP.NET Core. **Verified** in a trimmed, precompiled Linux build and on the phone: neither step needs it, and the only type that does not
-  load is `Administration.AdminSite`'s `<Command>d__15`. The check logs such types; they do not fail it.
+  load is the compiled form of `Administration.AdminSite.Command` (`<Command>d__18`). The check logs such types; they do not fail it.
 - That type answers commands sent from a dedicated server's admin page. Only `HeadlessGameLoop` (`--no-gpu`) starts the page, and only with `--server`,
   an admin port and a password, so singleplayer does not reach it. `JitWarmup` lists every type of the game, but goes on without those that do not load.
 - The app carries Meitou's `LICENSE`, `LICENSE-EXCEPTION.md` and `THIRD_PARTY_NOTICES.md`, as the desktop's packages do; `check-ipa.sh` looks for them.
@@ -54,7 +54,7 @@ Once the Kenshi files are ready and the checks are over, the panel offers four s
 
 | Button | `--start` | What runs |
 | --- | --- | --- |
-| Check all shaders | `shaders` | The 188 whole shaders in the game's static strings go through Metal's compiler; `shaders.log` lists the refusals |
+| Check all shaders | `shaders` | The 191 whole shaders in the game's static strings, as the game compiles them, go through Metal's compiler; `shaders.log` lists the refusals |
 | First picture | `picture` | The game's loading screen, with nothing loading |
 | Test floor | `floor` | The game with `--sandbox 1`: one character on a flat floor |
 | Main menu | `menu` | The game's normal start |
@@ -110,7 +110,8 @@ the game's entry point. The rules each class follows are in the interfaces' comm
 - **Files:** .NET's per-user data folder is the app's Documents, so settings and saves are in `Documents/Meitou`, seen in the Files app and backed up.
   Logs go to `Documents/Logs`, screenshots to `Documents/Screenshots`. `--cache-root` is to be `Library/Caches/Meitou`, which is not backed up.
   **Verified** in .NET 11.0.1's iOS library (`Environment.GetFolderPath`).
-- SharpMetal marks its types as macOS only, so the files in `Display` that use it silence CA1416. Its calls go to the Objective-C runtime, as on a Mac.
+- SharpMetal marks its types as macOS only, so the files in `Display` that use it [silence CA1416](ios-silenced-warnings.md).
+  Its calls go to the Objective-C runtime, as on a Mac.
 
 The Mac window has [not been tested](metal-backend.md#the-window-on-macos) since it went behind these interfaces.
 
@@ -161,8 +162,8 @@ it from pinned source whose SHA-256 it checks. With `linux`, the script builds t
 ### Shader compilers
 
 The phone compiles the game's shaders as a Mac does ([the shader chain](metal-backend.md#the-shader-chain)), and the libraries have to give the same result
-as the desktop's. **Verified** on Linux with `run.sh compare`: the 188 shaders in static strings that compile as they stand give the same SPIR-V and the
-same Metal code, byte for byte, with the versions above. SPIRV-Cross of SDK 1.4.328.0, which also reports 0.67.0, changes 34 of them.
+as the desktop's. **Verified** on Linux with `run.sh compare`: the 191 whole shaders in static strings give the same SPIR-V and the same Metal
+code, byte for byte, with the versions above. SPIRV-Cross of SDK 1.4.328.0, which also reports 0.67.0, changed 34 of 188 when it was tried.
 
 `MslTranslator` asks for iOS's Metal code on iOS. **Verified** on Linux with that setting: `MetalComputeKernelTests` passes. Metal's own compiler on the
 phone is the app's "Shaders" check.
@@ -182,26 +183,10 @@ The .NET libraries are trimmed, Meitou's and the packages' assemblies are not (`
 - `Trimming/Trimming.props` prints every warning inside packages, and restores two of .NET's defaults for a trimmed app that the iOS SDK misses because
   it sets `PublishTrimmed` too late: `System.Data.DataSet.XmlSerializationIsSupported` off, and IL2121 (a silencing that is not needed) off.
   **Verified** on the Mac build: without the second, `Microsoft.Data.Sqlite` 11.0.0 alone gives two IL2121.
-- `Trimming/SilencedWarnings.xml` hides reviewed warnings, one code in one class or method per entry (packages: below), with the reason. An entry also
-  hides **new** warnings of that code there: review the whole list after every upstream sync, and remove the entries that `run.sh unused` of
-  [the harness](../tools/ios-harness/README.md) lists.
+- `Trimming/SilencedWarnings.xml` hides reviewed warnings. [Silenced warnings](ios-silenced-warnings.md) lists each one, why it is safe and when to look
+  at it again, with every other warning silenced for the app.
 - Reflection-based JSON is on (`JsonSerializerIsReflectionEnabledByDefault`): the saves use it. **Verified** in a trimmed Linux build: with it off,
   `ContainerSave` throws `InvalidOperationException` and the trimmer does not say so. The JSON check covers it.
-- `GameMetadata.Load` silences IL2026 for loading any type or field of the game's assembly, because that assembly is not trimmed. If it ever is, that
-  has to be reworked.
-- **Before the first real game launch**, review `JitWarmup` and its entries: it has methods compiled ahead of use, and iOS has no JIT.
-- Before mods, review the entries of `ModHost` and `ModLoadContext`: a mod may need a .NET member that was trimmed.
-- The entries for packages hide a code in the **whole package**. Review a package's entries when its version changes and at the first use named here:
-
-| Package | Version | Codes | Acceptable while | Review at first use of |
-| --- | --- | --- | --- | --- |
-| 0Harmony (Lib.Harmony) | 3.0.0-rc.7 | 16 | nothing is patched | mods |
-| MoonSharp.Interpreter (MoonSharp) | 3.0.0-beta.1 | 7 | no Lua runs | Lua, mods |
-| Newtonsoft.Json | 13.0.1 | 11 | only DiscordRPC uses it | Discord |
-| DiscordRPC (DiscordRichPresence) | 1.6.1.70 | 2 | Discord is not used | Discord |
-| Silk.NET.OpenAL | 2.23.0 | 2 | sound does not go through OpenAL | OpenAL |
-| Silk.NET.Input.Common | 2.23.0 | 1 | only its key and button names are used | its devices |
-| Silk.NET.Windowing.Common | 2.23.0 | 1 | Silk.NET opens no window | its windows |
 
 ## Confirmed on the phone
 

@@ -1454,6 +1454,7 @@ sealed partial class PlayerInterface
             if (hud)
             {
                 ChristmasNotice?.AddBanner(this, controls, ref nextY);
+                PvpZoneBanner.AddBanner(controls, ref nextY);
                 Exchange.AddBanner(controls, ref nextY);
                 TownShops.AddBanner(controls, ref nextY);
                 CarryOffers.AddBanner(controls, ref nextY);
@@ -1571,7 +1572,8 @@ sealed partial class PlayerInterface
     /// <summary>
     /// The base shows something that moves on real time or with the camera: it is arranged every frame.
     /// </summary>
-    bool UiAnimating => TitleOpen || CharacterEditor.EditorOpen || Frontend.ShowCredits || BiomeBanner.BiomeShown || WorldMap.MapShown
+    bool UiAnimating => TitleOpen || CharacterEditor.EditorOpen || Frontend.ShowCredits || BiomeBanner.BiomeShown || PvpZoneBanner.Animating
+        || WorldMap.MapShown
         || CharactersWindow.Shown || ItemsWindow.Shown || SpawnWindow.Shown || ResearchWindow.Shown || (!NativeMeitouHud && RelationsEditor.Shown)
         || (!NativeMeitouHud && RulesPrompt.IsOpen && !RulesPrompt.TimerComplete)
         || PortraitBar.PortraitFlashes.Count > 0
@@ -1643,6 +1645,7 @@ sealed partial class PlayerInterface
     void PressHudControl(UiControl c, Vector2 p)
     {
         if (FaithfulScreens.PressOverlayEdit(c, p)) return;
+        if (!NativeMeitouHud && ChatPanel.TryPointerDown(c, p)) return;
 
         FaithfulScreens.Blur();
         if (c.Action == "member" || _uiHost.ActsOnPress(c))
@@ -2231,7 +2234,8 @@ sealed partial class PlayerInterface
         if (key == Key.Escape && Build.CancelPlaceDrag()) return true;
         if (key == Key.Escape && Chat.ClosePopup()) return true;
         if (key == Key.Escape && Build.Search.Escape()) return true;
-        if (key == Key.Escape && LevelEditorPanel.LevelEscape()) return true;
+        if (key == Key.Escape && (LevelEditorPanel.Records.Drop() || LevelEditorPanel.LevelEscape())) return true;
+        if (key == Key.Delete && !FaithfulScreens.HasKeyboardFocus && LevelEditorPanel.DeleteSelected()) return true;
         // A mod's map mode takes Esc before it closes the map, but not from a text box or a window that holds the keys.
         if (key == Key.Escape && !FaithfulScreens.HasKeyboardFocus && EscapeClosesAll() && WorldMap.ModMapKey(key, ctrl, shift)) return true;
         if (key == Key.Escape) return EscapeKey();

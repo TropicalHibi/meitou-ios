@@ -8,7 +8,7 @@ used as a naming reference for our 1.0.68 analysis; they are **Observed** until 
 
 ## Implementation
 
-Not built, by design: the original's in-game level editor and fog editor (`Kenshi_LevelEditor`, `Fog_Editor`, Shift+F12; [UI input](game/ui-input.md)); the developer key tools listed there.
+Not built, by design: the original's developer key tools listed in [UI input](game/ui-input.md).
 
 - [animation](animation.md)
 - [bench](bench.md)
@@ -22,6 +22,7 @@ Not built, by design: the original's in-game level editor and fog editor (`Kensh
 - [impostors](impostors.md)
 - [ios-install](ios-install.md): for players: the iPhone app and the copy of Kenshi
 - [ios-port](ios-port.md): the iPhone app, its unsigned `.ipa` build and the versions that go together
+- [ios-silenced-warnings](ios-silenced-warnings.md): every build warning that is silenced, why, and when to look at it again
 - [launch-options](launch-options.md): every command-line option and environment variable
 - [launcher](launcher.md): game release installer, mod list, presets and the server browser
 - [feedback](feedback.md): the in-game feedback button and its service, issue forms and the Haiku area labels

@@ -142,6 +142,8 @@ static class ServerRules
     /// </summary>
     public static readonly IReadOnlyList<ServerRule> All =
     [
+        new("--spawn-towns", ServerRuleKind.Text, ServerRuleScope.Both, Loc.Mark("Extra starting towns"),
+            Loc.Mark("Separate town names or IDs with commas. Leave blank for the original start only.")),
         new("--motd", ServerRuleKind.Text, ServerRuleScope.Both, Loc.Mark("Message of the day"), Loc.Mark("Shown to every player who joins.")),
         Switch("--no-camera-leash", ServerRuleScope.Both, Loc.Mark("Free camera"),
             Loc.Mark("Every player's camera may leave their own characters. Off, only an admin's may.")),
@@ -167,6 +169,8 @@ static class ServerRules
             Loc.Mark("Boss guards under their number for this many game hours are made again (0: never).")),
         Hours("--nest-respawn", ServerRuleScope.Both, ServerScaling.MaxRespawnHours, "0", Loc.Mark("Nest respawn"),
             Loc.Mark("A wiped-out nest stands again after this many game hours (0: never).")),
+        Switch("--relocate-nests", ServerRuleScope.Both, Loc.Mark("Relocate nests"),
+            Loc.Mark("When nests respawn, try a new spot in the same zone.")),
         Hours("--loot-respawn", ServerRuleScope.Both, ServerScaling.MaxRespawnHours, "0", Loc.Mark("Loot respawn"),
             Loc.Mark("Camp loot is laid again and town containers are refilled after this many game hours (0: never).")),
         Hours("--unique-respawn", ServerRuleScope.Both, ServerScaling.MaxRespawnHours, "0", Loc.Mark("Unique item respawn"),
@@ -177,6 +181,9 @@ static class ServerRules
         Hours("--npc-redress", ServerRuleScope.Both, ServerScaling.MaxRespawnHours,
             ServerScaling.Default.NpcRedressHours.ToString(CultureInfo.InvariantCulture), Loc.Mark("NPC gear respawn"),
             Loc.Mark("An NPC whose worn gear a player took gets clothes, armour and weapons again after this many game hours (0: never).")),
+        Hours("--boss-regear", ServerRuleScope.Both, ServerScaling.MaxRespawnHours,
+            ServerScaling.Default.BossRegearHours.ToString(CultureInfo.InvariantCulture), Loc.Mark("Boss gear respawn"),
+            Loc.Mark("A looted or partially looted unique boss re-gears emptied slots after this many game hours unless kidnapped (0: never).")),
         Number("--blueprint-recovery", ServerRuleScope.Both, 0, LootRecovery.MaxDelayDays, "0", Loc.Mark("Blueprint recovery"),
             Loc.Mark("A one-time blueprint whose last copy was destroyed comes back after this many game days, 1 to 60 (0: never).")) with
         {
