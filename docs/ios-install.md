@@ -1,6 +1,6 @@
 # Meitou on an iPhone: install guide
 
-**The game isn't playable yet.** The app checks itself and your Kenshi files, and can try its first pictures. What works so far is on the
+**The game isn't playable yet.** The app checks itself and your Kenshi files, and shows the main menu. What works so far is on the
 [progress page](https://github.com/TropicalHibi/meitou-ios/issues/18).
 
 ## What you need

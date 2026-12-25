@@ -50,7 +50,7 @@ Once the Kenshi files are ready and the checks are over, the panel offers four s
 
 | Button | `--start` | What runs |
 | --- | --- | --- |
-| Check all shaders | `shaders` | The 188 whole shaders in the game's static strings go through Metal's compiler; `shaders.log` lists the refusals |
+| Check all shaders | `shaders` | The 191 whole shaders in the game's static strings, as the game compiles them, go through Metal's compiler; `shaders.log` lists the refusals |
 | First picture | `picture` | The game's loading screen, with nothing loading |
 | Test floor | `floor` | The game with `--sandbox 1`: one character on a flat floor |
 | Main menu | `menu` | The game's normal start |
@@ -187,8 +187,8 @@ it from pinned source whose SHA-256 it checks. With `linux`, the script builds t
 ### Shader compilers
 
 The phone compiles the game's shaders as a Mac does ([the shader chain](metal-backend.md#the-shader-chain)), and the libraries have to give the same result
-as the desktop's. **Verified** on Linux with `run.sh compare`: the 188 shaders in static strings that compile as they stand give the same SPIR-V and the
-same Metal code, byte for byte, with the versions above. SPIRV-Cross of SDK 1.4.328.0, which also reports 0.67.0, changes 34 of them.
+as the desktop's. **Verified** on Linux with `run.sh compare`: the 191 whole shaders in static strings give the same SPIR-V and the same Metal
+code, byte for byte, with the versions above. SPIRV-Cross of SDK 1.4.328.0, which also reports 0.67.0, changed 34 of 188 when it was tried.
 
 `MslTranslator` asks for iOS's Metal code on iOS. **Verified** on Linux with that setting: `MetalComputeKernelTests` passes. Metal's own compiler on the
 phone is the app's "Shaders" check.
@@ -273,3 +273,19 @@ the lock.
 | Left out of backups | the folder's mark is set |
 | Copy and paste | both ways with Notes |
 | The same build installed over the app | the files stayed, found in about 3 s |
+
+**Verified** by hand and with `phone-test.ps1` on the same phone, with the Kenshi files (PR #17, commit 89b527e6e, and PR #19, commit 50116492): all four
+steps of [Starting the game](#starting-the-game) end without a crash report, and all 16 checks pass. The loading picture, the character on the floor and the
+menu with its 3D scene show; the Options button works. The picture goes on after 10 seconds on the Home Screen, and the screen stays on past a 30-second
+auto-lock. The menu's text is very small.
+
+| What | Result |
+| --- | --- |
+| The increased memory limit | granted: 6144 MB; the GPU recommends 8192 MB |
+| Test floor | 1581 MB when shown |
+| Main menu, Potato, 1311 x 603 | loaded in about 50 s; 4495 MB when shown, 3838 MB soon after |
+| Main menu, first 600 frames | 19 ms each, 434.5 ms at most |
+| Check all shaders | 47 s; 178 passed, 10 refused, 14 not whole |
+
+The 10 refused shaders are not ones the game compiles. Their static strings are sources with more samplers than Metal's 16; the renderers port them to read
+their textures through [the bindless table](metal-backend.md#the-bindless-table) first. **Verified** on Linux: the ported ones have no sampler outside the table.
