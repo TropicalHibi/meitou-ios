@@ -89,6 +89,10 @@ internal sealed class TestScreen(PhoneDisplay display)
             Console.Error.WriteLine($"trial     ended: {e}");
             failed(e);
         }
+        finally
+        {
+            display.EndGame();
+        }
     }
 
     /// <summary>

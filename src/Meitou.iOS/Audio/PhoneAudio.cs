@@ -57,6 +57,11 @@ internal sealed unsafe class PhoneAudio : IAudioOutput
     private bool _playing;
 
     /// <summary>
+    /// The app is in the background, where nothing may start the sound again.
+    /// </summary>
+    private bool _away;
+
+    /// <summary>
     /// Opens a queue, starts it and listens for interruptions.
     /// </summary>
     private PhoneAudio(int sampleRate, Action<float[], int> fill)
@@ -64,16 +69,18 @@ internal sealed unsafe class PhoneAudio : IAudioOutput
         _sampleRate = sampleRate;
         _blocks = new MixBlocks(sampleRate, fill);
         _queue = OpenQueue();
-        Resume();
 
+        // Before the start, so that no interruption is missed.
         _observers =
         [
             AVAudioSession.Notifications.ObserveDidBecomeInactive((_, _) => Pause("interrupted")),
-            AVAudioSession.Notifications.ObserveResumptionRecommendation((_, _) => Resume()),
+            AVAudioSession.Notifications.ObserveResumptionRecommendation((_, told) => FollowRecommendation(told.Notification)),
             AVAudioSession.Notifications.ObserveMediaServicesWereReset((_, _) => Reopen()),
-            UIApplication.Notifications.ObserveDidEnterBackground((_, _) => Pause("the app is away")),
-            UIApplication.Notifications.ObserveDidBecomeActive((_, _) => Resume()),
+            UIApplication.Notifications.ObserveDidEnterBackground((_, _) => Leave()),
+            UIApplication.Notifications.ObserveDidBecomeActive((_, _) => Return()),
         ];
+
+        Resume();
     }
 
     /// <summary>
@@ -187,6 +194,36 @@ internal sealed unsafe class PhoneAudio : IAudioOutput
     #region Interruptions
 
     /// <summary>
+    /// The app goes to the background.
+    /// </summary>
+    private void Leave()
+    {
+        lock (_lock) _away = true;
+
+        Pause("the app is away");
+    }
+
+    /// <summary>
+    /// The app is in front again, which also ends an interruption that iOS did not recommend to resume from.
+    /// </summary>
+    private void Return()
+    {
+        lock (_lock) _away = false;
+
+        Resume();
+    }
+
+    /// <summary>
+    /// An interruption is over: plays on only if iOS recommends it.
+    /// </summary>
+    private void FollowRecommendation(NSNotification notification)
+    {
+        var context = notification.UserInfo?[AVAudioSession.ResumptionContextKey] as AVAudioSessionResumptionContext;
+        if (context?.Recommendation == AVAudioSessionResumptionRecommendation.ShouldResume) Resume();
+        else Console.WriteLine("audio     iOS does not recommend to resume");
+    }
+
+    /// <summary>
     /// Stops playing until <see cref="Resume"/>.
     /// </summary>
     private void Pause(string reason)
@@ -202,13 +239,13 @@ internal sealed unsafe class PhoneAudio : IAudioOutput
     }
 
     /// <summary>
-    /// Plays (again), if the queue does not already. When iOS refuses, as during a call, the next notification tries again.
+    /// Plays (again), if the queue does not already and the app is not away. When iOS refuses, as during a call, the next notification tries again.
     /// </summary>
     private void Resume()
     {
         lock (_lock)
         {
-            if (_queue is null || _playing) return;
+            if (_queue is null || _playing || _away) return;
 
             if (AVAudioSession.SharedInstance().SetActive(true) is { } refused)
             {

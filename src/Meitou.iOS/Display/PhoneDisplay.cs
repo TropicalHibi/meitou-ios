@@ -227,6 +227,11 @@ internal sealed class PhoneDisplay : IMetalDisplay
     public IGameInput OpenInput() => _input;
 
     /// <summary>
+    /// The game thread ends, on an error: <see cref="Leave"/> no longer waits for it.
+    /// </summary>
+    public void EndGame() => _gate.End();
+
+    /// <summary>
     /// Releases the queue and the device.
     /// </summary>
     public void Dispose()

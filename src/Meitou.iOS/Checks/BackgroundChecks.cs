@@ -4,7 +4,7 @@ namespace Meitou.Ios.Checks;
 
 /// <summary>
 /// Checks that the game thread stands still while the app is away (<see cref="BackgroundGate"/>), and that leaving does not wait for ever for a game
-/// that does not stop.
+/// that does not stop, or at all for one that has ended.
 /// </summary>
 internal static class BackgroundChecks
 {
@@ -19,12 +19,13 @@ internal static class BackgroundChecks
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// Runs both checks.
+    /// Runs the three checks.
     /// </summary>
     public static void Run(CheckLog log)
     {
         LeavesAndReturns();
         GivesUpOnABusyGame();
+        DoesNotWaitForAnEndedGame();
         log.Write("  left and returned " + Rounds + " times");
     }
 
@@ -88,5 +89,19 @@ internal static class BackgroundChecks
         BackgroundGate gate = new();
         EngineChecks.Require(!gate.Close(TimeSpan.FromMilliseconds(20)), "The gate says a game stopped that is not there.");
         EngineChecks.Require(gate.IsClosed, "The gate is open although the app is away.");
+    }
+
+    /// <summary>
+    /// A game thread that ends while the app waits for it, or has ended before, does not hold the main thread.
+    /// </summary>
+    private static void DoesNotWaitForAnEndedGame()
+    {
+        BackgroundGate gate = new();
+        Thread game = new(gate.End) { IsBackground = true, Name = "Background check" };
+        game.Start();
+        EngineChecks.Require(gate.Close(Patience), "The app waited for a game that ended.");
+
+        gate.Open();
+        EngineChecks.Require(gate.Close(TimeSpan.Zero), "The app waited for a game that had ended before.");
     }
 }

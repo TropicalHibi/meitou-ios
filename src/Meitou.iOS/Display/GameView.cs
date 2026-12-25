@@ -67,11 +67,13 @@ public sealed class GameView : UIView
     public override bool CanBecomeFirstResponder => true;
 
     /// <summary>
-    /// Shows that there is no picture and why, on the screen in orange and in the system log. Main thread.
+    /// Shows that there is no picture and why, on the screen in orange and in the system log. Main thread. The orange is a view of its own, since the
+    /// layer's last picture covers this view's background.
     /// </summary>
     public void ShowFailure(string reason)
     {
-        BackgroundColor = UIColor.Orange;
+        AddSubview(new UIView(Bounds) { BackgroundColor = UIColor.Orange, AutoresizingMask = UIViewAutoresizing.FlexibleDimensions });
+
         using SystemLog log = new("com.tropicalhibi.meitou", "display");
         log.Log(OSLogLevel.Error, reason);
     }

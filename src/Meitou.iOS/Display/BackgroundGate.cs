@@ -22,6 +22,11 @@ internal sealed class BackgroundGate
     private bool _held;
 
     /// <summary>
+    /// The game thread has ended: there is nothing to wait for any more.
+    /// </summary>
+    private bool _ended;
+
+    /// <summary>
     /// The app is leaving or away: start no frame.
     /// </summary>
     public bool IsClosed
@@ -33,7 +38,8 @@ internal sealed class BackgroundGate
     }
 
     /// <summary>
-    /// Main thread: closes the gate and waits until the game thread is held there; false when that took longer than <paramref name="patience"/>.
+    /// Main thread: closes the gate and waits until the game thread is held there or has ended; false when that took longer than
+    /// <paramref name="patience"/>.
     /// </summary>
     public bool Close(TimeSpan patience)
     {
@@ -42,10 +48,10 @@ internal sealed class BackgroundGate
             _closed = true;
             long deadline = Environment.TickCount64 + (long)patience.TotalMilliseconds;
 
-            while (!_held)
+            while (!_held && !_ended)
             {
                 long left = deadline - Environment.TickCount64;
-                if (left <= 0 || !Monitor.Wait(_lock, (int)left)) return _held;
+                if (left <= 0 || !Monitor.Wait(_lock, (int)left)) return _held || _ended;
             }
 
             return true;
@@ -60,6 +66,18 @@ internal sealed class BackgroundGate
         lock (_lock)
         {
             _closed = false;
+            Monitor.PulseAll(_lock);
+        }
+    }
+
+    /// <summary>
+    /// Game thread: it ends, so nobody will come to the gate again.
+    /// </summary>
+    public void End()
+    {
+        lock (_lock)
+        {
+            _ended = true;
             Monitor.PulseAll(_lock);
         }
     }
