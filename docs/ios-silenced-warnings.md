@@ -4,7 +4,8 @@ Every warning that the build is told not to show or not to stop at: those silenc
 is set up: [iOS](ios-port.md#trimming).
 
 - Any other warning still fails the build. Silencing a warning needs the project owner's OK and a row here.
-- **Verified** by `run.sh silenced` of [the harness](../tools/ios-harness/README.md): it fails when a row is missing, or left over. Run it after every
+- `run.sh silenced` of [the harness](../tools/ios-harness/README.md) compares this page with the repo: which warning is silenced in which file, and how
+  often (a number in brackets when more than once). It knows the ways that `silenced.py` names, so a new way has to be added there. Run it after every
   change to a silenced warning and after every upstream sync.
 
 ## What the codes mean
