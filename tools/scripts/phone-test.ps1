@@ -5,10 +5,12 @@
 # Steps of its own, beside the app's: "leave" opens the phone's Settings over the game that the step before started, which has to save then, so that
 # "newgame,leave,continue" plays, saves and loads. "trymenu", "tryworld" and "trygame" are for a build without the app's own memory settings and New game
 # button: they give .NET the settings at the launch, and the game its options through launch-options.txt, which gets its old text back.
+# "trynoparticles" is "trymenu" without particles, and "tryashlands" is the Christmas menu's view of the Ashlands without its people and interface: the
+# frame times of the three tell what slows a menu that stays open.
 # "water" and "grass" take a picture of the swamp round Shark and of Okran's Pride, without people or interface, with any build that has the main menu.
 #   powershell -ExecutionPolicy Bypass -File tools/scripts/phone-test.ps1 [-Steps picture,menu] [-Output <folder>]
 # Needs uv (winget install --id=astral-sh.uv -e), the iPhone connected and unlocked, Developer Mode on, and the Kenshi files on the phone.
-# Only Meitou's files are read. Your team's ID and the phone's identifiers are taken out of the texts. The results belong outside the repo.
+# The battery's temperature is read over the cable once a minute. Only Meitou's files are read. Your team's ID and the phone's identifiers are taken out of the texts. The results belong outside the repo.
 # Look at the pictures before you share them: when Meitou ended or closed by itself, they show whatever was on the phone's screen, such as notifications.
 # If Meitou closes by itself, a step waits its full time: -TimeoutMinutes sets it (15).
 # (Runs on PowerShell 7 and Windows PowerShell 5.1.)
@@ -28,16 +30,21 @@ $appId = "com.tropicalhibi.meitou"
 
 # -File hands "picture,menu" over as one word.
 $Steps = @($Steps | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
-$known = @("shaders", "picture", "floor", "menu", "newgame", "leave", "continue", "benchmark", "trymenu", "tryworld", "trygame", "water", "grass")
+$known = @("shaders", "picture", "floor", "menu", "newgame", "leave", "continue", "benchmark", "trymenu", "trynoparticles", "tryashlands", "tryworld",
+    "trygame", "water", "grass")
 $unknown = @($Steps | Where-Object { $_ -notin $known })
 if ($unknown.Count -gt 0) { Write-Host "Unknown step: $($unknown -join ', '). There are $($known -join ', ')."; exit 2 }
 if (-not (Get-Command uvx -ErrorAction SilentlyContinue)) { Write-Host "uv is missing: winget install --id=astral-sh.uv -e, then a new window."; exit 2 }
 
 # RuntimeMemory.props of the app, as .NET reads them from the environment (both in hexadecimal).
 $memorySettings = @("--env", "DOTNET_GCConserveMemory=5", "--env", "DOTNET_GCGen0MaxBudget=0x1000000")
+# The view of the Christmas menu (TitleSpots, "Ashlands").
+$ashlands = "01008BD247000082448062DC479A9999BF713D0A3E00E01245"
 # Seconds between two looks at the phone.
 $pause = 5
 $folder = Join-Path $Output (Get-Date -Format "yyyy-MM-dd_HH-mm-ss")
+# The battery's temperatures: the step, the time and degrees Celsius of each reading.
+$temperatures = [Collections.Generic.List[object]]::new()
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ("meitou-phone-test-" + [Guid]::NewGuid().ToString("N"))
 
 # Runs the tool; its output as lines. $LASTEXITCODE tells whether it worked.
@@ -97,12 +104,41 @@ function Get-Status {
     Remove-Item $file
 }
 
+# Notes the battery's temperature for a step, at most once a minute unless "$Now". Nothing else that the phone tells about the battery is kept.
+function Add-Temperature([string] $Step, [switch] $Now) {
+    $last = if ($temperatures.Count -gt 0) { $temperatures[-1].At } else { [DateTime]::MinValue }
+    if (-not $Now -and ((Get-Date) - $last).TotalSeconds -lt 60) { return }
+
+    # iOS gives hundredths of a degree.
+    $answer = (Invoke-Phone @("diagnostics", "battery", "single")) -join "`n"
+    if ($answer -notmatch '"Temperature":\s*(\d+)') { return }
+    $temperatures.Add([PSCustomObject]@{ Step = $Step; At = Get-Date; Degrees = [int] $Matches[1] / 100 })
+}
+
+# The temperatures of a step, one per line for the numbers.
+function Get-TemperatureLines([string] $Step) {
+    $temperatures | Where-Object { $_.Step -eq $Step } | ForEach-Object {
+        "battery temperature {0:HH:mm:ss} {1} C" -f $_.At, $_.Degrees.ToString("0.0", [Globalization.CultureInfo]::InvariantCulture)
+    }
+}
+
+# How warm the battery got in a step, for the summary.
+function Get-TemperatureText([string] $Step) {
+    $degrees = @($temperatures | Where-Object { $_.Step -eq $Step } | ForEach-Object { $_.Degrees })
+    if ($degrees.Count -eq 0) { return "battery temperature unknown" }
+
+    $most = ($degrees | Measure-Object -Maximum).Maximum
+    $texts = @($degrees[0], $most, $degrees[-1]) | ForEach-Object { $_.ToString("0.0", [Globalization.CultureInfo]::InvariantCulture) }
+    "battery $($texts[0]) C at the start, $($texts[1]) C at most, $($texts[2]) C at the end"
+}
+
 # Waits until the app says that the step is done or has ended; what it said, "closed" when the app is gone without a word, or "timeout".
-function Wait-Step([string] $Step) {
+function Wait-Step([string] $Step, [string] $Name) {
     $limit = (Get-Date).AddMinutes($TimeoutMinutes)
     while ((Get-Date) -lt $limit) {
         # The app replaces the line of the launch before right at its start.
         Start-Sleep -Seconds $pause
+        Add-Temperature $Name
         if ((Get-Status) -match "^${Step}: (done|ended)$") { return $Matches[1] }
         if (-not (Test-Running)) { return "closed" }
     }
@@ -110,10 +146,11 @@ function Wait-Step([string] $Step) {
 }
 
 # Lets the game go on for a while, for its memory, heat and frame times; "done", or how it stopped before that.
-function Wait-Play([string] $Step) {
+function Wait-Play([string] $Step, [string] $Name) {
     $limit = (Get-Date).AddMinutes($PlayMinutes)
     while ((Get-Date) -lt $limit) {
         Start-Sleep -Seconds $pause
+        Add-Temperature $Name
         if ((Get-Status) -match "^${Step}: ended$") { return "ended" }
         if (-not (Test-Running)) { return "closed" }
     }
@@ -133,22 +170,26 @@ function Save-Results([string] $Name) {
 # A line of the summary: whether the step went as it should, and how it ended.
 function Format-Result([string] $Name, [bool] $Good, [string] $Text) {
     $picture = if (Test-Path (Join-Path $folder "$Name.png")) { "screenshot taken" } else { "no screenshot" }
-    "$(if ($Good) { "OK  " } else { "FAIL" }) ${Name}: $Text, $picture"
+    "$(if ($Good) { "OK  " } else { "FAIL" }) ${Name}: $Text, $picture, $(Get-TemperatureText $Name)"
 }
 
 # Starts the app with one of its steps and waits for it; the real game then goes on for a while. "$Name" is the step's name in the results.
 function Test-Step([string] $Step, [string] $Name = $Step, [string] $Expected = "done") {
     Write-Host "$Name ..."
+    Add-Temperature $Name -Now
     # The tool ends a running copy of the app first.
     $launch = @("developer", "dvt", "launch", "$app --start $Step")
     if ($Name -ne $Step) { $launch += $memorySettings }
     $lines = Invoke-Phone $launch
     Assert-Phone "Starting Meitou" $lines
 
-    $result = Wait-Step $Step
-    if ($result -eq "done" -and $Name -in "newgame", "continue", "trymenu", "trygame") { $result = Wait-Play $Step }
+    $result = Wait-Step $Step $Name
+    if ($result -eq "done" -and $Name -in "newgame", "continue", "trymenu", "trynoparticles", "tryashlands", "trygame") {
+        $result = Wait-Play $Step $Name
+    }
     # The plants near the camera come a little after the first picture.
     if ($result -eq "done" -and $Name -in "water", "grass") { Start-Sleep -Seconds (3 * $pause) }
+    Add-Temperature $Name -Now
     Save-Results $Name
 
     $good = $result -eq $Expected
@@ -223,6 +264,8 @@ function Invoke-Step([string] $Step, [string] $Before) {
         "leave" { Test-Leave $Before }
         "benchmark" { Test-Step $Step $Step "ended" }
         "trymenu" { Test-Step "menu" $Step }
+        "trynoparticles" { Test-WithOptions $Step "--no-particles" "done" }
+        "tryashlands" { Test-WithOptions $Step "--no-population --time 12 --camera-code $ashlands" "done" }
         "tryworld" { Test-WithOptions $Step "--no-gpu --new-game Wanderer --quit-after 300" "ended" }
         "trygame" { Test-WithOptions $Step "--new-game Wanderer" "done" }
         "water" { Test-WithOptions $Step "--no-population --view swamp-low" "done" }
@@ -243,11 +286,12 @@ function Copy-CrashReports {
     "crash reports of Meitou on the phone, older ones too: $($reports.Count)"
 }
 
-# The lines with memory, battery and frame numbers of every step, in one file.
+# The lines with memory, battery, temperature and frame numbers of every step, in one file.
 function Export-Numbers {
     $lines = foreach ($step in $Steps | Where-Object { $_ -ne "leave" }) {
         $started = if ($step -like "try*" -or $step -in "water", "grass") { "menu" } else { $step }
         "== $step"
+        Get-TemperatureLines $step
         Get-LastRun $step $started | Where-Object { $_ -match "^phone .*(memory|battery|frames:)" }
     }
     $lines | Set-Content (Join-Path $folder "numbers.txt")
