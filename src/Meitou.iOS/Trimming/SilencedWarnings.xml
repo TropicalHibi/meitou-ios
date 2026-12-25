@@ -1,5 +1,5 @@
 <!-- Trimming warnings hidden after review: one code in one class or method each, or in one package for the packages at the end. An entry also
-     hides new warnings of that code there, so review the list after every upstream sync (docs/ios-port.md "Trimming"). -->
+     hides new warnings of that code there, so review the list after every upstream sync. Each entry has its row in docs/ios-silenced-warnings.md. -->
 <linker>
   <assembly fullname="Meitou.Data">
     <!-- JSON of our own records, which are not trimmed; reflection is kept on. Only a dedicated server fills them. -->
@@ -397,7 +397,7 @@
     </attribute>
   </assembly>
   <!-- Packages: one code in a whole package per entry. Each package's version, why it is acceptable and what calls for a new review are in
-       docs/ios-port.md "Trimming". -->
+       docs/ios-silenced-warnings.md. -->
   <assembly fullname="0Harmony">
     <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
       <argument>Trimming</argument>
