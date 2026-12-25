@@ -14,6 +14,11 @@ namespace Meitou.Ios.Input;
 internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> writeClipboard) : IGameInput
 {
     /// <summary>
+    /// The post that ends a frame's events (<see cref="NextFrame"/>).
+    /// </summary>
+    private static readonly Action FrameEnd = () => { };
+
+    /// <summary>
     /// What was posted and not raised yet.
     /// </summary>
     private readonly ConcurrentQueue<Action> _posted = new();
@@ -113,6 +118,26 @@ internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> wri
     });
 
     /// <summary>
+    /// The pointer moves to a position in points, by the way in between: what is held is dragged there.
+    /// </summary>
+    public void MovePointerTo(Vector2 at) => _posted.Enqueue(() =>
+    {
+        Pointer = at;
+        PointerMoved?.Invoke(at);
+    });
+
+    /// <summary>
+    /// A finger points at a position in points, without the way from where the pointer was.
+    /// </summary>
+    public void PlacePointer(Vector2 at) => _posted.Enqueue(() => RaisePlaced(at));
+
+    /// <summary>
+    /// What is posted from here on is raised with the next frame's events: the game's interface looks at the pointer once a frame, so a press has to be
+    /// drawn before the pointer moves on.
+    /// </summary>
+    public void NextFrame() => _posted.Enqueue(FrameEnd);
+
+    /// <summary>
     /// A button went down where the pointer is; ignored while it is held.
     /// </summary>
     public void PressButton(SilkButton button) => _posted.Enqueue(() => RaiseButtonDown(button));
@@ -123,14 +148,13 @@ internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> wri
     public void ReleaseButton(SilkButton button) => _posted.Enqueue(() => RaiseButtonUp(button));
 
     /// <summary>
-    /// A finger tapped at a position in points: a click of the left button there.
+    /// A finger tapped at a position in points: a click there.
     /// </summary>
-    public void Tap(Vector2 at) => _posted.Enqueue(() =>
+    public void Tap(Vector2 at, SilkButton button = SilkButton.Left) => _posted.Enqueue(() =>
     {
-        Pointer = at;
-        PointerPlaced?.Invoke(at);
-        RaiseButtonDown(SilkButton.Left);
-        RaiseButtonUp(SilkButton.Left);
+        RaisePlaced(at);
+        RaiseButtonDown(button);
+        RaiseButtonUp(button);
     });
 
     /// <summary>
@@ -153,11 +177,16 @@ internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> wri
     #region On the game thread
 
     /// <summary>
-    /// Raises what was posted, in order.
+    /// Raises what was posted, in order, up to the next <see cref="NextFrame"/>.
     /// </summary>
     public void RaiseEvents()
     {
-        while (_posted.TryDequeue(out Action? raise)) raise();
+        while (_posted.TryDequeue(out Action? raise))
+        {
+            if (raise == FrameEnd) return;
+
+            raise();
+        }
     }
 
     /// <inheritdoc/>
@@ -186,6 +215,15 @@ internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> wri
     {
         foreach (SilkKey key in _keys.ToArray()) RaiseKeyUp(key);
         foreach (SilkButton button in _buttons.ToArray()) RaiseButtonUp(button);
+    }
+
+    /// <summary>
+    /// Puts the pointer somewhere.
+    /// </summary>
+    private void RaisePlaced(Vector2 at)
+    {
+        Pointer = at;
+        PointerPlaced?.Invoke(at);
     }
 
     /// <summary>

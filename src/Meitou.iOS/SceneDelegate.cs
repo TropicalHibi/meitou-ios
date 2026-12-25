@@ -4,6 +4,7 @@ using Meitou.Ios.Checks;
 using Meitou.Ios.Display;
 using Meitou.Ios.Files;
 using Meitou.Ios.Start;
+using Meitou.Ios.Touch;
 using Meitou.Ios.Trial;
 
 namespace Meitou.Ios;
@@ -18,6 +19,11 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
     /// The view that fills the window, once the scene is connected.
     /// </summary>
     private GameView? _view;
+
+    /// <summary>
+    /// The window's screen, with the touch controls over the view.
+    /// </summary>
+    private PlayController? _touch;
 
     /// <summary>
     /// The panel about the player's Kenshi files, over the view.
@@ -44,14 +50,17 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
         if (scene is not UIWindowScene windowScene || _view is not null) return;
 
         _view = new GameView();
-        Window = new UIWindow(windowScene) { RootViewController = new UIViewController { View = _view } };
+        _touch = new PlayController(_view);
+        Window = new UIWindow(windowScene) { RootViewController = _touch };
         Window.MakeKeyAndVisible();
         _view.BecomeFirstResponder();
 
         _files = new FilesPanel(_view.Input);
-        _files.Place(_view);
+        _files.Place(_touch.View!);
 
         _launcher = Start(_view, _files);
+        _launcher.GameStarted = _touch.ShowControls;
+        _launcher.GameEnded = _touch.HideControls;
     }
 
     /// <summary>
@@ -88,7 +97,11 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
     /// Something covers the app, or it is about to leave.
     /// </summary>
     [Export("sceneWillResignActive:")]
-    public void WillResignActive(UIScene scene) => _view?.Input.ChangeFocus(false);
+    public void WillResignActive(UIScene scene)
+    {
+        _touch?.LetGo();
+        _view?.Input.ChangeFocus(false);
+    }
 
     /// <summary>
     /// Gives the game the phone's parts, then starts the test screen, when there is Metal, and the checks. What the launch asks for follows when they are

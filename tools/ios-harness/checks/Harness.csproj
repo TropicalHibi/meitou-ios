@@ -60,6 +60,12 @@
     <Compile Include="$(App)Start/LaunchOptions.cs" LinkBase="App" />
     <Compile Include="$(App)Start/StartStep.cs" LinkBase="App" />
     <Compile Include="$(App)Input/PhoneInput.cs" LinkBase="App" />
+    <Compile Include="$(App)Touch/HudRoom.cs" LinkBase="App" />
+    <Compile Include="$(App)Touch/Magnifier.cs" LinkBase="App" />
+    <Compile Include="$(App)Touch/PlayerKeys.cs" LinkBase="App" />
+    <Compile Include="$(App)Touch/StickKeys.cs" LinkBase="App" />
+    <Compile Include="$(App)Touch/TouchGestures.cs" LinkBase="App" />
+    <Compile Include="$(App)Touch/TouchSettings.cs" LinkBase="App" />
     <Compile Include="$(App)Files/KenshiFolder.cs" LinkBase="App" />
     <Compile Include="$(App)Files/KenshiMessage.cs" LinkBase="App" />
     <Compile Include="$(App)Files/KenshiReport.cs" LinkBase="App" />

@@ -1,7 +1,7 @@
-using System.Numerics;
 using CoreAnimation;
 using CoreFoundation;
 using Meitou.Ios.Input;
+using Meitou.Ios.Touch;
 using Metal;
 using ObjCRuntime;
 using SystemLog = CoreFoundation.OSLog;
@@ -9,13 +9,13 @@ using SystemLog = CoreFoundation.OSLog;
 namespace Meitou.Ios.Display;
 
 /// <summary>
-/// The view the game draws into. It tells <see cref="Screen"/> its size and the input its taps and keys, and draws nothing itself. Without Metal it is
+/// The view the game draws into. It tells <see cref="Screen"/> its size and the input its keys, and draws nothing itself. Without Metal it is
 /// solid orange.
 /// </summary>
 public sealed class GameView : UIView
 {
     /// <summary>
-    /// Where the taps and keys go.
+    /// Where the touches and keys go.
     /// </summary>
     internal PhoneInput Input { get; } = new(PhoneClipboard.Read, PhoneClipboard.Write);
 
@@ -25,12 +25,24 @@ public sealed class GameView : UIView
     internal PhoneDisplay? Screen { get; }
 
     /// <summary>
+    /// The room the screen leaves for the game's interface. The phone is held either way round, so both sides count as the wider one.
+    /// </summary>
+    internal HudRoom Room
+    {
+        get
+        {
+            UIEdgeInsets taken = SafeAreaInsets;
+            return new HudRoom((float)Bounds.Width, (float)Bounds.Height, (float)Math.Max(taken.Left, taken.Right), (float)taken.Bottom);
+        }
+    }
+
+    /// <summary>
     /// The phone's GPU, or why there is no Metal, for the log.
     /// </summary>
     public string MetalDescription { get; }
 
     /// <summary>
-    /// Sets Metal up and listens for taps.
+    /// Sets Metal up.
     /// </summary>
     public GameView()
     {
@@ -52,7 +64,6 @@ public sealed class GameView : UIView
         layer.FramebufferOnly = true;
 
         Screen = new PhoneDisplay(layer, device, queue, Input);
-        AddGestureRecognizer(new UITapGestureRecognizer(OnTap));
     }
 
     /// <summary>
@@ -157,14 +168,5 @@ public sealed class GameView : UIView
         }
 
         return any;
-    }
-
-    /// <summary>
-    /// A tap is a click of the left button there.
-    /// </summary>
-    private void OnTap(UITapGestureRecognizer tap)
-    {
-        CGPoint at = tap.LocationInView(this);
-        Input.Tap(new Vector2((float)at.X, (float)at.Y));
     }
 }
