@@ -204,3 +204,16 @@ Codemagic without warnings.
 | The game's assembly | loaded in 13 ms; 5552 types, 1 not loaded (above) |
 | `--settings-schema` | 23 ms; 11 sections, 181 settings |
 | Memory | 117.5 MB before the check of the game, 158.3 MB after |
+
+**Verified** on the same phone and versions, with the platform's parts and the native libraries (PR #16, commit 4e15b3261): blue, then green, all 13 passed
+in half a second. The test screen pulsed and flashed on a tap; silent mode muted its tone; drawing and sound stopped and went on around the Home Screen and
+the lock.
+
+| What | Result |
+| --- | --- |
+| Screen | 2622 x 1206, 60 frames per second; longest frame 32.8 ms |
+| A Metal call from C# | 35 ns |
+| Sound | played on the speaker |
+| Settings, logs, screenshots, caches | their folders can be written to |
+| FreeType 2.13.2 | font opened in 2.5 ms, a square of 8 x 8 pixels drawn |
+| One small shader, first use | GLSL to SPIR-V 38 ms, to Metal's language 9 ms, compiled by Metal in 128 ms |
