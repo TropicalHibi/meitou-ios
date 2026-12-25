@@ -1,0 +1,9 @@
+<Project>
+  <!-- .NET's memory settings in the app, shared with its Linux harness (docs/ios-port.md "Runtime settings"). -->
+  <ItemGroup>
+    <!-- Packs the heap at full collections instead of leaving holes. -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+    <!-- Collects new objects after 16 MB, as on desktop: shorter pauses. -->
+    <RuntimeHostConfigurationOption Include="System.GC.Gen0MaxBudget" Value="16777216" />
+  </ItemGroup>
+</Project>

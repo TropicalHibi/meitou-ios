@@ -20,6 +20,11 @@ internal sealed class PhoneFolders : IGameFolders
     public string Pictures => Path.Combine(Documents, "Screenshots");
 
     /// <summary>
+    /// Where a benchmark's results go.
+    /// </summary>
+    public static string Benchmark => Path.Combine(Documents, "Benchmark");
+
+    /// <summary>
     /// Where what the game can make again goes (its --cache-root option): not in the backups, and iOS may empty it when the phone is full.
     /// </summary>
     public static string Caches => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.InternetCache), "Meitou");

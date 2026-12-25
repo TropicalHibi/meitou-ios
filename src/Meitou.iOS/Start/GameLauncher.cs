@@ -1,6 +1,8 @@
+using Meitou.Game.Host;
 using Meitou.Ios.Checks;
 using Meitou.Ios.Display;
 using Meitou.Localisation;
+using Meitou.Simulation.Saving;
 
 namespace Meitou.Ios.Start;
 
@@ -29,6 +31,16 @@ internal sealed class GameLauncher
     /// What was asked of this launch.
     /// </summary>
     private readonly LaunchOptions _options;
+
+    /// <summary>
+    /// Saves the game when the app is left.
+    /// </summary>
+    private readonly LeaveSave _leaveSave;
+
+    /// <summary>
+    /// The folder of the newest save, which Continue loads; null without one.
+    /// </summary>
+    private string? _save;
 
     /// <summary>
     /// The player's Kenshi folder, once it is ready.
@@ -66,6 +78,7 @@ internal sealed class GameLauncher
     public GameLauncher(GameView view, FilesPanel panel, GameThread? thread, LaunchOptions options)
     {
         (_view, _panel, _thread, _options) = (view, panel, thread, options);
+        _leaveSave = new LeaveSave(GamePlatform.Current, BackgroundTime.Begin, TimeProvider.System);
         TestStatus.Write(null, TestStatus.Waiting);
         panel.StartChosen = Begin;
         panel.KenshiReady = folder =>
@@ -76,10 +89,12 @@ internal sealed class GameLauncher
     }
 
     /// <summary>
-    /// The app's checks are over, however they ended.
+    /// The app's checks are over, however they ended. The log is open by now, for what the saves need.
     /// </summary>
     public void ChecksEnded()
     {
+        SaveFolders.Recover(QuickSave.DefaultRoot);
+        SaveFolders.ForgetContinue(UserConfig.DefaultPath);
         _checked = true;
         Update();
     }
@@ -87,7 +102,19 @@ internal sealed class GameLauncher
     /// <summary>
     /// The app came to the front or left it: the phone locks as usual unless the game is in front.
     /// </summary>
-    public void InFront(bool inFront) => UIApplication.SharedApplication.IdleTimerDisabled = inFront && _playing;
+    public void InFront(bool inFront)
+    {
+        UIApplication.SharedApplication.IdleTimerDisabled = inFront && _playing;
+        if (!inFront) _leaveSave.Withdraw();
+    }
+
+    /// <summary>
+    /// Something covers the app, or it is about to leave: the game still runs for a moment and can save.
+    /// </summary>
+    public void Leaving()
+    {
+        if (_playing) _leaveSave.Ask();
+    }
 
     /// <summary>
     /// The test screen failed, and the game thread with it, perhaps right after the player started a step.
@@ -117,6 +144,7 @@ internal sealed class GameLauncher
     /// </summary>
     private void Stopped(StartStep? step)
     {
+        if (_playing) PowerWatch.Log("at the end");
         _playing = false;
         InFront(false);
         TestStatus.Write(step, TestStatus.Ended);
@@ -128,7 +156,8 @@ internal sealed class GameLauncher
     private void Update()
     {
         bool ready = _thread is not null && !_failed && _kenshi is not null && _checked && !_busy && !_playing;
-        _panel.AllowStart(ready);
+        _save = ready ? SaveFolders.Newest(_kenshi!) : null;
+        _panel.AllowStart(ready, _save is not null);
         if (ready && _started is null && _options.Start is { } step) Begin(step);
     }
 
@@ -140,18 +169,27 @@ internal sealed class GameLauncher
         if (_thread is not { } thread || _kenshi is not { } kenshi || _view.Screen is not { } display) return;
 
         _started = step;
+        if (step == StartStep.Continue && _save is null)
+        {
+            Console.WriteLine("phone     there is no save to continue");
+            TestStatus.Write(step, TestStatus.Ended);
+            return;
+        }
+
         if (step == StartStep.Shaders)
         {
             CheckShaders();
             return;
         }
 
+        string? save = _save;
         _playing = true;
         Update();
         InFront(true);
         _panel.Hidden = true;
         MemoryWatch.Start();
-        thread.Follow(() => GameStart.Run(step, kenshi, _options, display));
+        PowerWatch.Start();
+        thread.Follow(() => GameStart.Run(step, kenshi, save, _options, display));
     }
 
     /// <summary>

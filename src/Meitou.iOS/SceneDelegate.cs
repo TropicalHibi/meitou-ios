@@ -88,7 +88,11 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
     /// Something covers the app, or it is about to leave.
     /// </summary>
     [Export("sceneWillResignActive:")]
-    public void WillResignActive(UIScene scene) => _view?.Input.ChangeFocus(false);
+    public void WillResignActive(UIScene scene)
+    {
+        _view?.Input.ChangeFocus(false);
+        _launcher?.Leaving();
+    }
 
     /// <summary>
     /// Gives the game the phone's parts, then starts the test screen, when there is Metal, and the checks. What the launch asks for follows when they are

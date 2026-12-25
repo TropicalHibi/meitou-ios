@@ -40,6 +40,7 @@
     <_ExtraTrimmerArgs Condition="'$(HarnessSilenced)' != 'false'">$(_ExtraTrimmerArgs) --link-attributes "$(App)Trimming/SilencedWarnings.xml"</_ExtraTrimmerArgs>
   </PropertyGroup>
   <Import Project="$(App)Trimming/Trimming.props" />
+  <Import Project="$(App)RuntimeMemory.props" />
   <Import Project="$(App)GameFiles.targets" />
   <Import Project="$(App)FreeType.targets" />
   <Import Project="AppFiles.targets" />
@@ -54,10 +55,14 @@
     <Compile Include="$(App)Checks/*.cs" Exclude="$(App)Checks/CheckRun.cs" LinkBase="App" />
     <Compile Include="$(App)NativeLibraries.cs" LinkBase="App" />
     <Compile Include="$(App)Display/BackgroundGate.cs" LinkBase="App" />
+    <Compile Include="$(App)Display/FramePace.cs" LinkBase="App" />
     <Compile Include="$(App)Start/FirstSettings.cs" LinkBase="App" />
     <Compile Include="$(App)Start/GameArguments.cs" LinkBase="App" />
     <Compile Include="$(App)Start/GameEntry.cs" LinkBase="App" />
     <Compile Include="$(App)Start/LaunchOptions.cs" LinkBase="App" />
+    <Compile Include="$(App)Start/LeaveSave.cs" LinkBase="App" />
+    <Compile Include="$(App)Start/RuntimeMemory.cs" LinkBase="App" />
+    <Compile Include="$(App)Start/SaveFolders.cs" LinkBase="App" />
     <Compile Include="$(App)Start/StartStep.cs" LinkBase="App" />
     <Compile Include="$(App)Input/PhoneInput.cs" LinkBase="App" />
     <Compile Include="$(App)Files/KenshiFolder.cs" LinkBase="App" />

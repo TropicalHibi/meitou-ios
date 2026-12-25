@@ -21,8 +21,9 @@ $appId = "com.tropicalhibi.meitou"
 
 # -File hands "picture,menu" over as one word.
 $Steps = @($Steps | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
-$unknown = @($Steps | Where-Object { $_ -notin @("shaders", "picture", "floor", "menu") })
-if ($unknown.Count -gt 0) { Write-Host "Unknown step: $($unknown -join ', '). There are shaders, picture, floor and menu."; exit 2 }
+$known = @("shaders", "picture", "floor", "menu", "newgame", "continue", "benchmark")
+$unknown = @($Steps | Where-Object { $_ -notin $known })
+if ($unknown.Count -gt 0) { Write-Host "Unknown step: $($unknown -join ', '). There are $($known -join ', ')."; exit 2 }
 if (-not (Get-Command uvx -ErrorAction SilentlyContinue)) { Write-Host "uv is missing: winget install --id=astral-sh.uv -e, then a new window."; exit 2 }
 
 $folder = Join-Path $Output (Get-Date -Format "yyyy-MM-dd_HH-mm-ss")
@@ -96,6 +97,9 @@ function Test-Step([string] $Step) {
     $result = Wait-Step $Step
     Invoke-Phone @("developer", "dvt", "screenshot", (Join-Path $folder "$Step.png")) | Out-Null
     Copy-FromPhone "Logs/log.txt" "$Step-log.txt" | Out-Null
+    if ($Step -eq "benchmark") {
+        foreach ($name in "summary.md", "result.json", "frames.csv") { Copy-FromPhone "Benchmark/$name" "benchmark-$name" | Out-Null }
+    }
     if ($Step -eq "shaders") { Copy-FromPhone "shaders.log" "shaders.log" | Out-Null }
 
     $picture = if (Test-Path (Join-Path $folder "$Step.png")) { "screenshot taken" } else { "no screenshot" }
@@ -125,7 +129,7 @@ function Export-Memory {
         $starts = @($all | Select-String "phone     starting $step")
         $first = if ($starts.Count -gt 0) { $starts[-1].LineNumber - 1 } else { 0 }
         "== $step"
-        $all | Select-Object -Skip $first | Where-Object { $_ -match "^phone .*memory" }
+        $all | Select-Object -Skip $first | Where-Object { $_ -match "^phone .*(memory|battery)" }
     }
     $lines | Set-Content (Join-Path $folder "memory.txt")
 }

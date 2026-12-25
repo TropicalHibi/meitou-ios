@@ -1,6 +1,7 @@
 using Meitou.Game.Host;
 using Meitou.Game.Rendering.Frame;
 using Meitou.Game.Settings;
+using Meitou.Ios.Display;
 using Meitou.Ios.Start;
 
 namespace Meitou.Ios.Checks;
@@ -21,7 +22,10 @@ internal static class StartChecks
         try
         {
             GameTakesTheOptions(folder);
+            StepsStartTheRightGame(folder);
             OptionsFileIsRead(folder);
+            FrameLimitIsRead(folder);
+            FramesKeepTheirPace();
             FirstSettingsAreRead(folder);
         }
         finally
@@ -50,11 +54,27 @@ internal static class StartChecks
     }
 
     /// <summary>
+    /// New game, Continue and Benchmark through the game's own parser.
+    /// </summary>
+    private static void StepsStartTheRightGame(string folder)
+    {
+        (GameOptions started, _) = Parse(StartStep.NewGame, folder, []);
+        EngineChecks.Require(started is { NewGame: true, NewGameName: "Wanderer", Load: null }, "New game does not start the Wanderer's.");
+
+        (GameOptions continued, _) = Parse(StartStep.Continue, folder, []);
+        EngineChecks.Require(continued is { NewGame: false, Load: "the save" }, "Continue does not load the save.");
+
+        (GameOptions benchmark, _) = Parse(StartStep.Benchmark, folder, []);
+        EngineChecks.Require(benchmark is { Benchmark: not null, BenchmarkScenario: "shark-flyby", BenchmarkOut: "the results" },
+            "The benchmark is another one.");
+    }
+
+    /// <summary>
     /// The app's options through the game's parser, for an app that may use 6000 MB.
     /// </summary>
     private static (GameOptions Game, WorldOptions World) Parse(StartStep step, string folder, string[] added)
     {
-        (GameOptions game, string[] rest) = GameOptions.Split(GameArguments.For(step, folder, 6000L << 20, added));
+        (GameOptions game, string[] rest) = GameOptions.Split(GameArguments.For(step, folder, "the save", "the results", 6000L << 20, added));
         WorldOptions? world = WorldOptions.Parse(rest);
         EngineChecks.Require(world is not null, "The game refused the options.");
 
@@ -74,6 +94,42 @@ internal static class StartChecks
         EngineChecks.Require(read.Start == StartStep.Floor, "The step is " + read.Start + ".");
         EngineChecks.Require(read.Game.SequenceEqual(["--load", "my save", "--no-foliage"]), "The options are " + string.Join('|', read.Game) + ".");
         EngineChecks.Require(read.Variables.SequenceEqual([("MEITOU_METAL_WATER", "0")]), "The variables were not read.");
+    }
+
+    /// <summary>
+    /// The app takes its frame limit out of the options file, and leaves one without a number for the game to refuse.
+    /// </summary>
+    private static void FrameLimitIsRead(string folder)
+    {
+        string file = Path.Combine(folder, LaunchOptions.FileName);
+        File.WriteAllText(file, "--no-foliage --phone-fps 30 --no-water");
+        LaunchOptions read = LaunchOptions.Read(["Meitou"], folder);
+        EngineChecks.Require(read.FramesPerSecond == 30, "The frame limit is " + read.FramesPerSecond + ".");
+        EngineChecks.Require(read.Game.SequenceEqual(["--no-foliage", "--no-water"]), "The options are " + string.Join('|', read.Game) + ".");
+
+        File.WriteAllText(file, "--phone-fps many");
+        LaunchOptions wrong = LaunchOptions.Read(["Meitou"], folder);
+        EngineChecks.Require(wrong.FramesPerSecond is null && wrong.Game.Count == 2, "A frame limit without a number was taken.");
+    }
+
+    /// <summary>
+    /// Quick frames wait for their turn, a slow one does not, and after a long pause the pace starts anew instead of catching up.
+    /// </summary>
+    private static void FramesKeepTheirPace()
+    {
+        HandClock clock = new();
+        FramePace pace = new(30, clock);
+        TimeSpan first = pace.Next();
+        clock.Now += TimeSpan.FromMilliseconds(10);
+        TimeSpan quick = pace.Next();
+        EngineChecks.Require(first == TimeSpan.Zero && Math.Abs(quick.TotalMilliseconds - 23.3) < 0.1, "A quick frame waits " + quick + ".");
+
+        clock.Now += TimeSpan.FromMilliseconds(63.4);
+        EngineChecks.Require(pace.Next() == TimeSpan.Zero, "A slow frame waits.");
+
+        clock.Now += TimeSpan.FromSeconds(60);
+        pace.Next();
+        EngineChecks.Require(pace.Next() > TimeSpan.FromMilliseconds(30), "The frames catch up after a pause.");
     }
 
     /// <summary>
