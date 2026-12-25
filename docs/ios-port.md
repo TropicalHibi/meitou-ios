@@ -98,12 +98,15 @@ writes to it. The panel (`Display/FilesPanel`) shows the result; the details are
 
 - Kenshi's own saves are not in that folder ([where saves live](formats/save.md#where-saves-live)). Meitou's go to `Documents/Meitou/save`.
 - The check needs the four base data files and `resources.cfg`, reads the data without mods, and repeats while the number or size of the files changes.
+  A copy that pauses for over 3 seconds counts as finished: tap Check again before comparing the numbers.
   Folders that `resources.cfg` names and that are not there are only listed, since the game goes on without them.
 - A cut-off texture or sound is not noticed: only the data files are read to their end.
 - The folder is marked as left out of iCloud and device backups at every check, since copying it anew loses the mark (`Files/BackupMark`).
-- iPhone storage tells `Data` from `data`. `GameFiles.Resolve` finds other capitals, also below folders an app may enter but not list, as those above its
-  own. **Verified** on Linux (`GameFilesTests`). The `data` folder, the four base data files and `mods.cfg` are opened exactly as written; the panel names
-  one with other capitals.
+- iPhone storage tells `Data` from `data`. `GameFiles.Resolve` finds other capitals, also below folders that may be entered but not listed.
+  **Verified** on Linux (`GameFilesTests`). That an iPhone app can't list the folders above its own is expected, not yet seen on a phone; the check
+  "File name capitals" goes through them.
+- The `data` folder, the four base data files, `data/mods.cfg` and `data/particles` are opened exactly as written: the panel names one whose capitals
+  differ.
 - The panel's Copy and Paste use the clipboard through the game's input, as the game does.
 
 ## Zstandard

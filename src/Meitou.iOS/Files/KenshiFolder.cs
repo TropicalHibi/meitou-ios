@@ -22,6 +22,11 @@ internal sealed class KenshiFolder(string documents, TimeSpan settle)
     private static readonly string[] Needed = [.. LoadOrder.BaseFiles.Select(file => Path.Combine("data", file)), "resources.cfg"];
 
     /// <summary>
+    /// What the game opens under exactly this name, and goes on without: with other capitals it would be missed without a word.
+    /// </summary>
+    private static readonly string[] Optional = [Path.Combine("data", "mods.cfg"), Path.Combine("data", "particles")];
+
+    /// <summary>
     /// How a name is looked for in any capitals. Not through <see cref="GameFiles"/>, which remembers a folder's names: the player may rename them.
     /// </summary>
     private static readonly EnumerationOptions AnyCapitals = new() { MatchCasing = MatchCasing.CaseInsensitive };
@@ -54,7 +59,12 @@ internal sealed class KenshiFolder(string documents, TimeSpan settle)
         log.Write("  " + found.Count.Files + " files, " + found.Count.Bytes + " bytes");
         if (after is null || after != before) return found with { State = KenshiState.Copying };
 
-        string[] missing = [.. Needed.Where(file => !File.Exists(Path.Combine(root, file))).Select(file => Describe(root, file))];
+        string[] missing =
+        [
+            .. Needed.Where(file => !File.Exists(Path.Combine(root, file)))
+                .Select(file => OtherCapitals(root, file) ?? file)
+                .Distinct(),
+        ];
         if (missing.Length > 0) return found with { State = KenshiState.Incomplete, Names = missing };
 
         return Read(found, GameInstall.Open(root), log);
@@ -107,16 +117,22 @@ internal sealed class KenshiFolder(string documents, TimeSpan settle)
     }
 
     /// <summary>
-    /// A missing file's name, with the one that is there when only its capitals differ: the game opens these few names exactly as written.
+    /// The first part of the path <paramref name="name"/> that is there with other capitals only, as <c>data (Data)</c>; null when there is none.
     /// </summary>
-    private static string Describe(string root, string file)
+    private static string? OtherCapitals(string root, string name)
     {
-        string path = Path.Combine(root, file), parent = Path.GetDirectoryName(path)!;
-        string? found = Directory.Exists(parent)
-            ? Directory.EnumerateFiles(parent, Path.GetFileName(path), AnyCapitals).FirstOrDefault()
-            : null;
+        string path = "";
+        foreach (string part in name.Split(Path.DirectorySeparatorChar))
+        {
+            string parent = Path.Combine(root, path);
+            path = Path.Combine(path, part);
+            if (Path.Exists(Path.Combine(root, path))) continue;
 
-        return found is null ? file : file + " (" + Path.GetRelativePath(root, found) + ")";
+            string? found = Directory.EnumerateFileSystemEntries(parent, part, AnyCapitals).FirstOrDefault();
+            return found is null ? null : path + " (" + Path.GetRelativePath(root, found) + ")";
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -129,8 +145,9 @@ internal sealed class KenshiFolder(string documents, TimeSpan settle)
             .. OgreScriptResources.ReadConfig(Path.Combine(install.Root, "resources.cfg"), install.Root).Skipped
                 .Where(location => location.Type == "FileSystem")
                 .Select(location => Path.GetRelativePath(install.Root, location.Path)),
+            .. Optional.Select(name => OtherCapitals(install.Root, name)).OfType<string>(),
         ];
-        log.Write("  resources.cfg: " + absent.Length + " folders not there" + (absent.Length == 0 ? "" : ": " + string.Join(", ", absent)));
+        log.Write("  not there, but not needed: " + (absent.Length == 0 ? "nothing" : string.Join(", ", absent)));
 
         LoadOrder first = LoadOrder.BaseGame(install);
         first.Entries.RemoveRange(1, first.Entries.Count - 1);
@@ -138,7 +155,7 @@ internal sealed class KenshiFolder(string documents, TimeSpan settle)
         if (!DamagedFiles(game).Any()) game = Load(LoadOrder.BaseGame(install), log);
 
         string[] damaged = [.. DamagedFiles(game)];
-        KenshiReport report = found with { AbsentFolders = absent, Records = game.Records.Count };
+        KenshiReport report = found with { Absent = absent, Records = game.Records.Count };
         return damaged.Length == 0 ? report : report with { State = KenshiState.Damaged, Names = damaged };
     }
 

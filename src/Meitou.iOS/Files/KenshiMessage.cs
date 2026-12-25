@@ -36,14 +36,14 @@ internal static class KenshiMessage
     public static string Failed(Exception error) => Loc.Tr("Kenshi's files could not be checked: {1}", error.Message);
 
     /// <summary>
-    /// All was read, with a note about folders that are not there.
+    /// All was read, with a note about what is not there.
     /// </summary>
     private static string Ready(KenshiReport report)
     {
         string text = Loc.Tr("Kenshi's files are ready: {1}, {2} game records.", Amount(report), report.Records);
-        if (report.AbsentFolders.Count == 0) return text;
+        if (report.Absent.Count == 0) return text;
 
-        return text + "\n" + Loc.Tr("Folders that Kenshi's resources.cfg names and that are not there: {1}", Shown(report.AbsentFolders));
+        return text + "\n" + Loc.Tr("Not found, but the game can go on without: {1}", Shown(report.Absent));
     }
 
     /// <summary>

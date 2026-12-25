@@ -18,7 +18,7 @@ public static class GameFiles
 
     /// <summary>
     /// A folder's entries by name ignoring case, each to its spelling on disk (<c>Entries</c>), and the folder's write time when it
-    /// was listed (<c>Stamp</c>). Not <c>Readable</c>: the folder may be entered but not listed, as those above an iPhone app's own.
+    /// was listed (<c>Stamp</c>). Not <c>Readable</c>: the folder may be entered but not listed.
     /// </summary>
     sealed record Listing(DateTime Stamp, Dictionary<string, string> Entries, bool Readable);
 

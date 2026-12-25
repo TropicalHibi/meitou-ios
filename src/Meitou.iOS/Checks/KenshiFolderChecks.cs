@@ -15,6 +15,7 @@ internal static class KenshiFolderChecks
         NoFolderOrMisplaced(log);
         WholeFolder(log);
         MissingFile(log);
+        OtherCapitals(log);
         CutOffFile(log);
         GrowingFile(log);
     }
@@ -47,23 +48,48 @@ internal static class KenshiFolderChecks
         KenshiReport report = Expect(kenshi, log, KenshiState.Ready);
         EngineChecks.Require(report.Count.Files == before.Length, "Counted " + report.Count.Files + " files instead of " + before.Length + ".");
         EngineChecks.Require(report.Records >= MadeUpKenshi.Records, "Only " + report.Records + " records were read.");
-        EngineChecks.Require(report.AbsentFolders.SequenceEqual([MadeUpKenshi.AbsentFolder]), "The folder that is not there was not named.");
+        EngineChecks.Require(report.Absent.SequenceEqual([MadeUpKenshi.AbsentFolder]), "The folder that is not there was not named.");
         EngineChecks.Require(before.SequenceEqual(kenshi.Describe()), "The check changed the Kenshi folder.");
     }
 
     /// <summary>
-    /// A missing file is named, and one with other capitals than the game's with both names.
+    /// A missing file is named.
     /// </summary>
     private static void MissingFile(CheckLog log)
     {
         using MadeUpKenshi kenshi = new();
-        string root = kenshi.Fill("Kenshi");
-        string wanted = Path.Combine("data", "rebirth.mod"), there = Path.Combine("data", "Rebirth.mod");
-        File.Move(Path.Combine(root, wanted), Path.Combine(root, there));
-        Expect(kenshi, log, KenshiState.Incomplete, wanted + " (" + there + ")");
+        string wanted = Path.Combine("data", "rebirth.mod");
+        File.Delete(Path.Combine(kenshi.Fill("Kenshi"), wanted));
 
-        File.Delete(Path.Combine(root, there));
         Expect(kenshi, log, KenshiState.Incomplete, wanted);
+    }
+
+    /// <summary>
+    /// What the game opens under one exact name is named with both names when its capitals differ: a data file, the data folder, once for all its files,
+    /// and the names that the game goes on without.
+    /// </summary>
+    private static void OtherCapitals(CheckLog log)
+    {
+        string data = "data", mod = Path.Combine(data, "rebirth.mod"), otherMod = Path.Combine(data, "Rebirth.mod");
+        using MadeUpKenshi file = new(), folder = new(), optional = new();
+
+        string root = file.Fill("Kenshi");
+        File.Move(Path.Combine(root, mod), Path.Combine(root, otherMod));
+        Expect(file, log, KenshiState.Incomplete, mod + " (" + otherMod + ")");
+
+        root = folder.Fill("Kenshi");
+        Directory.Move(Path.Combine(root, data), Path.Combine(root, "Data"));
+        Expect(folder, log, KenshiState.Incomplete, "data (Data)");
+
+        root = optional.Fill("Kenshi");
+        string mods = Path.Combine(data, "mods.cfg"), otherMods = Path.Combine(data, "Mods.cfg");
+        string particles = Path.Combine(data, "particles"), otherParticles = Path.Combine(data, "Particles");
+        File.WriteAllText(Path.Combine(root, otherMods), "");
+        Directory.Move(Path.Combine(root, particles), Path.Combine(root, otherParticles));
+
+        KenshiReport report = Expect(optional, log, KenshiState.Ready);
+        string[] expected = [MadeUpKenshi.AbsentFolder, mods + " (" + otherMods + ")", particles + " (" + otherParticles + ")"];
+        EngineChecks.Require(report.Absent.SequenceEqual(expected), "The check names " + string.Join(", ", report.Absent) + ".");
     }
 
     /// <summary>

@@ -62,9 +62,9 @@ internal sealed record KenshiReport(KenshiState State)
     public IReadOnlyList<string> Names { get; init; } = [];
 
     /// <summary>
-    /// The folders that Kenshi's <c>resources.cfg</c> names and that are not there. A note only: the game goes on without them.
+    /// What the game asks for and goes on without: folders that Kenshi's <c>resources.cfg</c> names, and names there with other capitals only.
     /// </summary>
-    public IReadOnlyList<string> AbsentFolders { get; init; } = [];
+    public IReadOnlyList<string> Absent { get; init; } = [];
 
     /// <summary>
     /// The records of the base game's data files together.

@@ -38,7 +38,7 @@ public sealed class GameFilesTests : IDisposable
     }
 
     /// <summary>
-    /// An iPhone app may not list the folders above its own; the names below them are still found in another case.
+    /// A folder that may be entered but not listed does not hide the names below it: they are still found in another case.
     /// </summary>
     [Fact]
     public void Another_case_is_found_below_a_folder_that_cannot_be_listed()
