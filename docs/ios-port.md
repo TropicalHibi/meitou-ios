@@ -183,6 +183,8 @@ The .NET libraries are trimmed, Meitou's and the packages' assemblies are not (`
   [the harness](../tools/ios-harness/README.md) lists.
 - Reflection-based JSON is on (`JsonSerializerIsReflectionEnabledByDefault`): the saves use it. **Verified** in a trimmed Linux build: with it off,
   `ContainerSave` throws `InvalidOperationException` and the trimmer does not say so. The JSON check covers it.
+- `GameMetadata.Load` silences IL2026 for loading any type or field of the game's assembly, because that assembly is not trimmed. If it ever is, that
+  has to be reworked.
 - **Before the first real game launch**, review `JitWarmup` and its entries: it has methods compiled ahead of use, and iOS has no JIT.
 - Before mods, review the entries of `ModHost` and `ModLoadContext`: a mod may need a .NET member that was trimmed.
 - The entries for packages hide a code in the **whole package**. Review a package's entries when its version changes and at the first use named here:
@@ -257,3 +259,19 @@ the lock.
 | Left out of backups | the folder's mark is set |
 | Copy and paste | both ways with Notes |
 | The same build installed over the app | the files stayed, found in about 3 s |
+
+**Verified** by hand and with `phone-test.ps1` on the same phone, with the Kenshi files (PR #17, commit 89b527e6e, and PR #19, commit 50116492): all four
+steps of [Starting the game](#starting-the-game) end without a crash report, and all 16 checks pass. The loading picture, the character on the floor and the
+menu with its 3D scene show; the Options button works. The picture goes on after 10 seconds on the Home Screen, and the screen stays on past a 30-second
+auto-lock. The menu's text is very small.
+
+| What | Result |
+| --- | --- |
+| The increased memory limit | granted: 6144 MB; the GPU recommends 8192 MB |
+| Test floor | 1581 MB when shown |
+| Main menu, Potato, 1311 x 603 | loaded in about 50 s; 4495 MB when shown, 3838 MB soon after |
+| Main menu, first 600 frames | 19 ms each, 434.5 ms at most |
+| Check all shaders | 47 s; 178 passed, 10 refused, 14 not whole |
+
+The 10 refused shaders are not ones the game compiles. Their static strings are sources with more samplers than Metal's 16; the renderers port them to read
+their textures through [the bindless table](metal-backend.md#the-bindless-table) first. **Verified** on Linux: the ported ones have no sampler outside the table.
