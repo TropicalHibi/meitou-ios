@@ -2,6 +2,7 @@
 # compile: compiles the iOS app's code. checks [true|false]: publishes the checks trimmed, with JSON reflection on (default) or off, and runs them.
 # warnings: lists every trimming warning, the silenced ones too. unused: lists the entries of SilencedWarnings.xml that hide nothing.
 # files: places the game's files as the iOS SDK does, and fails on each one that it would leave out of the app.
+# compare <font file>...: compiles the game's shaders and draws the fonts with the app's native libraries and with the desktop's; both have to give the same.
 # Run setup.sh first.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -26,6 +27,18 @@ listed() {
   rm "$log"
 }
 
+compare() {
+  local out="$here/compare/bin/output" program="$here/compare/bin/Release/net11.0/Meitou.iOS.dll"
+  if [ "$#" -eq 0 ]; then echo "Give at least one font file." >&2; exit 2; fi
+
+  rm -rf "$here/compare/bin" "$here/compare/obj"
+  dotnet build "$here/compare/Compare.csproj" -c Release
+  dotnet "$program" "$here/compare/bin/desktop" "$out/desktop" "$@"
+  dotnet "$program" "$tools" "$out/app" "$@"
+  diff -rq "$out/desktop" "$out/app"
+  echo "The app's libraries give the same as the desktop's."
+}
+
 case "${1:-}" in
   compile)
     dotnet build "$here/compile/Compile.csproj" "-p:IosReference=$tools/ios-ref/Microsoft.iOS.dll"
@@ -48,8 +61,12 @@ case "${1:-}" in
   files)
     dotnet msbuild "$here/checks/Harness.csproj" -restore -p:Configuration=Release "-p:IosTasks=$tools/ios-sdk-tasks" -t:CheckAppFiles -warnaserror
     ;;
+  compare)
+    shift
+    compare "$@"
+    ;;
   *)
-    echo "Usage: run.sh compile | checks [true|false] | warnings | unused | files" >&2
+    echo "Usage: run.sh compile | checks [true|false] | warnings | unused | files | compare <font file>..." >&2
     exit 2
     ;;
 esac

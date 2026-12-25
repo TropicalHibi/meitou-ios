@@ -93,7 +93,7 @@ public static unsafe class MslTranslator
             // The MSL resource indices then equal the SPIR-V binding numbers, so a Metal backend can mirror the engine's
             // binding scheme instead of carrying a per-shader mapping table.
             cross.CompilerOptionsSetUint(options, CompilerOption.MslVersion, mslVersion);
-            cross.CompilerOptionsSetUint(options, CompilerOption.MslPlatform, (uint)MslPlatform.Macos);
+            cross.CompilerOptionsSetUint(options, CompilerOption.MslPlatform, (uint)(OperatingSystem.IsIOS() ? MslPlatform.Ios : MslPlatform.Macos));
             cross.CompilerOptionsSetBool(options, CompilerOption.MslEnableDecorationBinding, 1);
 
             // Push constants: this spirv-cross has no binding option for them, so the block takes whatever the compiler

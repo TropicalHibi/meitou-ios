@@ -1,7 +1,7 @@
 namespace Foundation;
 
 /// <summary>
-/// Stands in for iOS's NSBundle, of which ZstdLibrary only needs the frameworks folder.
+/// Stands in for iOS's NSBundle, of which NativeLibraries only needs the frameworks folder.
 /// </summary>
 internal sealed class NSBundle
 {

@@ -14,12 +14,12 @@ that Core, Data, Simulation and the game's assembly work, without game files (`C
 - `.github/workflows/ios.yml` builds the unsigned `.ipa` (artifact `meitou-ios-unsigned`) for pushes to `ios-port` and pull requests into it. It goes
   on past warnings, fails at the end if there were any, and checks the result with `tools/scripts/check-ipa.sh`.
 - `codemagic.yaml` does the same on [Codemagic](https://docs.codemagic.io/specs-macos/xcode-27-2/), started by hand for any branch. Change the two together.
-- A sideloading tool signs the `.ipa`, `Frameworks/libzstd.framework` included. No certificate or profile belongs in the repo or in the workflow.
+- A sideloading tool signs the `.ipa`, the frameworks in `Frameworks` included. No certificate or profile belongs in the repo or in the workflow.
 - **Observed**: [iloader](https://github.com/nab138/iloader) installs it. When its sign-in failed with error -29004, "Reset Anisette State" and the
   anisette server "SideStore (.io)" in its settings helped.
 - The workload set decides the Xcode: 11.0.101.1 (iOS SDK 27.2.11078) takes Xcode 27.2 only. Change `TargetFramework`, the workload set and the
   Xcode in both build files together.
-- On a Mac: `dotnet workload install ios --version 11.0.101.1`, `tools/scripts/build-zstd-ios.sh`, then
+- On a Mac: `dotnet workload install ios --version 11.0.101.1`, every `tools/scripts/build-*-ios.sh` (needs CMake), then
   `dotnet publish src/Meitou.iOS -c Release`.
 
 ## The game's assembly
@@ -109,16 +109,39 @@ writes to it. The panel (`Display/FilesPanel`) shows the result; the details are
   differ.
 - The panel's Copy and Paste use the clipboard through the game's input, as the game does.
 
-## Zstandard
+## Native libraries
 
-ZstdNet 1.6.0 has no library for iOS. `tools/scripts/build-zstd-ios.sh` builds one from the official 1.6.0 source, whose SHA-256 it checks, and
-`ZstdLibrary` points ZstdNet at it. **Verified**: the Linux library in the ZstdNet 1.6.0 package reports 1.6.0 (`ZSTD_versionString`).
+The app brings four, each a signed framework that `NativeLibraries` points its package at. One script per library, `tools/scripts/build-*-ios.sh`, builds
+it from pinned source whose SHA-256 it checks. With `linux`, the script builds the same source with the same options for
+[the harness](../tools/ios-harness/README.md).
 
-## FreeType
+| Library | Source | Why the package's own way fails on iOS | What the app does |
+| --- | --- | --- | --- |
+| Zstandard | 1.6.0 | ZstdNet 1.6.0 has no library for iOS | Resolver on ZstdNet |
+| FreeType | 2.13.2, without PNG | `FreeTypeSharp.dll` (net9.0) sets a resolver of its own, which throws `PlatformNotSupportedException` on iOS. The package's iOS library needs 23 libpng functions that it does not bring. | The package's netstandard2.0 DLL, which has no resolver (`FreeType.targets`), and a resolver on it |
+| shaderc | v2024.1 | Silk.NET.Shaderc.Native 2.23.0 has no library for iOS | `ResolvingUnmanagedDll`, which .NET raises for the game's own lookup |
+| SPIRV-Cross | `vulkan-sdk-1.4.321.0` | None for iOS; Silk.NET looks for it inside the program, and its loader throws `ArgumentNullException` | Silk.NET's platform set to macOS, and a path of the app's in its resolver |
 
-The iOS library in FreeTypeSharp 3.1.0 (`FreeType2.xcframework`) needs 23 libpng functions that the package does not bring, so an app with it does not
-link. **Verified** with the library's symbol list and a Mac build. `Meitou.iOS.csproj` leaves the package's files out; the `FreeTypeSharp.dll` the game is
-compiled against still goes in and imports from `freetype`. Text cannot be drawn on iOS until a FreeType library is added.
+- **Verified** by running each on Linux, and in the packages' code. The netstandard2.0 DLL has the same assembly version and the same 155 imports.
+- Both build files keep the built libraries between builds. A script builds its library again unless the two scripts (pinned version, hash and options) and
+  Xcode are the same as when it was built (`<library>.stamp`).
+- OpenAL Soft is not in: the phone plays the mix through Apple's audio. Voice chat therefore has no microphone on iOS.
+- The desktop libraries report Zstandard 1.6.0, FreeType 2.13.2, glslang 14.1.0 and SPIRV-Cross 0.67.0 (**Verified**).
+
+### Shader compilers
+
+The phone compiles the game's shaders as a Mac does ([the shader chain](metal-backend.md#the-shader-chain)), and the libraries have to give the same result
+as the desktop's. **Verified** on Linux with `run.sh compare`: the 188 shaders in static strings that compile as they stand give the same SPIR-V and the
+same Metal code, byte for byte, with the versions above. SPIRV-Cross of SDK 1.4.328.0, which also reports 0.67.0, changes 34 of them.
+
+`MslTranslator` asks for iOS's Metal code on iOS. **Verified** on Linux with that setting: `MetalComputeKernelTests` passes. Metal's own compiler on the
+phone is the app's "Shaders" check.
+
+### FreeType
+
+- PNG is needed only for fonts that store glyphs as PNG pictures (`sbix`, `CBDT`). **Verified** on the 15 font files of a Steam install (`data/gui/fonts` and the
+  Japanese, Korean, Russian and Chinese `locale` folders): all have outlines and none has such a table. A mod's font could; those glyphs would not draw.
+- **Verified** on Linux: DejaVu Sans and Inter, 400 glyphs at 4 sizes and 4 ways of hinting each, come out the same as with the desktop's library.
 
 ## Trimming
 

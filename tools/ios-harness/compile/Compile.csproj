@@ -11,6 +11,7 @@
     <NoWarn>$(NoWarn);CA1416;CA1422;CS8981</NoWarn>
     <App>$(MSBuildThisFileDirectory)../../../src/Meitou.iOS/</App>
   </PropertyGroup>
+  <Import Project="$(App)FreeType.targets" />
   <ItemGroup>
     <Using Include="Foundation" />
     <Using Include="UIKit" />

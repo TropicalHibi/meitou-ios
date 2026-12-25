@@ -19,8 +19,14 @@ list_contents() {
 }
 
 check_architectures() {
-  local file archs
-  for file in "$executable" Frameworks/libzstd.framework/libzstd; do
+  local file library archs
+  for library in libzstd freetype shaderc_shared libspirv-cross; do
+    [ -f "Frameworks/$library.framework/$library" ] || problem "Frameworks/$library.framework is missing."
+  done
+
+  for file in "$executable" Frameworks/*.framework/*; do
+    if ! file -b "$file" | grep -q Mach-O; then continue; fi
+
     archs="$(lipo -archs "$file")"
     [ "$archs" = arm64 ] || problem "$file is for '$archs', not arm64."
   done

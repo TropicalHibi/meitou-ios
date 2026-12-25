@@ -39,8 +39,26 @@ jobs:
       - name: Install the iOS workload
         run: dotnet workload install ios --version 11.0.101.1
 
-      - name: Build Zstandard
-        run: tools/scripts/build-zstd-ios.sh
+      # The native libraries are kept between runs. The key names all that decides them, and each script still checks that its library was built by the
+      # same script and Xcode, else builds it again. Saved right after their build, so that a later failure does not lose them.
+      - name: Fetch the native libraries of an earlier run
+        id: libraries
+        uses: actions/cache/restore@v5
+        with:
+          path: ios-runtime
+          key: ios-runtime-xcode-27.2-${{ hashFiles('tools/scripts/native-library.sh', 'tools/scripts/build-*-ios.sh') }}
+
+      - name: Build the native libraries
+        run: |
+          command -v cmake || brew install cmake
+          for script in tools/scripts/build-*-ios.sh; do "$script"; done
+
+      - name: Keep the native libraries
+        if: steps.libraries.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ios-runtime
+          key: ${{ steps.libraries.outputs.cache-primary-key }}
 
       # Goes on past warnings, so that one run shows all it can; "Fail on warnings" then fails the job. The log file has the linker's whole output:
       # the iOS SDK prints only its first 25 lines as errors.

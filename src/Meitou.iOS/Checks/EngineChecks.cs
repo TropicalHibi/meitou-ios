@@ -22,6 +22,8 @@ internal static class EngineChecks
         ("Zstd", ReplicationChecks.Zstd),
         ("JSON", JsonCheck.Container),
         ("Game", GameCheck.SettingsSchemaMode),
+        ("Text", TextCheck.Glyph),
+        ("Shaders", ShaderCheck.Compile),
         ("Input", InputChecks.Run),
         ("Background", BackgroundChecks.Run),
         ("Kenshi folder", KenshiFolderChecks.Run),
