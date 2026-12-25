@@ -81,7 +81,8 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
 
 - **Leaving the app saves the game** into the slot `autosave-left`, at most once a minute (`Start/LeaveSave`). The app asks as soon as something covers it,
   while the game still runs, and asks iOS for time until the save is written. `GamePlatform.AskForSave` carries the request; `GameSaves` takes it between
-  two ticks. All games share the slot, so a new game's save takes the place of the one before. Nothing is saved under a loading screen or in the benchmark, and the desktop never asks.
+  two ticks. All games share the slot, so a new game's save takes the place of the one before.
+  Nothing is saved under a loading screen or in the benchmark, and the desktop never asks.
 - **A save cut off while it was written:** `SaveWriter` moves the old save to `<name>.old` before the new one takes its name. When only the `.old` one is
   there, the app gives it its name back before the game starts (`Start/SaveFolders`). It deletes nothing.
 - The game's `--continue` also takes a cut-off save's `_current<N>` or `.old` folder, so the app picks the save itself and uses `--load`.
