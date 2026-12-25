@@ -152,6 +152,11 @@ internal sealed class PhoneDisplay : IMetalDisplay
     /// </summary>
     public GameProgress? Progress { get; set; }
 
+    /// <summary>
+    /// Holds the game's frames back to fewer than the screen shows; null: it does not.
+    /// </summary>
+    public FramePace? Pace { get; set; }
+
     #region Main thread
 
     /// <summary>
@@ -202,6 +207,9 @@ internal sealed class PhoneDisplay : IMetalDisplay
     private void HandleEvents(string during, bool newFrame)
     {
         using GamePool pool = new();
+
+        // Before the input is taken, so that the frame has the newest. Loading screens are not held back.
+        if (during == GameProgress.Frame && Pace is { } pace) Thread.Sleep(pace.Next());
 
         TakePosted(newFrame);
 

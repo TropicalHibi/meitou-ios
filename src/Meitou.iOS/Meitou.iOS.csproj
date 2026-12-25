@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Not in MeitouClient.slnx: it needs the iOS workload, on a Mac (docs/ios-port.md). -->
   <Import Project="Trimming/Trimming.props" />
+  <Import Project="RuntimeMemory.props" />
   <Import Project="GameFiles.targets" />
   <Import Project="FreeType.targets" />
   <PropertyGroup>

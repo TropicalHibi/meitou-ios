@@ -38,6 +38,11 @@ internal sealed class FilesPanel : UIView
     private readonly UIButton[] _starts;
 
     /// <summary>
+    /// The one of them that needs a save.
+    /// </summary>
+    private readonly UIButton _continue;
+
+    /// <summary>
     /// The check behind the text and the button.
     /// </summary>
     private readonly KenshiCheck _check;
@@ -55,15 +60,24 @@ internal sealed class FilesPanel : UIView
 
         UIStackView buttons = Stack(UILayoutConstraintAxis.Horizontal,
             Button(Loc.Tr("Check again"), _check.Start), Button(Loc.Tr("Copy"), clipboard.Copy), Button(Loc.Tr("Paste"), clipboard.Paste));
-        _starts =
+        _continue = StartButton(Loc.Tr("Continue"), StartStep.Continue);
+        UIButton[] play =
         [
-            Button(Loc.Tr("Check all shaders"), () => StartChosen?.Invoke(StartStep.Shaders)),
-            Button(Loc.Tr("First picture"), () => StartChosen?.Invoke(StartStep.Picture)),
-            Button(Loc.Tr("Test floor"), () => StartChosen?.Invoke(StartStep.Floor)),
-            Button(Loc.Tr("Main menu"), () => StartChosen?.Invoke(StartStep.Menu)),
+            _continue,
+            StartButton(Loc.Tr("New game"), StartStep.NewGame),
+            StartButton(Loc.Tr("Main menu"), StartStep.Menu),
         ];
-        AllowStart(false);
-        Fill(Stack(UILayoutConstraintAxis.Vertical, _files, buttons, Stack(UILayoutConstraintAxis.Horizontal, _starts), _note));
+        UIButton[] tests =
+        [
+            StartButton(Loc.Tr("Check all shaders"), StartStep.Shaders),
+            StartButton(Loc.Tr("First picture"), StartStep.Picture),
+            StartButton(Loc.Tr("Test floor"), StartStep.Floor),
+            StartButton(Loc.Tr("Benchmark"), StartStep.Benchmark),
+        ];
+        _starts = [.. play, .. tests];
+        AllowStart(false, hasSave: false);
+        Fill(Stack(UILayoutConstraintAxis.Vertical, _files, buttons, Stack(UILayoutConstraintAxis.Horizontal, play),
+            Stack(UILayoutConstraintAxis.Horizontal, tests), _note));
     }
 
     /// <summary>
@@ -77,11 +91,11 @@ internal sealed class FilesPanel : UIView
     public Action<string>? KenshiReady { get; set; }
 
     /// <summary>
-    /// Turns the buttons that start something on or off.
+    /// Turns the buttons that start something on or off; Continue is only on when there is a save.
     /// </summary>
-    public void AllowStart(bool allowed)
+    public void AllowStart(bool allowed, bool hasSave)
     {
-        foreach (UIButton start in _starts) start.Enabled = allowed;
+        foreach (UIButton start in _starts) start.Enabled = allowed && (start != _continue || hasSave);
     }
 
     /// <summary>
@@ -154,6 +168,11 @@ internal sealed class FilesPanel : UIView
         TextColor = UIColor.White,
         Font = UIFont.PreferredBody!,
     };
+
+    /// <summary>
+    /// A button that starts <paramref name="step"/>.
+    /// </summary>
+    private UIButton StartButton(string title, StartStep step) => Button(title, () => StartChosen?.Invoke(step));
 
     /// <summary>
     /// A button that runs <paramref name="pressed"/> on the main thread.

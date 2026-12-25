@@ -12,9 +12,14 @@ namespace Meitou.Ios.Start;
 internal sealed class GameProgress(Action shown)
 {
     /// <summary>
-    /// The name of the game's own frames, once it has loaded, and that of a wait in the middle of something else.
+    /// The name of the game's own frames, once it has loaded.
     /// </summary>
-    private const string Frame = "a frame", Wait = "a wait";
+    public const string Frame = "a frame";
+
+    /// <summary>
+    /// The name of a wait in the middle of something else.
+    /// </summary>
+    private const string Wait = "a wait";
 
     /// <summary>
     /// The frames after which the loading screen is gone and the picture counts as shown: about two seconds.

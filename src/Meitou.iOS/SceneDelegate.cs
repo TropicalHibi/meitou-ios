@@ -101,6 +101,7 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
     {
         _touch?.LetGo();
         _view?.Input.ChangeFocus(false);
+        _launcher?.Leaving();
     }
 
     /// <summary>

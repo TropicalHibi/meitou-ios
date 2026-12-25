@@ -14,17 +14,19 @@ namespace Meitou.Ios.Start;
 internal static class GameStart
 {
     /// <summary>
-    /// Runs <paramref name="step"/> with the Kenshi files in <paramref name="kenshi"/> until the game ends; its exit code. The first time, the
-    /// game's interface is made to fit <paramref name="room"/>.
+    /// Runs <paramref name="step"/> with the Kenshi files in <paramref name="kenshi"/> until the game ends; its exit code. <paramref name="save"/>: the
+    /// folder of the save to continue. The first time, the game's interface is made to fit <paramref name="room"/>.
     /// </summary>
-    public static int Run(StartStep step, string kenshi, LaunchOptions options, PhoneDisplay display, HudRoom room)
+    public static int Run(StartStep step, string kenshi, string? save, LaunchOptions options, PhoneDisplay display, HudRoom room)
     {
         long? limit = MemoryUse.Limit();
         Console.WriteLine($"phone     starting {step}, memory {MemoryUse.Describe()}, limit {(limit is { } bytes ? bytes >> 20 : 0)} MB (0: unknown), "
             + $"the GPU recommends {display.RecommendedMemory >> 20} MB");
+        Console.WriteLine($"phone     .NET's memory settings: {RuntimeMemory.Describe()}");
         Environment.SetEnvironmentVariable(GameInstall.EnvironmentVariable, kenshi);
         Action shown = () => Shown(step);
         display.Progress = new GameProgress(shown);
+        if (options.FramesPerSecond is { } frames) display.Pace = new FramePace(frames, TimeProvider.System);
 
         if (step == StartStep.Picture)
         {
@@ -34,7 +36,7 @@ internal static class GameStart
 
         if (FirstSettings.WriteIfMissing(UserConfig.DefaultPath)) Console.WriteLine($"phone     wrote the first settings to {UserConfig.DefaultPath}");
         if (TouchSettings.WriteOnce(UserConfig.DefaultPath, room)) Console.WriteLine($"phone     made the interface larger for {room}");
-        string[] arguments = GameArguments.For(step, PhoneFolders.Caches, limit, options.Game);
+        string[] arguments = GameArguments.For(step, PhoneFolders.Caches, save, PhoneFolders.Benchmark, limit, options.Game);
         Console.WriteLine($"phone     options {string.Join(' ', arguments)}");
 
         AppLog.HandOver();
@@ -42,11 +44,11 @@ internal static class GameStart
     }
 
     /// <summary>
-    /// The picture is there.
+    /// The picture is there. A benchmark is only over when the game ends.
     /// </summary>
     private static void Shown(StartStep step)
     {
         Console.WriteLine($"phone     shown, memory {MemoryUse.Describe()}");
-        TestStatus.Write(step, TestStatus.Done);
+        if (step != StartStep.Benchmark) TestStatus.Write(step, TestStatus.Done);
     }
 }

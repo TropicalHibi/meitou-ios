@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace Meitou.Ios.Trial;
 
 /// <summary>
-/// Logs how evenly the frames come, once every <see cref="Frames"/>, under the name <paramref name="source"/>.
+/// Logs how evenly the frames come and how hot iOS says the phone is, once every <see cref="Frames"/>, under the name <paramref name="source"/>.
 /// </summary>
 internal sealed class FrameTimes(string source)
 {
@@ -43,7 +43,8 @@ internal sealed class FrameTimes(string source)
         if (_sum.Count < Frames) return;
 
         string gpu = gpuMilliseconds is { } time ? $", GPU {time:0.00} ms" : "";
-        Console.WriteLine($"{source,-10}{Frames} frames: {_sum.Total / Frames:0.00} ms each, {_sum.Worst:0.0} ms at most{gpu}");
+        string heat = $", heat {NSProcessInfo.ProcessInfo.ThermalState}";
+        Console.WriteLine($"{source,-10}{Frames} frames: {_sum.Total / Frames:0.00} ms each, {_sum.Worst:0.0} ms at most{gpu}{heat}");
         _sum = default;
     }
 }

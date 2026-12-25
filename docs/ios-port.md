@@ -45,7 +45,7 @@ settings and calling the entry point come from [KenshiDroid](https://github.com/
 
 ### Starting the game
 
-Once the Kenshi files are ready and the checks are over, the panel offers four steps. The last three take the screen until the app is closed
+Once the Kenshi files are ready and the checks are over, the panel offers these steps. All but the shader check take the screen until the app is closed
 (`Start/GameLauncher`, `Start/GameThread`).
 
 | Button | `--start` | What runs |
@@ -54,23 +54,65 @@ Once the Kenshi files are ready and the checks are over, the panel offers four s
 | First picture | `picture` | The game's loading screen, with nothing loading |
 | Test floor | `floor` | The game with `--sandbox 1`: one character on a flat floor |
 | Main menu | `menu` | The game's normal start |
+| New game | `newgame` | `--new-game Wanderer` |
+| Continue | `continue` | `--load` with the newest whole save, Meitou's or one in the Kenshi folder; off without one |
+| Benchmark | `benchmark` | `--benchmark potato` with `shark-flyby`; results in `Documents/Benchmark`, then the game ends |
 
 - `--start <step>` among the app's launch arguments starts a step by itself. `Logs/test-status.txt` says how far it is: `waiting`, then `Floor: done` or
-  `Floor: ended`. `tools/scripts/phone-test.ps1` uses both to go through the steps from a Windows PC.
+  `Floor: ended`. `tools/scripts/phone-test.ps1` uses both to go through the steps from a Windows PC; its `leave` step
+  opens the phone's Settings over the game and waits for the save.
 - `Documents/launch-options.txt` adds [launch options](launch-options.md) after the app's own (`Start/GameArguments`), so they win. A word
   `MEITOU_...=value` is an environment variable, and a line that starts with # is left out. It is read when the app starts.
 - A first start writes the settings file with the Potato preset and without Discord (`Start/FirstSettings`); without a file the game takes High.
+- `--phone-fps <n>` in that file is the app's own: at most `n` frames a second. The game's frame limit does nothing on Metal with vsync, which is always
+  on here.
 - `--metal-gpu-budget` is a third of the memory iOS lets the app use, at least 1024 MB: the game's default is made for Macs.
-- `Logs/log.txt` gets the time, shader time and memory of each loading step, the frame times, and a line whenever the memory use changed by 128 MB.
+- `Logs/log.txt` gets the time, shader time and memory of each loading step, the frame times with iOS's heat level, a line whenever the memory use
+  changed by 128 MB, and the battery's charge and the heat level at the start, the end, every 5 minutes and when the heat changes.
+- `phone-test.ps1` reads the battery's temperature over the cable once a minute: `summary.txt` has each step's first, highest and last one,
+  `numbers.txt` all.
 - The screen stays on while the game is in front.
 - .NET on iOS has no `Process.TotalProcessorTime`, console input or process start: they throw `PlatformNotSupportedException` (**Verified** in 11.0.1's
   `Process.iOS.cs` and with the platform analyzer). `GameConsole.CloseLog` reads the console again, so the app takes its log off the console instead
   before the game opens `log.txt` anew (`Start/AppLog`): with both, two writers would write over each other (**Verified** on Linux). Don't set
   `MEITOU_LOG_TIMES` there.
 
+### Saves
+
+- **Leaving the app saves the game** into the slot `autosave-left`, at most once a minute (`Start/LeaveSave`). The app asks as soon as something covers it,
+  while the game still runs, and asks iOS for time until the save is written. `GamePlatform.AskForSave` carries the request; `GameSaves` takes it between
+  two ticks. All games share the slot, so a new game's save takes the place of the one before.
+  Nothing is saved under a loading screen or in the benchmark, and the desktop never asks.
+- **A save cut off while it was written:** `SaveWriter` moves the old save to `<name>.old` before the new one takes its name. When only the `.old` one is
+  there, the app gives it its name back before the game starts (`Start/SaveFolders`). It deletes nothing.
+- The game's `--continue` also takes a cut-off save's `_current<N>` or `.old` folder, so the app picks the save itself and uses `--load`.
+- The app clears the settings' `continueSave` at each start, so the menu's Continue takes Meitou's newest save: iOS can move the app's folder with an
+  update, and then a kept path is wrong.
+
 ### Runtime settings
 
-`MeitouClient.runtimeconfig.json` is left out of the app. Its settings are **not applied on iOS**; memory settings are chosen when the game runs there.
+`MeitouClient.runtimeconfig.json` is left out of the app, so its settings are **not applied on iOS**. `RuntimeMemory.props` sets the app's own:
+`System.GC.ConserveMemory` 5 and `System.GC.Gen0MaxBudget` 16777216. The check "Memory settings" fails when the runtime did not take them.
+
+- .NET for iOS has no server garbage collector (`clrdefinitions.cmake`), and it sizes the heap by the phone's memory, not by the app's limit.
+- **Observed** on Linux, 11.0.1, workstation collector, 780 MB of live objects and 160 MB/s of new ones for 60 s: peak and longest pause.
+
+| Settings | Peak | Pause |
+| --- | --- | --- |
+| None | 2.2 GB | 47 ms |
+| The app's two | 1.4 GB | 35 ms |
+| A hard limit of 2000 MB | 2.0 GB | 517 ms |
+
+On the phone, PR #19's build, 6144 MB for the app, Potato, **Observed** in one run each; the two settings came from the environment:
+
+| Step | Memory when shown | Highest logged | Managed heap at most |
+| --- | --- | --- | --- |
+| Test floor, without them | 1.6 GB | 1.7 GB | 0.6 GB |
+| Main menu with its 3D scene, without them | 4.5 GB | 4.5 GB, then 3.8 GB | 2.3 GB |
+| The same, with the two settings | 3.4 GB | 3.9 GB | 1.8 GB |
+| New game in The Hub, with the two settings | 4.3 GB | 4.5 GB, then 4.2 GB | 2.4 GB |
+
+The desktop's settings:
 
 | Setting | Desktop value |
 | --- | --- |
@@ -286,6 +328,9 @@ auto-lock. The menu's text is very small.
 | Main menu, Potato, 1311 x 603 | loaded in about 50 s; 4495 MB when shown, 3838 MB soon after |
 | Main menu, first 600 frames | 19 ms each, 434.5 ms at most |
 | Check all shaders | 47 s; 178 passed, 10 refused, 14 not whole |
+| The world without pictures, 300 s | 1319 MB at most, 30 frames a second (its limit) |
+| New game in The Hub, Potato | [memory](#runtime-settings); 16.7 ms a frame for 5 minutes |
+| Main menu left open (the Ashlands Christmas scene) | 16.7 ms a frame at first, 59.4 ms after 9000 frames; memory stays; a restart is fast again |
 
 The 10 refused shaders are not ones the game compiles. Their static strings are sources with more samplers than Metal's 16; the renderers port them to read
 their textures through [the bindless table](metal-backend.md#the-bindless-table) first. **Verified** on Linux: the ported ones have no sampler outside the table.
