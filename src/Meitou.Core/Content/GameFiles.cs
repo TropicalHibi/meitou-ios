@@ -18,9 +18,9 @@ public static class GameFiles
 
     /// <summary>
     /// A folder's entries by name ignoring case, each to its spelling on disk (<c>Entries</c>), and the folder's write time when it
-    /// was listed (<c>Stamp</c>).
+    /// was listed (<c>Stamp</c>). Not <c>Readable</c>: the folder may be entered but not listed, as those above an iPhone app's own.
     /// </summary>
-    sealed record Listing(DateTime Stamp, Dictionary<string, string> Entries);
+    sealed record Listing(DateTime Stamp, Dictionary<string, string> Entries, bool Readable);
 
     /// <summary>
     /// Folder -> its <see cref="Listing"/>: a name that is not in the listing makes it read again if the folder has changed since (the install is
@@ -77,15 +77,22 @@ public static class GameFiles
     }
 
     /// <summary>
-    /// The spelling on disk of <paramref name="name"/> in <paramref name="folder"/>, relisting the folder when it changed since it was cached.
+    /// The spelling on disk of <paramref name="name"/> in <paramref name="folder"/>, relisting the folder when it changed since it was cached. In a
+    /// folder that cannot be listed only the exact name is found.
     /// </summary>
     static bool Find(string folder, string name, out string real)
     {
         var listing = Listings.GetOrAdd(folder, List);
         if (listing.Entries.TryGetValue(name, out real!)) return true;
-        if (Directory.GetLastWriteTimeUtc(folder) == listing.Stamp) return false;
-        Listings[folder] = listing = List(folder);
-        return listing.Entries.TryGetValue(name, out real!);
+
+        if (Directory.GetLastWriteTimeUtc(folder) != listing.Stamp)
+        {
+            Listings[folder] = listing = List(folder);
+            if (listing.Entries.TryGetValue(name, out real!)) return true;
+        }
+
+        real = name;
+        return !listing.Readable && Path.Exists(Path.Combine(folder, name));
     }
 
     /// <summary>
@@ -95,12 +102,13 @@ public static class GameFiles
     {
         var stamp = Directory.GetLastWriteTimeUtc(folder);
         var entries = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        bool readable = true;
         try
         {
             foreach (var entry in Directory.EnumerateFileSystemEntries(folder))
                 entries.TryAdd(Path.GetFileName(entry), Path.GetFileName(entry));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        return new Listing(stamp, entries);
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { readable = false; }
+        return new Listing(stamp, entries, readable);
     }
 }
