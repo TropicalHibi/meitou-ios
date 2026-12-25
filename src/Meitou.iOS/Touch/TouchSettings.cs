@@ -30,7 +30,7 @@ internal static class TouchSettings
     private const float ButtonColumn = 72;
 
     /// <summary>
-    /// The height of the app's buttons at the top edge, in points: the chat moves below them.
+    /// The height of the app's buttons at the top edge, in points: the chat, the banners and the pause sign move below them.
     /// </summary>
     private const float ButtonRow = 56;
 
@@ -45,8 +45,8 @@ internal static class TouchSettings
     ];
 
     /// <summary>
-    /// Writes them into the settings <paramref name="file"/> for a screen with <paramref name="room"/>; false when that was done before. What the player
-    /// has already changed stays.
+    /// Writes them into the settings <paramref name="file"/> for a screen with <paramref name="room"/>; false when that was done before or
+    /// could not be saved. What the player has already changed stays.
     /// </summary>
     public static bool WriteOnce(string file, HudRoom room)
     {
@@ -57,6 +57,12 @@ internal static class TouchSettings
         if (settings.InterfaceScale == 1) settings.InterfaceScale = InterfaceScale;
         settings.HudLayout ??= Layout(room, settings.InterfaceScale);
         settings.Save();
+        if (UserConfig.LoadFrom(file, [], readOnly: true).HudLayout is null)
+        {
+            Console.WriteLine($"touch     the larger interface could not be saved to {file}; the next start tries again");
+            return false;
+        }
+
         File.WriteAllText(done, "The larger interface was written into the settings once. Delete this file to have it written again.\n");
 
         return true;
@@ -67,8 +73,8 @@ internal static class TouchSettings
     /// </summary>
     private static HudLayoutConfig Layout(HudRoom room, float interfaceScale)
     {
-        // A bar's unit in points: the game's formula (HudComposer.ComputeBaseScale, which it keeps to itself) without its limits, which no iPhone reaches
-        // at 100% to 160%.
+        // A bar's unit in points: the game's formula (HudComposer.ComputeBaseScale, which it keeps to itself) without its limits, which a picture of
+        // 2622 x 1206 pixels does not reach at 100% to 160%.
         float unit = Math.Min(room.Width / 1920, room.Height / 1080) * 1.11f * interfaceScale;
         float side = Math.Max(room.Side / unit - OwnSpace, 0), bottom = Math.Max(room.Bottom / unit - OwnSpace, 0);
 
@@ -86,7 +92,9 @@ internal static class TouchSettings
         }
 
         layout.GetOrCreate(HudLayoutConfig.OutpostId).OffsetX -= ButtonColumn / unit;
-        layout.GetOrCreate(HudLayoutConfig.ChatId).OffsetY += ButtonRow / unit;
+        foreach (string bar in (string[])[HudLayoutConfig.ChatId, HudLayoutConfig.BannersId, HudLayoutConfig.PausedBannerId])
+            layout.GetOrCreate(bar).OffsetY += ButtonRow / unit;
+
         return layout;
     }
 }

@@ -22,7 +22,7 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
     /// The least time a long press holds the right button. The game opens an order menu after up to 0.25 s, and takes an earlier release for a quick
     /// right click, which can be an attack.
     /// </summary>
-    private const double LeastHold = 0.4;
+    private static readonly TimeSpan LeastHold = TimeSpan.FromSeconds(0.3);
 
     /// <summary>
     /// How far one finger moves before it drags.
@@ -38,6 +38,12 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
     /// How much the distance between two fingers changes before they pinch.
     /// </summary>
     private const float PinchStart = 16;
+
+    /// <summary>
+    /// How many times more that distance has to change than their middle moves for a pinch: 2 when one finger rests, and little in a drag whose fingers are
+    /// not equally fast.
+    /// </summary>
+    private const float PinchShare = 1.4f;
 
     /// <summary>
     /// The change of that distance for one notch of the wheel. The game's lists take whole notches only.
@@ -126,14 +132,9 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
     private SilkButton? _button;
 
     /// <summary>
-    /// Until when that button stays held if the finger lifts sooner.
+    /// A long press pressed it: it stays held for <see cref="LeastHold"/>.
     /// </summary>
-    private double _holdUntil;
-
-    /// <summary>
-    /// The finger lifted, and its button is let go at <see cref="_holdUntil"/>.
-    /// </summary>
-    private bool _releaseDue;
+    private bool _long;
 
     /// <summary>
     /// Where the middle between the two fingers was last.
@@ -158,7 +159,7 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
     /// <summary>
     /// When <see cref="Elapsed"/> has to be called next; null while nothing waits.
     /// </summary>
-    public double? NextTime => _releaseDue ? _holdUntil : _gesture == Gesture.Deciding ? _startTime + LongPress : null;
+    public double? NextTime => _gesture == Gesture.Deciding ? _startTime + LongPress : null;
 
     #region Fingers
 
@@ -168,7 +169,6 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
     public void Begin(nint finger, Vector2 at, double time)
     {
         Elapsed(time);
-        if (_releaseDue) ReleaseButton();
 
         if (_gesture == Gesture.None)
         {
@@ -184,21 +184,35 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
     }
 
     /// <summary>
-    /// A finger moved.
+    /// Fingers moved. Those that moved at once are taken together: one after the other, a drag of two would first look like a pinch.
     /// </summary>
-    public void Move(nint finger, Vector2 at, double time)
+    public void Move(IEnumerable<(nint Finger, Vector2 At)> moves, double time)
     {
         Elapsed(time);
-        if (!_fingers.ContainsKey(finger)) return;
+        bool moved = false;
+        foreach ((nint finger, Vector2 at) in moves)
+        {
+            if (!_fingers.ContainsKey(finger)) continue;
 
-        _fingers[finger] = at;
-        if (_gesture is Gesture.Deciding or Gesture.Holding && Vector2.Distance(_start, at) >= DragStart) StartDrag();
+            _fingers[finger] = at;
+            moved = true;
+        }
+
+        if (moved) Follow();
+    }
+
+    /// <summary>
+    /// Goes on with the gesture where the fingers are now.
+    /// </summary>
+    private void Follow()
+    {
+        if (_gesture is Gesture.Deciding or Gesture.Holding && Vector2.Distance(_start, _fingers.Values.First()) >= DragStart) StartDrag();
         else if (_gesture == Gesture.DecidingTwo) DecideTwo();
 
         switch (_gesture)
         {
             case Gesture.Dragging:
-                input.MovePointerTo(magnifier.ToPicture(at));
+                input.MovePointerTo(magnifier.ToPicture(_fingers.Values.First()));
                 break;
             case Gesture.Pinching:
                 Pinch();
@@ -219,7 +233,6 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
 
         if (_gesture == Gesture.Deciding) input.Tap(magnifier.ToPicture(_start), Button());
         else if (_gesture == Gesture.Turning) keys.Release(InputAction.Orbit);
-        else if (_button is not null && time < _holdUntil) _releaseDue = true;
         else ReleaseButton();
 
         _gesture = _fingers.Count == 0 ? Gesture.None : Gesture.Spent;
@@ -238,22 +251,15 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
     }
 
     /// <summary>
-    /// Time passed: a finger that rests becomes the right button, and one that lifted early lets go of it.
+    /// Time passed: a finger that rests becomes the right button.
     /// </summary>
     public void Elapsed(double time)
     {
         if (NextTime is not { } due || time < due) return;
 
-        if (_releaseDue)
-        {
-            ReleaseButton();
-            return;
-        }
-
-        _right = true;
+        (_right, _long) = (true, true);
         PressButton();
         _gesture = Gesture.Holding;
-        _holdUntil = time + LeastHold;
     }
 
     #endregion
@@ -281,7 +287,6 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
     private void PressButton()
     {
         _button = Button();
-        _holdUntil = 0;
         input.PlacePointer(magnifier.ToPicture(_start));
         input.PressButton(_button.Value);
         input.NextFrame();
@@ -292,8 +297,13 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
     /// </summary>
     private void ReleaseButton()
     {
-        if (_button is { } button) input.ReleaseButton(button);
-        (_button, _releaseDue) = (null, false);
+        if (_button is { } button)
+        {
+            if (_long) input.Hold(LeastHold);
+            input.ReleaseButton(button);
+        }
+
+        (_button, _long) = (null, false);
     }
 
     #endregion
@@ -320,7 +330,7 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
         if (moved < TurnStart && pinched < PinchStart) return;
 
         _middle = middle;
-        if (pinched >= moved)
+        if (pinched >= moved * PinchShare)
         {
             _gesture = Gesture.Pinching;
         }

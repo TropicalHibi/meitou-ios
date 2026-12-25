@@ -90,7 +90,8 @@ internal sealed class TouchSurface : UIView
     /// <inheritdoc/>
     public override void TouchesMoved(NSSet touches, UIEvent? evt)
     {
-        foreach (UITouch touch in touches.ToArray<UITouch>()) _gestures.Move(touch.Handle, At(touch), touch.Timestamp);
+        UITouch[] moved = touches.ToArray<UITouch>();
+        _gestures.Move(moved.Select(touch => ((nint)touch.Handle, At(touch))), moved.Max(touch => touch.Timestamp));
         Wait();
     }
 

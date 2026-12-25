@@ -117,7 +117,7 @@ the game's entry point. The rules each class follows are in the interfaces' comm
 | --- | --- |
 | Tap | Select button (left click) |
 | Drag | Select button held |
-| Long press, 0.35 s | Command button (right) held until the finger lifts, at least 0.4 s |
+| Long press, 0.35 s | Command button (right) held until the finger lifts, at least 0.3 s |
 | Tap with Right click held | Command button, pressed and let go in one frame |
 | Two-finger pinch | One notch of the wheel per 12% |
 | Two-finger drag | Orbit's button held; magnified, it moves the picture instead |
@@ -125,13 +125,16 @@ the game's entry point. The rules each class follows are in the interfaces' comm
 
 - **What the game needs** (**Verified** in its code, `KitInput`, `MetalGameLoop.OnMouseMove`, `ContextMenuWindow`): its interface looks at the pointer once a
   frame, so a drag presses where the finger came down and moves from the next frame on (`PhoneInput.NextFrame`). While the camera turns it puts the pointer
-  back, so only the way counts (`MovePointer`). The order menu opens after 0.2 s, on a portrait 0.25 s, and a sooner release is the quick order: hence the 0.4 s.
-  Lists take the wheel's sign only: hence whole notches.
+  back, so only the way counts (`MovePointer`). The order menu opens after 0.2 s, on a portrait 0.25 s, and a sooner release is the quick order:
+  hence the 0.3 s, which `PhoneInput.Hold` times on the game's thread, with a frame drawn after it. Lists take the wheel's sign only: hence whole notches.
 - `PlayerKeys` presses what `controls.cfg` and the saved settings bind to each action, and reads the settings again after each change.
-- Load has to be held for 0.6 s. The keyboard's return key is Enter and closes it.
+- Menu and Load have to be held for 0.5 s: Esc on the title screen quits the game at once. The keyboard's return key is Enter and closes it.
 - Magnify enlarges the picture twice on the screen; the game draws no more pixels.
 - `TouchSettings` writes Interface scale 150% and bars that are clear of the Dynamic Island, once: `meitou.user.json.touch` beside the settings marks it.
-  Choosing a HUD layout in the settings puts the bars back to the edges.
+  Choosing a HUD layout or resetting the settings puts the bars back to the edges. After a reset, which also sets 100%, deleting the
+  mark writes both again.
+- **Sizes on the phone** (**Verified**, screenshots of an iPhone 18 Pro, 100%): a bar's unit is 0.41 points, the bars' text is 4 to 5 points and the main
+  menu's rows are 13 points high. The tutorial notes take the left 13% of the screen, so the stick stands beside them.
 - The gestures, the stick, the keys and the settings need no UIKit, and the check "Touch" runs them.
 
 The Mac window has [not been tested](metal-backend.md#the-window-on-macos) since it went behind these interfaces.

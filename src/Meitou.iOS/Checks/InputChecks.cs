@@ -97,12 +97,12 @@ internal static class InputChecks
     }
 
     /// <summary>
-    /// An input whose events are written down with the state the game would see at each.
+    /// An input whose events are written down with the state the game would see at each; <paramref name="clock"/> times its holds.
     /// </summary>
-    internal static (PhoneInput Input, List<string> Seen) Recorded()
+    internal static (PhoneInput Input, List<string> Seen) Recorded(TimeProvider? clock = null)
     {
         List<string> seen = [];
-        PhoneInput input = new(() => null, _ => { });
+        PhoneInput input = new(() => null, _ => { }, clock);
         input.KeyDown += key => seen.Add(key + " down " + Held(key));
         input.KeyUp += key => seen.Add(key + " up " + Held(key));
         input.Typed += character => seen.Add(character.ToString());

@@ -22,6 +22,7 @@ internal static class TouchChecks
 
         OneFingerClicksAndDrags();
         LongPressIsTheRightButton();
+        ShortLongPressOpensTheMenu();
         RightClickButtonClicksAtOnce();
         TwoFingersNeverClick();
         NothingStaysHeld();
@@ -45,19 +46,19 @@ internal static class TouchChecks
     {
         Fingers fingers = new();
         fingers.Gestures.Begin(1, new Vector2(100, 100), 0);
-        fingers.Gestures.Move(1, new Vector2(105, 100), 0.05);
+        fingers.Move(1, new Vector2(105, 100), 0.05);
         fingers.Gestures.End(1, 0.1);
         fingers.Expect("placed 100 100, Left down 100 100, Left up 100 100");
 
         fingers.Gestures.Begin(1, new Vector2(100, 100), 1);
-        fingers.Gestures.Move(1, new Vector2(120, 100), 1.05);
+        fingers.Move(1, new Vector2(120, 100), 1.05);
         fingers.Expect("placed 100 100, Left down 100 100");
         fingers.Expect("moved 120 100");
 
         // A second finger changes nothing, and does not end the drag when it lifts.
         fingers.Gestures.Begin(2, new Vector2(300, 100), 1.1);
         fingers.Gestures.End(2, 1.2);
-        fingers.Gestures.Move(1, new Vector2(140, 100), 2);
+        fingers.Move(1, new Vector2(140, 100), 2);
         fingers.Gestures.End(1, 2.1);
         fingers.Expect("moved 140 100, Left up 140 100");
     }
@@ -75,18 +76,40 @@ internal static class TouchChecks
         fingers.Gestures.Elapsed(0.35);
         fingers.Expect("placed 50 60, Right down 50 60");
 
-        fingers.Gestures.End(1, 0.45);
-        fingers.Expect("");
-        fingers.Gestures.Elapsed(fingers.Gestures.NextTime!.Value);
-        fingers.Expect("Right up 50 60");
+        fingers.Gestures.End(1, 2);
         EngineChecks.Require(fingers.Gestures.NextTime is null, "Something still waits after the long press.");
+        fingers.Clock.Seconds = 2;
+        fingers.Expect("");
+        fingers.Expect("");
+        fingers.Expect("Right up 50 60");
 
-        fingers.Gestures.Begin(1, new Vector2(50, 60), 1);
-        fingers.Gestures.Elapsed(1.35);
-        fingers.Gestures.Move(1, new Vector2(80, 60), 2);
-        fingers.Gestures.End(1, 3);
+        fingers.Gestures.Begin(1, new Vector2(50, 60), 3);
+        fingers.Gestures.Elapsed(3.35);
+        fingers.Move(1, new Vector2(80, 60), 4);
         fingers.Expect("placed 50 60, Right down 50 60");
-        fingers.Expect("moved 80 60, Right up 80 60");
+        fingers.Expect("moved 80 60");
+    }
+
+    /// <summary>
+    /// A finger that lifts just after the long press lets go only when the game has drawn a frame after the order menu's time, however slow the frames are
+    /// and whatever comes next: sooner it would be a quick order.
+    /// </summary>
+    private static void ShortLongPressOpensTheMenu()
+    {
+        Fingers fingers = new();
+        fingers.Gestures.Begin(1, new Vector2(50, 60), 0);
+        fingers.Gestures.Elapsed(0.35);
+        fingers.Gestures.End(1, 0.36);
+        fingers.Gestures.Begin(1, new Vector2(10, 20), 0.4);
+        fingers.Gestures.End(1, 0.45);
+        fingers.Expect("placed 50 60, Right down 50 60");
+        fingers.Expect("");
+
+        fingers.Clock.Seconds = 0.29;
+        fingers.Expect("");
+        fingers.Clock.Seconds = 5;
+        fingers.Expect("");
+        fingers.Expect("Right up 50 60, placed 10 20, Left down 10 20, Left up 10 20");
     }
 
     /// <summary>
@@ -114,22 +137,21 @@ internal static class TouchChecks
         fingers.Expect("");
 
         fingers.Two(1);
-        fingers.Gestures.Move(2, new Vector2(230, 100), 1.1);
+        fingers.Move(2, new Vector2(230, 100), 1.1);
         fingers.Expect("placed 165 100, wheel 1, wheel 1");
-        fingers.Gestures.Move(2, new Vector2(198, 100), 1.2);
+        fingers.Move(2, new Vector2(198, 100), 1.2);
         fingers.Expect("placed 149 100, wheel -1, wheel -1");
         fingers.Gestures.End(1, 1.3);
-        fingers.Gestures.Move(2, new Vector2(400, 100), 1.4);
+        fingers.Move(2, new Vector2(400, 100), 1.4);
         fingers.Gestures.End(2, 5);
         fingers.Expect("");
 
         fingers.Two(6);
-        fingers.Gestures.Move(1, new Vector2(120, 100), 6.1);
-        fingers.Gestures.Move(2, new Vector2(220, 100), 6.1);
-        fingers.Gestures.Move(1, new Vector2(140, 100), 6.2);
+        fingers.Gestures.Move([(1, new Vector2(130, 100)), (2, new Vector2(220, 100))], 6.1);
+        fingers.Gestures.Move([(1, new Vector2(150, 100)), (2, new Vector2(240, 100))], 6.2);
         fingers.Gestures.End(1, 6.3);
         fingers.Gestures.End(2, 6.4);
-        EngineChecks.Require(!fingers.Take().Contains("Left"), "Two fingers clicked.");
+        fingers.Expect("placed 150 100, Middle down 150 100, moved 150 100, moved 170 100, Middle up 170 100");
     }
 
     /// <summary>
@@ -147,10 +169,13 @@ internal static class TouchChecks
         fingers.Gestures.Elapsed(1.35);
         fingers.Gestures.Cancel();
         fingers.Expect("placed 50 60, Right down 50 60");
+        fingers.Expect("");
+        fingers.Clock.Seconds = 0.5;
+        fingers.Expect("");
         fingers.Expect("Right up 50 60");
 
         fingers.Two(2);
-        fingers.Gestures.Move(1, new Vector2(100, 130), 2.1);
+        fingers.Move(1, new Vector2(100, 130), 2.1);
         fingers.Gestures.Cancel();
         fingers.Expect("placed 150 100, Middle down 150 100, moved 150 100, Middle up 150 100");
         EngineChecks.Require(fingers.Gestures.NextTime is null, "Something still waits after the touches were taken away.");
@@ -171,8 +196,8 @@ internal static class TouchChecks
         fingers.Expect("placed 400 200, Left down 400 200, Left up 400 200, placed 200 100, Left down 200 100, Left up 200 100");
 
         fingers.Two(2);
-        fingers.Gestures.Move(1, new Vector2(100, 130), 2.1);
-        fingers.Gestures.Move(1, new Vector2(100, 2000), 2.2);
+        fingers.Move(1, new Vector2(100, 130), 2.1);
+        fingers.Move(1, new Vector2(100, 2000), 2.2);
         fingers.Gestures.End(1, 2.3);
         fingers.Gestures.End(2, 2.3);
         fingers.Expect("");
@@ -294,7 +319,7 @@ internal static class TouchChecks
         /// </summary>
         public Fingers()
         {
-            (_input, _seen) = InputChecks.Recorded();
+            (_input, _seen) = InputChecks.Recorded(Clock);
             Gestures = new TouchGestures(_input, new PlayerKeys(_input), Magnifier);
         }
 
@@ -307,6 +332,16 @@ internal static class TouchChecks
         /// The magnifier they ask.
         /// </summary>
         public Magnifier Magnifier { get; } = new();
+
+        /// <summary>
+        /// The game thread's clock.
+        /// </summary>
+        public MadeUpClock Clock { get; } = new();
+
+        /// <summary>
+        /// Moves one finger.
+        /// </summary>
+        public void Move(nint finger, Vector2 at, double time) => Gestures.Move([(finger, at)], time);
 
         /// <summary>
         /// Puts two fingers down, 100 points apart, finger 1 at the left.
@@ -335,5 +370,22 @@ internal static class TouchChecks
             Take();
             InputChecks.Expect(_seen, expected);
         }
+    }
+
+    /// <summary>
+    /// A clock that stands still until it is set.
+    /// </summary>
+    private sealed class MadeUpClock : TimeProvider
+    {
+        /// <summary>
+        /// What it shows.
+        /// </summary>
+        public double Seconds { get; set; }
+
+        /// <inheritdoc/>
+        public override long TimestampFrequency => 1000;
+
+        /// <inheritdoc/>
+        public override long GetTimestamp() => (long)(Seconds * TimestampFrequency);
     }
 }

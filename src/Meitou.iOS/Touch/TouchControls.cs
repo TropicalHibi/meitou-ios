@@ -26,14 +26,19 @@ internal sealed class TouchControls : UIView
     private const float Space = 6;
 
     /// <summary>
+    /// The width of the game's tutorial notes at the left edge, as a part of the screen's: the stick stands beside them.
+    /// </summary>
+    private const float NotesShare = 0.135f;
+
+    /// <summary>
     /// How much of the screen's height below the controls belongs to the game's bars: 0.43 with the larger interface (<see cref="TouchSettings"/>).
     /// </summary>
     private const float BarsShare = 0.45f;
 
     /// <summary>
-    /// How long Load has to be held, so that a slip does not load an old game.
+    /// How long Menu and Load have to be held: a slip must not load an old game, or end the game on its title screen, where Esc quits.
     /// </summary>
-    private const double LoadHold = 0.6;
+    private const double SafeHold = 0.5;
 
     /// <summary>
     /// The player's keys.
@@ -72,12 +77,13 @@ internal sealed class TouchControls : UIView
         _magnify = Button("plus.magnifyingglass", Loc.Tr("Magnify"), () => Magnify?.Invoke());
 
         UIView left = Stack(UILayoutConstraintAxis.Horizontal,
-            Key("line.3.horizontal", Loc.Tr("Menu"), InputAction.Quit), Key("pause.fill", Loc.Tr("Pause"), InputAction.Pause),
+            HeldKey("line.3.horizontal", Loc.Tr("Menu"), InputAction.Quit), Key("pause.fill", Loc.Tr("Pause"), InputAction.Pause),
             Key("1.circle", Loc.Tr("Speed 1"), InputAction.Speed1), Key("2.circle", Loc.Tr("Speed 2"), InputAction.Speed2),
             Key("3.circle", Loc.Tr("Speed 3"), InputAction.Speed3));
         UIView right = Stack(UILayoutConstraintAxis.Horizontal,
             Key("bag", Loc.Tr("Inventory"), InputAction.ToggleInventory), Key("hand.raised", Loc.Tr("Stop"), InputAction.StopMovement),
-            Key("square.and.arrow.down", Loc.Tr("Save"), InputAction.QuickSave), LoadButton());
+            Key("square.and.arrow.down", Loc.Tr("Save"), InputAction.QuickSave),
+            HeldKey("square.and.arrow.up", Loc.Tr("Load"), InputAction.QuickLoad));
         UIView column = Stack(UILayoutConstraintAxis.Vertical,
             _magnify, Button("keyboard", Loc.Tr("Keyboard"), () => Keyboard?.Invoke()), RightClickButton());
 
@@ -147,17 +153,17 @@ internal sealed class TouchControls : UIView
     }
 
     /// <summary>
-    /// The Load button, which has to be held for a moment.
+    /// A button that presses a key of the game once it was held for a moment.
     /// </summary>
-    private UIButton LoadButton()
+    private UIButton HeldKey(string symbol, string name, InputAction action)
     {
-        UIButton button = NewButton("square.and.arrow.up", Loc.Tr("Load"));
+        UIButton button = NewButton(symbol, name);
         button.AddGestureRecognizer(new UILongPressGestureRecognizer(press =>
         {
-            if (press.State == UIGestureRecognizerState.Began) _keys.Click(InputAction.QuickLoad);
+            if (press.State == UIGestureRecognizerState.Began) _keys.Click(action);
         })
         {
-            MinimumPressDuration = LoadHold,
+            MinimumPressDuration = SafeHold,
         });
         return button;
     }
@@ -219,8 +225,9 @@ internal sealed class TouchControls : UIView
         }
 
         UILayoutGuide safe = SafeAreaLayoutGuide;
-        UILayoutGuide bars = new();
+        UILayoutGuide bars = new(), notes = new();
         AddLayoutGuide(bars);
+        AddLayoutGuide(notes);
         NSLayoutConstraint.ActivateConstraints(
         [
             bars.BottomAnchor.ConstraintEqualTo(BottomAnchor),
@@ -235,7 +242,9 @@ internal sealed class TouchControls : UIView
 
             _stick.WidthAnchor.ConstraintEqualTo(StickView.Side),
             _stick.HeightAnchor.ConstraintEqualTo(StickView.Side),
-            _stick.LeadingAnchor.ConstraintEqualTo(safe.LeadingAnchor),
+            notes.LeadingAnchor.ConstraintEqualTo(LeadingAnchor),
+            notes.WidthAnchor.ConstraintEqualTo(WidthAnchor, NotesShare),
+            _stick.LeadingAnchor.ConstraintEqualTo(notes.TrailingAnchor),
             _stick.BottomAnchor.ConstraintEqualTo(bars.TopAnchor),
             column.TrailingAnchor.ConstraintEqualTo(safe.TrailingAnchor),
             column.BottomAnchor.ConstraintEqualTo(bars.TopAnchor),

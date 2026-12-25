@@ -11,7 +11,7 @@ namespace Meitou.Ios.Input;
 /// The game's input, made of what any number of senders post (the keyboard, a tap, a control on the screen): the posts are taken from any thread and
 /// raised in their order on the game thread. It keeps the pointer's position itself, because an iPhone has no pointer.
 /// </summary>
-internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> writeClipboard) : IGameInput
+internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> writeClipboard, TimeProvider? clock = null) : IGameInput
 {
     /// <summary>
     /// The post that ends a frame's events (<see cref="NextFrame"/>).
@@ -32,6 +32,21 @@ internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> wri
     /// The buttons held as of the last event raised.
     /// </summary>
     private readonly HashSet<SilkButton> _buttons = [];
+
+    /// <summary>
+    /// The clock that times how long a button is held.
+    /// </summary>
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
+    /// <summary>
+    /// When the last button press was raised.
+    /// </summary>
+    private long _pressed;
+
+    /// <summary>
+    /// How long that button stays down before what is posted next is raised; null while nothing waits (<see cref="Hold"/>).
+    /// </summary>
+    private TimeSpan? _hold;
 
     /// <inheritdoc/>
     public event Action<SilkKey>? KeyDown;
@@ -148,6 +163,12 @@ internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> wri
     public void ReleaseButton(SilkButton button) => _posted.Enqueue(() => RaiseButtonUp(button));
 
     /// <summary>
+    /// What is posted from here on waits until the button pressed last was down for <paramref name="time"/> and the game has drawn a frame after that. The
+    /// game times how long a button is held itself, so only its own thread can tell that a slow frame did not swallow the hold.
+    /// </summary>
+    public void Hold(TimeSpan time) => _posted.Enqueue(() => _hold = time);
+
+    /// <summary>
     /// A finger tapped at a position in points: a click there.
     /// </summary>
     public void Tap(Vector2 at, SilkButton button = SilkButton.Left) => _posted.Enqueue(() =>
@@ -177,11 +198,18 @@ internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> wri
     #region On the game thread
 
     /// <summary>
-    /// Raises what was posted, in order, up to the next <see cref="NextFrame"/>.
+    /// Raises what was posted, in order, up to the next <see cref="NextFrame"/> or <see cref="Hold"/>.
     /// </summary>
     public void RaiseEvents()
     {
-        while (_posted.TryDequeue(out Action? raise))
+        if (_hold is { } time)
+        {
+            // Once the time is over, the game still needs this frame to see it.
+            if (_clock.GetElapsedTime(_pressed) >= time) _hold = null;
+            return;
+        }
+
+        while (_hold is null && _posted.TryDequeue(out Action? raise))
         {
             if (raise == FrameEnd) return;
 
@@ -239,7 +267,10 @@ internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> wri
     /// </summary>
     private void RaiseButtonDown(SilkButton button)
     {
-        if (_buttons.Add(button)) ButtonDown?.Invoke(button);
+        if (!_buttons.Add(button)) return;
+
+        _pressed = _clock.GetTimestamp();
+        ButtonDown?.Invoke(button);
     }
 
     /// <summary>

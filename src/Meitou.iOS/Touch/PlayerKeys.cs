@@ -48,12 +48,20 @@ internal sealed class PlayerKeys(PhoneInput input)
     #region Reading the bindings
 
     /// <summary>
-    /// Takes the bindings of the Kenshi files in <paramref name="kenshi"/> and of the file <paramref name="settings"/>, which may not be there yet.
+    /// Takes the bindings of the Kenshi files in <paramref name="kenshi"/> and of the file <paramref name="settings"/>, which may not be there yet. Files
+    /// that cannot be read leave the bindings as they are, and the log says so: the controls still work with the usual keys.
     /// </summary>
     public void Use(string kenshi, string settings)
     {
-        (_kenshi, _settings) = (GameInstall.Open(kenshi), settings);
-        Read(File.GetLastWriteTimeUtc(settings));
+        try
+        {
+            (_kenshi, _settings) = (GameInstall.Open(kenshi), settings);
+            Read(File.GetLastWriteTimeUtc(settings));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Console.WriteLine($"touch     the player's keys could not be read: {error.Message}");
+        }
     }
 
     /// <summary>

@@ -66,7 +66,8 @@ the game itself has run, the bytes can differ: it may change `settings.cfg` in t
 | Drag with two fingers | Turn the camera |
 | Pinch over the world or a list | Zoom, or scroll the list |
 
-The buttons at the top are menu, pause, the three speeds, inventory, stop, save, load (hold it for a moment) and hide. At the right are magnify, where two
+The buttons at the top are menu, pause, the three speeds, inventory, stop, save, load and hide. Hold menu and load for a moment. When a button covers
+something of the game, hide the controls. At the right are magnify, where two
 fingers move the picture, and the keyboard.
 
 ## 4. Update without losing files
