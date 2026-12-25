@@ -3,14 +3,16 @@
 # (docs/ios-port.md "Starting the game"). The phone keeps two changes: Apple's developer image stays mounted until the next restart, and Meitou has a save
 # or a benchmark's results when a step makes them.
 # Steps of its own, beside the app's: "leave" opens the phone's Settings over the game that the step before started, which has to save then, so that
-# "newgame,leave,continue" plays, saves and loads. "trymenu", "tryworld" and "trygame" are for a build without the app's own memory settings and New game
+# "newgame,leave,continue" plays, saves and loads. It writes over the save that Meitou made when a game was left before (the slot autosave-left): save
+# such a game under a name first. "trymenu", "tryworld" and "trygame" are for a build without the app's own memory settings and New game
 # button: they give .NET the settings at the launch, and the game its options through launch-options.txt, which gets its old text back.
 # "trynoparticles" is "trymenu" without particles, and "tryashlands" is the Christmas menu's view of the Ashlands without its people and interface: the
 # frame times of the three tell what slows a menu that stays open.
 # "water" and "grass" take a picture of the swamp round Shark and of Okran's Pride, without people or interface, with any build that has the main menu.
 #   powershell -ExecutionPolicy Bypass -File tools/scripts/phone-test.ps1 [-Steps picture,menu] [-Output <folder>]
 # Needs uv (winget install --id=astral-sh.uv -e), the iPhone connected and unlocked, Developer Mode on, and the Kenshi files on the phone.
-# The battery's temperature is read over the cable once a minute. Only Meitou's files are read. Your team's ID and the phone's identifiers are taken out of the texts. The results belong outside the repo.
+# The battery's temperature is read over the cable once a minute.
+# Only Meitou's files are read. Your team's ID and the phone's identifiers are taken out of the texts. The results belong outside the repo.
 # Look at the pictures before you share them: when Meitou ended or closed by itself, they show whatever was on the phone's screen, such as notifications.
 # If Meitou closes by itself, a step waits its full time: -TimeoutMinutes sets it (15).
 # (Runs on PowerShell 7 and Windows PowerShell 5.1.)
@@ -235,26 +237,40 @@ function Test-Leave([string] $Before) {
 
 # Runs the main menu step with options for the game, in place of the ones on the phone, which come back afterwards.
 function Test-WithOptions([string] $Name, [string] $Options, [string] $Expected) {
-    $kept = Join-Path $scratch "options-before.txt"
-    Invoke-Phone @("apps", "pull", "--documents", $app, "/Documents/launch-options.txt", $kept) | Out-Null
-    # Without a file before, one that only holds a comment stays: this script deletes nothing on the phone.
-    if (-not (Test-Path $kept)) { [IO.File]::WriteAllText($kept, "# Options for the game, see docs/ios-port.md`n") }
+    $kept = Join-Path $folder "launch-options-before.txt"
+    Save-Options $kept
 
     try {
         Send-Options "$Options`n"
         Test-Step "menu" $Name $Expected
     }
     finally {
-        Send-Options ([IO.File]::ReadAllText($kept))
-        Remove-Item $kept
+        Send-Options ([IO.File]::ReadAllText($kept)) "The phone's own launch-options.txt is not back: it is in $kept. Copy it to On My iPhone > Meitou."
     }
 }
 
-# Replaces the text of the phone's launch-options.txt.
-function Send-Options([string] $Text) {
+# Keeps the text of the phone's launch-options.txt in a file. Stops, before anything changed, when it can't be read.
+function Save-Options([string] $File) {
+    if (Test-Path $File) { Remove-Item $File }
+    $lines = Invoke-Phone @("apps", "pull", "--documents", $app, "/Documents/launch-options.txt", $File)
+    if ($LASTEXITCODE -eq 0 -and (Test-Path $File)) { return }
+
+    # Only the phone's word for a missing file counts (the tool wraps its lines). One with just a comment then stays: this script deletes nothing there.
+    if (($lines -join "") -replace "\s" -match "Nosuchfileonthedevice|AFCstatusOBJECT_NOT_FOUND") {
+        [IO.File]::WriteAllText($File, "# Options for the game, see docs/ios-port.md`n")
+        return
+    }
+    Write-Host "Reading launch-options.txt failed, so nothing was changed:"
+    $lines | Select-Object -Last 15 | ForEach-Object { Write-Host "  $_" }
+    exit 1
+}
+
+# Replaces the text of the phone's launch-options.txt; "$Advice" is said when that fails.
+function Send-Options([string] $Text, [string] $Advice = "") {
     $file = Join-Path $scratch "launch-options.txt"
     [IO.File]::WriteAllText($file, $Text)
     $lines = Invoke-Phone @("apps", "push", "--documents", $app, $file, "/Documents/launch-options.txt")
+    if ($LASTEXITCODE -ne 0 -and $Advice) { Write-Host $Advice }
     Assert-Phone "Writing launch-options.txt" $lines
 }
 

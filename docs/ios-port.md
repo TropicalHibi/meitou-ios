@@ -67,9 +67,10 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
 - `--phone-fps <n>` in that file is the app's own: at most `n` frames a second. The game's frame limit does nothing on Metal with vsync, which is always
   on here.
 - `--metal-gpu-budget` is a third of the memory iOS lets the app use, at least 1024 MB: the game's default is made for Macs.
-- `Logs/log.txt` gets the time, shader time and memory of each loading step, the frame times with iOS's heat level, and a line whenever the memory use changed by 128 MB,
-  and the battery's charge and the heat level at the start, the end, every 5 minutes and when the heat changes.
-- `phone-test.ps1` reads the battery's temperature over the cable once a minute: `summary.txt` has each step's first, highest and last one, `numbers.txt` all.
+- `Logs/log.txt` gets the time, shader time and memory of each loading step, the frame times with iOS's heat level, a line whenever the memory use
+  changed by 128 MB, and the battery's charge and the heat level at the start, the end, every 5 minutes and when the heat changes.
+- `phone-test.ps1` reads the battery's temperature over the cable once a minute: `summary.txt` has each step's first, highest and last one,
+  `numbers.txt` all.
 - The screen stays on while the game is in front.
 - .NET on iOS has no `Process.TotalProcessorTime`, console input or process start: they throw `PlatformNotSupportedException` (**Verified** in 11.0.1's
   `Process.iOS.cs` and with the platform analyzer). `GameConsole.CloseLog` reads the console again, so the app takes its log off the console instead
@@ -80,7 +81,7 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
 
 - **Leaving the app saves the game** into the slot `autosave-left`, at most once a minute (`Start/LeaveSave`). The app asks as soon as something covers it,
   while the game still runs, and asks iOS for time until the save is written. `GamePlatform.AskForSave` carries the request; `GameSaves` takes it between
-  two ticks. Nothing is saved under a loading screen or in the benchmark, and the desktop never asks.
+  two ticks. All games share the slot, so a new game's save takes the place of the one before. Nothing is saved under a loading screen or in the benchmark, and the desktop never asks.
 - **A save cut off while it was written:** `SaveWriter` moves the old save to `<name>.old` before the new one takes its name. When only the `.old` one is
   there, the app gives it its name back before the game starts (`Start/SaveFolders`). It deletes nothing.
 - The game's `--continue` also takes a cut-off save's `_current<N>` or `.old` folder, so the app picks the save itself and uses `--load`.
