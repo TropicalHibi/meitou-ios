@@ -30,7 +30,7 @@ that Core, Data, Simulation and the game's assembly work, without game files (`C
 settings and calling the entry point come from [KenshiDroid](https://github.com/udarmolota/KenshiDroid) by udarmolota (GPL-3.0).
 
 - iOS has no ASP.NET Core. **Verified** in a trimmed, precompiled Linux build and on the phone: neither step needs it, and the only type that does not
-  load is `Administration.AdminSite`'s `<Command>d__15`. The check logs such types; they do not fail it.
+  load is the compiled form of `Administration.AdminSite.Command` (`<Command>d__18`). The check logs such types; they do not fail it.
 - That type answers commands sent from a dedicated server's admin page. Only `HeadlessGameLoop` (`--no-gpu`) starts the page, and only with `--server`,
   an admin port and a password, so singleplayer does not reach it. `JitWarmup` lists every type of the game, but goes on without those that do not load.
 - The app carries Meitou's `LICENSE`, `LICENSE-EXCEPTION.md` and `THIRD_PARTY_NOTICES.md`, as the desktop's packages do; `check-ipa.sh` looks for them.
