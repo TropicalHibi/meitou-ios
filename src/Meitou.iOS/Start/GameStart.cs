@@ -21,7 +21,7 @@ internal static class GameStart
     {
         long? limit = MemoryUse.Limit();
         Console.WriteLine($"phone     starting {step}, memory {MemoryUse.Describe()}, limit {(limit is { } bytes ? bytes >> 20 : 0)} MB (0: unknown), "
-            + $"the GPU recommends {display.Device.RecommendedMaxWorkingSetSize >> 20} MB");
+            + $"the GPU recommends {display.RecommendedMemory >> 20} MB");
         Environment.SetEnvironmentVariable(GameInstall.EnvironmentVariable, kenshi);
         Action shown = () => Shown(step);
         display.Progress = new GameProgress(shown);
