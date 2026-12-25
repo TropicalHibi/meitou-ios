@@ -8,6 +8,8 @@
 # button: they give .NET the settings at the launch, and the game its options through launch-options.txt, which gets its old text back.
 # "trynoparticles" is "trymenu" without particles, and "tryashlands" is the Christmas menu's view of the Ashlands without its people and interface: the
 # frame times of the three tell what slows a menu that stays open.
+# "menuopen" leaves the main menu open for -PlayMinutes, and "paused" does so with a new playthrough that pauses itself: the summary's frame times must
+# stay the same.
 # "water" and "grass" take a picture of the swamp round Shark and of Okran's Pride, without people or interface, with any build that has the main menu.
 #   powershell -ExecutionPolicy Bypass -File tools/scripts/phone-test.ps1 [-Steps picture,menu] [-Output <folder>]
 # Needs uv (winget install --id=astral-sh.uv -e), the iPhone connected and unlocked, Developer Mode on, and the Kenshi files on the phone.
@@ -20,7 +22,7 @@ param(
     [string[]] $Steps = @("shaders", "picture", "floor", "menu"),
     [string] $Output = (Join-Path ([Environment]::GetFolderPath("MyDocuments")) "MeitouPhoneTest"),
     [int] $TimeoutMinutes = 15,
-    # How long the real game goes on after its picture came.
+    # How long the real game, or a menu that is left open, goes on after its picture came.
     [int] $PlayMinutes = 5
 )
 # Not "Stop": Windows PowerShell would take the tool's progress lines for errors. Exit codes are checked instead.
@@ -33,7 +35,7 @@ $appId = "com.tropicalhibi.meitou"
 # -File hands "picture,menu" over as one word.
 $Steps = @($Steps | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
 $known = @("shaders", "picture", "floor", "menu", "newgame", "leave", "continue", "benchmark", "trymenu", "trynoparticles", "tryashlands", "tryworld",
-    "trygame", "water", "grass")
+    "trygame", "menuopen", "paused", "water", "grass")
 $unknown = @($Steps | Where-Object { $_ -notin $known })
 if ($unknown.Count -gt 0) { Write-Host "Unknown step: $($unknown -join ', '). There are $($known -join ', ')."; exit 2 }
 if (-not (Get-Command uvx -ErrorAction SilentlyContinue)) { Write-Host "uv is missing: winget install --id=astral-sh.uv -e, then a new window."; exit 2 }
@@ -181,12 +183,12 @@ function Test-Step([string] $Step, [string] $Name = $Step, [string] $Expected = 
     Add-Temperature $Name -Now
     # The tool ends a running copy of the app first.
     $launch = @("developer", "dvt", "launch", "$app --start $Step")
-    if ($Name -ne $Step) { $launch += $memorySettings }
+    if ($Name -ne $Step -and $Name -notin "menuopen", "paused") { $launch += $memorySettings }
     $lines = Invoke-Phone $launch
     Assert-Phone "Starting Meitou" $lines
 
     $result = Wait-Step $Step $Name
-    if ($result -eq "done" -and $Name -in "newgame", "continue", "trymenu", "trynoparticles", "tryashlands", "trygame") {
+    if ($result -eq "done" -and $Name -in "newgame", "continue", "trymenu", "trynoparticles", "tryashlands", "trygame", "menuopen", "paused") {
         $result = Wait-Play $Step $Name
     }
     # The plants near the camera come a little after the first picture.
@@ -196,7 +198,15 @@ function Test-Step([string] $Step, [string] $Name = $Step, [string] $Expected = 
 
     $good = $result -eq $Expected
     if ($good -and $Expected -eq "ended") { $good = Test-LastRun $Name $Step "the game ended with code 0" }
-    Format-Result $Name $good $result
+    if ($Name -eq "paused" -and (Test-LastRun $Name $Step "setup failed")) { $good = $false }
+    Format-Result $Name $good "$result$(Get-FrameText $Name $Step)"
+}
+
+# The first and the last frame time in the log of a step, for the summary; empty with fewer than two.
+function Get-FrameText([string] $Name, [string] $Step) {
+    $times = @(Get-LastRun $Name $Step | Select-String "^phone .*frames: ([\d.]+) ms each" | ForEach-Object { $_.Matches[0].Groups[1].Value })
+    if ($times.Count -lt 2) { return "" }
+    ", $($times[0]) ms a frame at first and $($times[-1]) ms at the end"
 }
 
 # Whether the log of a step has a text since the step's last start.
@@ -284,6 +294,8 @@ function Invoke-Step([string] $Step, [string] $Before) {
         "tryashlands" { Test-WithOptions $Step "--no-population --time 12 --camera-code $ashlands" "done" }
         "tryworld" { Test-WithOptions $Step "--no-gpu --new-game Wanderer --quit-after 300" "ended" }
         "trygame" { Test-WithOptions $Step "--new-game Wanderer" "done" }
+        "menuopen" { Test-Step "menu" $Step }
+        "paused" { Test-WithOptions $Step "--new-game Wanderer --exec pause" "done" }
         "water" { Test-WithOptions $Step "--no-population --view swamp-low" "done" }
         "grass" { Test-WithOptions $Step "--no-population --at -48153,-25640 --distance 300 --pitch 20 --time 12" "done" }
         default { Test-Step $Step }
@@ -305,7 +317,7 @@ function Copy-CrashReports {
 # The lines with memory, battery, temperature and frame numbers of every step, in one file.
 function Export-Numbers {
     $lines = foreach ($step in $Steps | Where-Object { $_ -ne "leave" }) {
-        $started = if ($step -like "try*" -or $step -in "water", "grass") { "menu" } else { $step }
+        $started = if ($step -like "try*" -or $step -in "menuopen", "paused", "water", "grass") { "menu" } else { $step }
         "== $step"
         Get-TemperatureLines $step
         Get-LastRun $step $started | Where-Object { $_ -match "^phone .*(memory|battery|frames:)" }
