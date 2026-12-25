@@ -8,12 +8,12 @@ internal static class RuntimeMemory
     /// <summary>
     /// How hard the garbage collector works against holes in the heap, 0 to 9; null when the runtime does not say.
     /// </summary>
-    public static long? ConserveMemory => Value("ConserveMem");
+    public static long? ConserveMemory => Value("GCConserveMem");
 
     /// <summary>
     /// The most bytes of new objects between two collections; null when the runtime does not say.
     /// </summary>
-    public static long? NewObjects => Value("Gen0MaxBudget");
+    public static long? NewObjects => Value("GCGen0MaxBudget");
 
     /// <summary>
     /// The settings for the log.

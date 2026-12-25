@@ -22,6 +22,7 @@ Not built, by design: the original's developer key tools listed in [UI input](ga
 - [impostors](impostors.md)
 - [ios-install](ios-install.md): for players: the iPhone app and the copy of Kenshi
 - [ios-port](ios-port.md): the iPhone app, its unsigned `.ipa` build and the versions that go together
+- [ios-silenced-warnings](ios-silenced-warnings.md): every build warning that is silenced, why, and when to look at it again
 - [launch-options](launch-options.md): every command-line option and environment variable
 - [launcher](launcher.md): game release installer, mod list, presets and the server browser
 - [feedback](feedback.md): the in-game feedback button and its service, issue forms and the Haiku area labels

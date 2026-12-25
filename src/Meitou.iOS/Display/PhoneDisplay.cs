@@ -143,6 +143,11 @@ internal sealed class PhoneDisplay : IMetalDisplay
     public double LastDrawableWaitMilliseconds { get; private set; }
 
     /// <summary>
+    /// The memory in bytes that Metal recommends to stay under for the GPU's resources.
+    /// </summary>
+    public ulong RecommendedMemory => _device.RecommendedMaxWorkingSetSize;
+
+    /// <summary>
     /// Follows what the game does, from the names it handles the events under; null while the test screen runs.
     /// </summary>
     public GameProgress? Progress { get; set; }

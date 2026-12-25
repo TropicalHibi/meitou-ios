@@ -18,7 +18,7 @@
     <EnableCodeSigning>false</EnableCodeSigning>
     <!-- Trimming turns this off by default in .NET, and the silenced JSON warnings would hide that. -->
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
-    <!-- Hides the reviewed trimming warnings, one code in one class each (docs/ios-port.md "Trimming"). -->
+    <!-- Hides the reviewed trimming warnings, one code in one place each (docs/ios-silenced-warnings.md). -->
     <_ExtraTrimmerArgs>$(_ExtraTrimmerArgs) --link-attributes "$(MSBuildThisFileDirectory)Trimming/SilencedWarnings.xml"</_ExtraTrimmerArgs>
     <!-- How the game is referenced here and below follows KenshiDroid by udarmolota (GPL-3.0, https://github.com/udarmolota/KenshiDroid).
          iOS has no ASP.NET Core, which only the server's admin site uses; the game is itself an executable. -->

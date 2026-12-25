@@ -106,7 +106,7 @@ the game's entry point. The rules each class follows are in the interfaces' comm
 - **Files:** .NET's per-user data folder is the app's Documents, so settings and saves are in `Documents/Meitou`, seen in the Files app and backed up.
   Logs go to `Documents/Logs`, screenshots to `Documents/Screenshots`. `--cache-root` is to be `Library/Caches/Meitou`, which is not backed up.
   **Verified** in .NET 11.0.1's iOS library (`Environment.GetFolderPath`).
-- SharpMetal marks its types as macOS only, so the files in `Display` that use it silence CA1416. Its calls go to the Objective-C runtime, as on a Mac.
+- SharpMetal marks its types as macOS only, so the files in `Display` that use it [silence CA1416](ios-silenced-warnings.md). Its calls go to the Objective-C runtime, as on a Mac.
 
 The Mac window has [not been tested](metal-backend.md#the-window-on-macos) since it went behind these interfaces.
 
@@ -178,24 +178,10 @@ The .NET libraries are trimmed, Meitou's and the packages' assemblies are not (`
 - `Trimming/Trimming.props` prints every warning inside packages, and restores two of .NET's defaults for a trimmed app that the iOS SDK misses because
   it sets `PublishTrimmed` too late: `System.Data.DataSet.XmlSerializationIsSupported` off, and IL2121 (a silencing that is not needed) off.
   **Verified** on the Mac build: without the second, `Microsoft.Data.Sqlite` 11.0.0 alone gives two IL2121.
-- `Trimming/SilencedWarnings.xml` hides reviewed warnings, one code in one class or method per entry (packages: below), with the reason. An entry also
-  hides **new** warnings of that code there: review the whole list after every upstream sync, and remove the entries that `run.sh unused` of
-  [the harness](../tools/ios-harness/README.md) lists.
+- `Trimming/SilencedWarnings.xml` hides reviewed warnings. [Silenced warnings](ios-silenced-warnings.md) lists each one, why it is safe and when to look
+  at it again, with every other warning silenced for the app.
 - Reflection-based JSON is on (`JsonSerializerIsReflectionEnabledByDefault`): the saves use it. **Verified** in a trimmed Linux build: with it off,
   `ContainerSave` throws `InvalidOperationException` and the trimmer does not say so. The JSON check covers it.
-- **Before the first real game launch**, review `JitWarmup` and its entries: it has methods compiled ahead of use, and iOS has no JIT.
-- Before mods, review the entries of `ModHost` and `ModLoadContext`: a mod may need a .NET member that was trimmed.
-- The entries for packages hide a code in the **whole package**. Review a package's entries when its version changes and at the first use named here:
-
-| Package | Version | Codes | Acceptable while | Review at first use of |
-| --- | --- | --- | --- | --- |
-| 0Harmony (Lib.Harmony) | 3.0.0-rc.7 | 16 | nothing is patched | mods |
-| MoonSharp.Interpreter (MoonSharp) | 3.0.0-beta.1 | 7 | no Lua runs | Lua, mods |
-| Newtonsoft.Json | 13.0.1 | 11 | only DiscordRPC uses it | Discord |
-| DiscordRPC (DiscordRichPresence) | 1.6.1.70 | 2 | Discord is not used | Discord |
-| Silk.NET.OpenAL | 2.23.0 | 2 | sound does not go through OpenAL | OpenAL |
-| Silk.NET.Input.Common | 2.23.0 | 1 | only its key and button names are used | its devices |
-| Silk.NET.Windowing.Common | 2.23.0 | 1 | Silk.NET opens no window | its windows |
 
 ## Confirmed on the phone
 
