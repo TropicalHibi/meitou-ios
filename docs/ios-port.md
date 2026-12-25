@@ -50,7 +50,7 @@ Once the Kenshi files are ready and the checks are over, the panel offers four s
 
 | Button | `--start` | What runs |
 | --- | --- | --- |
-| Check all shaders | `shaders` | The 188 whole shaders in the game's static strings go through Metal's compiler; `shaders.log` lists the refusals |
+| Check all shaders | `shaders` | The 191 whole shaders in the game's static strings, as the game compiles them, go through Metal's compiler; `shaders.log` lists the refusals |
 | First picture | `picture` | The game's loading screen, with nothing loading |
 | Test floor | `floor` | The game with `--sandbox 1`: one character on a flat floor |
 | Main menu | `menu` | The game's normal start |
@@ -158,8 +158,8 @@ it from pinned source whose SHA-256 it checks. With `linux`, the script builds t
 ### Shader compilers
 
 The phone compiles the game's shaders as a Mac does ([the shader chain](metal-backend.md#the-shader-chain)), and the libraries have to give the same result
-as the desktop's. **Verified** on Linux with `run.sh compare`: the 188 shaders in static strings that compile as they stand give the same SPIR-V and the
-same Metal code, byte for byte, with the versions above. SPIRV-Cross of SDK 1.4.328.0, which also reports 0.67.0, changes 34 of them.
+as the desktop's. **Verified** on Linux with `run.sh compare`: the 191 whole shaders in static strings give the same SPIR-V and the same Metal
+code, byte for byte, with the versions above. SPIRV-Cross of SDK 1.4.328.0, which also reports 0.67.0, changed 34 of 188 when it was tried.
 
 `MslTranslator` asks for iOS's Metal code on iOS. **Verified** on Linux with that setting: `MetalComputeKernelTests` passes. Metal's own compiler on the
 phone is the app's "Shaders" check.

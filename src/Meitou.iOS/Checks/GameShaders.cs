@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Reflection.Metadata;
 using Meitou.Game.Rendering.Frame;
+using Meitou.Game.Rendering.Gpu;
 using Meitou.Game.Rendering.Gpu.Shaders;
 using Meitou.Game.Rendering.Metal;
 using Silk.NET.SPIRV;
@@ -24,8 +25,8 @@ internal static class GameShaders
     });
 
     /// <summary>
-    /// The game assembly's static strings that hold a whole shader, by "Type.Field". <paramref name="unread"/> gets each field that could not be read, and
-    /// why.
+    /// The game assembly's static strings that hold a whole shader, by "Type.Field", as the game compiles them (<see cref="PortedShaders"/>).
+    /// <paramref name="unread"/> gets each field that could not be read, and why.
     /// </summary>
     public static IEnumerable<(string Name, string Glsl)> All(Action<string> unread)
     {
@@ -42,7 +43,8 @@ internal static class GameShaders
 
                 string name = GameMetadata.FullName(metadata, type) + "." + metadata.GetString(metadata.GetFieldDefinition(field).Name);
                 string? text = Text(game, field, name, unread);
-                if (text is not null && text.Contains("#version") && text.Contains("void main")) yield return (name, text);
+                if (text is not null && text.Contains("#version") && text.Contains("void main"))
+                    yield return (name, PortedShaders.Compiled(name, text));
             }
         }
     }
@@ -60,8 +62,11 @@ internal static class GameShaders
         }
 
         bool fragment = !glsl.Contains("gl_Position");
-        byte[] spirv = glsl.Contains("layout(set =") ? Compiler.CompileNative(glsl, fragment) : CompileLegacy(glsl, fragment);
-        string msl = MslTranslator.Translate(spirv, "stage_main", fragment ? ExecutionModel.Fragment : ExecutionModel.Vertex);
+        byte[] spirv = !glsl.Contains("layout(set =") ? CompileLegacy(glsl, fragment)
+            : bindless ? CompileBindless(glsl, fragment)
+            : Compiler.CompileNative(glsl, fragment);
+        string msl = MslTranslator.Translate(spirv, "stage_main", fragment ? ExecutionModel.Fragment : ExecutionModel.Vertex,
+            argumentBufferSet: bindless ? NativeShaders.BindlessSet : null);
         return (spirv, msl);
     }
 
@@ -76,6 +81,19 @@ internal static class GameShaders
     private static byte[] CompileLegacy(string glsl, bool fragment) => fragment
         ? Compiler.Compile("#version 330 core\nvoid main() { gl_Position = vec4(0.0); }", glsl).FragmentSpirv
         : Compiler.Compile(glsl, "#version 330 core\nvoid main() { }").VertexSpirv;
+
+    /// <summary>
+    /// A shader that reads the texture table, through the steps of <c>MetalShaders.Native</c>, which make the table one of Metal's argument buffers.
+    /// </summary>
+    private static byte[] CompileBindless(string glsl, bool fragment)
+    {
+        string located = fragment ? InterfaceLocations.Apply("", glsl).Fragment : InterfaceLocations.Apply(glsl, "").Vertex;
+        byte[] spirv = Compiler.CompileNative(MetalShaderLayout.RewriteBindless(located), fragment);
+
+        uint blockBase = fragment ? 0 : MetalShaderLayout.VertexBlockBase;
+        byte[] flat = SpirvPatch.RemapBindings(spirv, blockBase, 0, MetalShaderLayout.SetStride);
+        return SpirvPatch.BindlessFetchImages(flat, NativeShaders.BindlessSet, MetalShaderLayout.TableTotal);
+    }
 
     /// <summary>
     /// Whether a field is a static or constant string.
