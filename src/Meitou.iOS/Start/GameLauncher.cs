@@ -1,0 +1,146 @@
+using Meitou.Ios.Checks;
+using Meitou.Ios.Display;
+using Meitou.Localisation;
+
+namespace Meitou.Ios.Start;
+
+/// <summary>
+/// Starts what the player chooses on the panel, or what this launch was asked for, once the Kenshi files are ready and the app's checks are over. It keeps
+/// the screen on while the game is in front, and shows how the game ended. Main thread.
+/// </summary>
+internal sealed class GameLauncher
+{
+    /// <summary>
+    /// The view the game draws into.
+    /// </summary>
+    private readonly GameView _view;
+
+    /// <summary>
+    /// The panel with the buttons.
+    /// </summary>
+    private readonly FilesPanel _panel;
+
+    /// <summary>
+    /// The thread the game runs on; null without Metal, when nothing can start.
+    /// </summary>
+    private readonly GameThread? _thread;
+
+    /// <summary>
+    /// What was asked of this launch.
+    /// </summary>
+    private readonly LaunchOptions _options;
+
+    /// <summary>
+    /// The player's Kenshi folder, once it is ready.
+    /// </summary>
+    private string? _kenshi;
+
+    /// <summary>
+    /// The app's checks are over.
+    /// </summary>
+    private bool _checked;
+
+    /// <summary>
+    /// The shader check runs.
+    /// </summary>
+    private bool _busy;
+
+    /// <summary>
+    /// The last step that was started, by the player or by what this launch was asked for.
+    /// </summary>
+    private StartStep? _started;
+
+    /// <summary>
+    /// The game has the screen.
+    /// </summary>
+    private bool _playing;
+
+    /// <summary>
+    /// Connects the panel's buttons.
+    /// </summary>
+    public GameLauncher(GameView view, FilesPanel panel, GameThread? thread, LaunchOptions options)
+    {
+        (_view, _panel, _thread, _options) = (view, panel, thread, options);
+        TestStatus.Write(null, TestStatus.Waiting);
+        panel.StartChosen = Begin;
+        panel.KenshiReady = folder =>
+        {
+            _kenshi = folder;
+            Update();
+        };
+    }
+
+    /// <summary>
+    /// The app's checks are over, however they ended.
+    /// </summary>
+    public void ChecksEnded()
+    {
+        _checked = true;
+        Update();
+    }
+
+    /// <summary>
+    /// The app came to the front or left it: the phone locks as usual unless the game is in front.
+    /// </summary>
+    public void InFront(bool inFront) => UIApplication.SharedApplication.IdleTimerDisabled = inFront && _playing;
+
+    /// <summary>
+    /// The game thread ended.
+    /// </summary>
+    public void Ended(int code, Exception? error)
+    {
+        _playing = false;
+        InFront(false);
+        TestStatus.Write(_started, TestStatus.Ended);
+
+        string what = error is null ? Loc.Tr("The game has ended (code {1}).", code) : Loc.Tr("The game stopped on an error: {1}", error.Message);
+        _view.ShowMessage(what + "\n" + Loc.Tr("Close the app and open it again. The details are in Logs/log.txt."));
+    }
+
+    /// <summary>
+    /// Turns the buttons on or off, and starts what this launch was asked for as soon as it can.
+    /// </summary>
+    private void Update()
+    {
+        bool ready = _thread is not null && _kenshi is not null && _checked && !_busy && !_playing;
+        _panel.AllowStart(ready);
+        if (ready && _started is null && _options.Start is { } step) Begin(step);
+    }
+
+    /// <summary>
+    /// Starts a step.
+    /// </summary>
+    private void Begin(StartStep step)
+    {
+        if (_thread is not { } thread || _kenshi is not { } kenshi || _view.Screen is not { } display) return;
+
+        _started = step;
+        if (step == StartStep.Shaders)
+        {
+            CheckShaders();
+            return;
+        }
+
+        _playing = true;
+        Update();
+        InFront(true);
+        _panel.Hidden = true;
+        MemoryWatch.Start();
+        thread.Follow(() => GameStart.Run(step, kenshi, _options, display));
+    }
+
+    /// <summary>
+    /// Runs the shader check, with its progress on the panel.
+    /// </summary>
+    private void CheckShaders()
+    {
+        _busy = true;
+        Update();
+        ShaderRun.Start(_panel.ShowNote, () => _view.BeginInvokeOnMainThread(() =>
+        {
+            _busy = false;
+            Update();
+            TestStatus.Write(StartStep.Shaders, TestStatus.Done);
+        }));
+    }
+}

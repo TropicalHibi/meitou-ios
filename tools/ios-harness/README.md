@@ -6,7 +6,8 @@ Checks the iOS app (`src/Meitou.iOS`) on Linux, without a Mac, before a push use
 ./setup.sh                 # once: SDK, the native libraries (minutes: shaderc) and the iOS reference assembly, outside the repo
 ./run.sh compile           # compiles all of the app's code against Microsoft's iOS reference assembly
 ./run.sh checks            # the app's own checks, trimmed and precompiled like the app; exit code 0: all passed
-./run.sh checks false      # the same with reflection-based JSON off: the JSON check must fail
+./run.sh checks false      # the same with reflection-based JSON off: "JSON" and "Game start", which write it, must fail
+./run.sh shaders           # the app's "Check all shaders" in the same program, without Metal's compiler
 ./run.sh warnings          # every trimming warning, those of Trimming/SilencedWarnings.xml too (614, of which 514 inside packages)
 ./run.sh unused            # the entries of Trimming/SilencedWarnings.xml that hide nothing any more; run it after each upstream sync
 ./run.sh files             # fails on every file of the game that the iOS SDK would leave out of the app; run it after each upstream sync
@@ -23,7 +24,7 @@ Checks the iOS app (`src/Meitou.iOS`) on Linux, without a Mac, before a push use
 - `checks` fails on any trimming warning that is not silenced, as the Mac build does.
 - `compare` writes both results to `compare/bin/output`, where a difference can be looked at.
 - `files` runs the iOS SDK's own placing step (`ComputeBundleLocation`) with `src/Meitou.iOS/GameFiles.targets`, which the app uses too.
-- `checks`, `warnings`, `unused` and `files` share their output folders: don't run them at the same time in one checkout.
+- `checks`, `shaders`, `warnings`, `unused` and `files` share their output folders: don't run them at the same time in one checkout.
 - Not covered: running without a JIT, signing, Metal's own compiler, the real iOS build and the iOS side of the `tools/scripts/build-*-ios.sh` scripts, whose
   Linux side `setup.sh` runs. Only a Mac run and the phone show those.
 - Pinned versions and hashes are in `setup.sh`; change them with `.github/workflows/ios.yml`, `codemagic.yaml` and

@@ -6,7 +6,7 @@ using Silk.NET.Maths;
 namespace Meitou.Game.Rendering.Metal;
 
 /// <summary>
-/// Where the Metal path shows its frames. Used from the loop's thread only.
+/// Where the Metal path shows its frames. Used from the loop's thread only, but for <see cref="Commit"/>.
 /// </summary>
 internal interface IMetalDisplay : IDisposable
 {
@@ -90,6 +90,11 @@ internal interface IMetalDisplay : IDisposable
     /// The frame's command buffer; false: skip the frame.
     /// </summary>
     bool TryBeginFrame(out MTLCommandBuffer command);
+
+    /// <summary>
+    /// Commits a command buffer. Holds the caller while the system allows no GPU work, so that the work is late instead of lost. From any thread.
+    /// </summary>
+    void Commit(MTLCommandBuffer command);
 
     /// <summary>
     /// The drawable to present to; false: do not present this frame.

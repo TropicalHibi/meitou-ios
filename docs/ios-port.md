@@ -2,8 +2,8 @@
 
 `src/Meitou.iOS` is an iPhone app (`net11.0-ios`, arm64, iOS 27.0 or later, landscape) on .NET's own UIKit and Metal bindings. At launch it checks
 that Core, Data, Simulation and the game's assembly work, without game files (`Checks/EngineChecks.cs`), while a test screen (`Trial`) uses the
-[platform's parts](#the-platforms-parts) in the game's place, under a panel about [the player's Kenshi files](#the-kenshi-files). Of the game itself only the mode that describes its settings runs
-([The game's assembly](#the-games-assembly)).
+[platform's parts](#the-platforms-parts) in the game's place, under a panel about [the player's Kenshi files](#the-kenshi-files). The panel's buttons then
+[start the game](#starting-the-game).
 
 - The screen pulses: blue while the checks run, then green (all passed) or red (one failed). A tap or a key makes it flash white, and a soft tone
   sounds every two seconds. Orange: Metal or the test screen failed; the reason is in the logs.
@@ -24,13 +24,14 @@ that Core, Data, Simulation and the game's assembly work, without game files (`C
 
 ## The game's assembly
 
-`Meitou.iOS.csproj` references `Meitou.Game.csproj` as it is, and the last check calls its entry point with `--settings-schema`. The reference's
+`Meitou.iOS.csproj` references `Meitou.Game.csproj` as it is, and the check "Game" calls its entry point with `--settings-schema`. The reference's
 settings and calling the entry point come from [KenshiDroid](https://github.com/udarmolota/KenshiDroid) by udarmolota (GPL-3.0).
 
 - iOS has no ASP.NET Core. **Verified** in a trimmed, precompiled Linux build and on the phone: neither step needs it, and the only type that does not
   load is `Administration.AdminSite`'s `<Command>d__15`. The check logs such types; they do not fail it.
 - That type answers commands sent from a dedicated server's admin page. Only `HeadlessGameLoop` (`--no-gpu`) starts the page, and only with `--server`,
   an admin port and a password, so singleplayer does not reach it. `JitWarmup` lists every type of the game, but goes on without those that do not load.
+- The app carries Meitou's `LICENSE`, `LICENSE-EXCEPTION.md` and `THIRD_PARTY_NOTICES.md`, as the desktop's packages do; `check-ipa.sh` looks for them.
 - `UseAppHost=false` on the reference keeps the game's desktop launcher file out of the published app.
 - The game's `Assets` and `locale` folders go beside the executable, where the game reads them. The iOS SDK copies only file types it knows and leaves
   the rest out with a warning, so `GameFiles.targets` marks both folders as resources (`PublishFolderType`). **Verified** with `run.sh files` of
@@ -39,6 +40,31 @@ settings and calling the entry point come from [KenshiDroid](https://github.com/
 - Silk.NET.Vulkan 2.23.0's iOS version imports 234 functions from `__Internal`, which the iOS SDK has the linker require (**Verified** in
   `dotnet-linker`'s `ListExportedSymbols`). The project leaves it out; the game's own `Silk.NET.Vulkan.dll`, which loads Vulkan at run time, still goes in.
 - The check logs the memory use before and after it: on iOS the footprint that counts against the app's limit.
+
+### Starting the game
+
+Once the Kenshi files are ready and the checks are over, the panel offers four steps. The last three take the screen until the app is closed
+(`Start/GameLauncher`, `Start/GameThread`).
+
+| Button | `--start` | What runs |
+| --- | --- | --- |
+| Check all shaders | `shaders` | The 188 whole shaders in the game's static strings go through Metal's compiler; `shaders.log` lists the refusals |
+| First picture | `picture` | The game's loading screen, with nothing loading |
+| Test floor | `floor` | The game with `--sandbox 1`: one character on a flat floor |
+| Main menu | `menu` | The game's normal start |
+
+- `--start <step>` among the app's launch arguments starts a step by itself. `Logs/test-status.txt` says how far it is: `waiting`, then `Floor: done` or
+  `Floor: ended`. `tools/scripts/phone-test.ps1` uses both to go through the steps from a Windows PC.
+- `Documents/launch-options.txt` adds [launch options](launch-options.md) after the app's own (`Start/GameArguments`), so they win. A word
+  `MEITOU_...=value` is an environment variable, and a line that starts with # is left out. It is read when the app starts.
+- A first start writes the settings file with the Potato preset and without Discord (`Start/FirstSettings`); without a file the game takes High.
+- `--metal-gpu-budget` is a third of the memory iOS lets the app use, at least 1024 MB: the game's default is made for Macs.
+- `Logs/log.txt` gets the time, shader time and memory of each loading step, the frame times, and a line whenever the memory use changed by 128 MB.
+- The screen stays on while the game is in front.
+- .NET on iOS has no `Process.TotalProcessorTime`, console input or process start: they throw `PlatformNotSupportedException` (**Verified** in 11.0.1's
+  `Process.iOS.cs` and with the platform analyzer). `GameConsole.CloseLog` reads the console again, so the app takes its log off the console instead
+  before the game opens `log.txt` anew (`Start/AppLog`): with both, two writers would write over each other (**Verified** on Linux). Don't set
+  `MEITOU_LOG_TIMES` there.
 
 ### Runtime settings
 
@@ -68,9 +94,10 @@ the game's entry point. The rules each class follows are in the interfaces' comm
 | `IGameFolders` | `Files/PhoneFolders` | `DesktopFolders` |
 
 - **Threads:** the game runs on a thread of its own with an 8 MB stack. The main thread only posts sizes, keys and touches, which the game thread takes
-  in `HandleEvents`. The game thread must never wait for the main one: `PhoneDisplay.Leave` has the main thread wait for the game.
+  in `HandleEvents`. The main thread never waits for the game.
 - **Background:** iOS [refuses GPU work](https://developer.apple.com/documentation/metal/preparing-your-metal-app-to-run-in-the-background) that is not
-  scheduled when the app goes to the background. `BackgroundGate` holds the game thread between two frames until the app is back.
+  scheduled when the app goes to the background. Every command buffer goes through `IMetalDisplay.Commit`, where `BackgroundGate` holds it, from any
+  thread, until the app is back; the main thread waits until those sent before are scheduled. Between two frames the gate holds the game thread itself.
 - **Frame rate:** iOS keeps the app at 60 without `CADisableMinimumFrameDurationOnPhone` in `Info.plist`.
 - **Input:** a Bluetooth keyboard, and a tap as a left click. On-screen controls can post to the same `PhoneInput`.
 - **Sound:** an Apple audio queue, without OpenAL. The ring switch mutes it. The voice chat microphone is off: it uses OpenAL directly.
@@ -86,16 +113,14 @@ The Mac window has [not been tested](metal-backend.md#the-window-on-macos) since
 The app ships no game files. The player copies their own Kenshi folder into the app's folder; `Files/KenshiFolder` finds, counts and reads it, and never
 writes to it. The panel (`Display/FilesPanel`) shows the result; the details are in `kenshi-files.log`, beside `meitou-ios.log`.
 
-**Copying.** The phone needs room for the whole folder (Steam lists 14 GB for Kenshi, mods come on top).
+**Copying:** the [install guide](ios-install.md#2-copy-kenshi-to-the-phone) has the steps. **Verified** on the phone (below): the copy over the cable and
+its size. A copy without mods leaves out `mods` and `data/mods.cfg`: without `mods.cfg` the game starts without mods, and a mod it lists that is not there
+is skipped.
 
-1. On the PC, copy the `Kenshi` folder (Steam: Manage > Browse local files, one folder up) to a USB drive formatted as exFAT.
-2. To play without mods, delete `mods` and `data/mods.cfg` **on the USB drive**. Without `mods.cfg` the game starts without mods; a mod it lists that is not
-   there is skipped.
-3. On the phone, open the Files app and copy the folder from the drive into On My iPhone > Meitou, so that `Meitou/Kenshi/data/gamedata.base` exists.
-4. Open the app. Its number of files and bytes must be those of the folder on the drive.
-
-**Deleting the app deletes the Kenshi files and the saves with it.** Install a newer build over the old one instead.
-
+- **Deleting the app deletes the Kenshi files and the saves with it.** Installing a build over it with the same Apple account keeps them; another account
+  makes a separate app, since the sideloading tool adds the team's ID to the app's name.
+- The check never writes there, but the game does: it stores the language in `settings.cfg` and its mod list in `data/mods.cfg`. Once it has run, the
+  number of bytes can differ from the PC's.
 - Kenshi's own saves are not in that folder ([where saves live](formats/save.md#where-saves-live)). Meitou's go to `Documents/Meitou/save`.
 - The check needs the four base data files and `resources.cfg`, reads the data without mods, and repeats while the number or size of the files changes.
   A copy that pauses for over 3 seconds counts as finished: tap Check again before comparing the numbers.
@@ -103,8 +128,7 @@ writes to it. The panel (`Display/FilesPanel`) shows the result; the details are
 - A cut-off texture or sound is not noticed: only the data files are read to their end.
 - The folder is marked as left out of iCloud and device backups at every check, since copying it anew loses the mark (`Files/BackupMark`).
 - iPhone storage tells `Data` from `data`. `GameFiles.Resolve` finds other capitals, also below folders that may be entered but not listed.
-  **Verified** on Linux (`GameFilesTests`). That an iPhone app can't list the folders above its own is expected, not yet seen on a phone; the check
-  "File name capitals" goes through them.
+  **Verified** on Linux (`GameFilesTests`) and on the phone, by the check "File name capitals" below the app's own folder.
 - The `data` folder, the four base data files, `data/mods.cfg` and `data/particles` are opened exactly as written: the panel names one whose capitals
   differ.
 - The panel's Copy and Paste use the clipboard through the game's input, as the game does.
@@ -217,3 +241,17 @@ the lock.
 | Settings, logs, screenshots, caches | their folders can be written to |
 | FreeType 2.13.2 | font opened in 2.5 ms, a square of 8 x 8 pixels drawn |
 | One small shader, first use | GLSL to SPIR-V 38 ms, to Metal's language 9 ms, compiled by Metal in 128 ms |
+
+**Verified** on the same phone and versions, with the check of the player's Kenshi files (PR #17, commit 89b527e6e): blue, then green, all 15 passed in
+0.6 seconds.
+
+| What | Result |
+| --- | --- |
+| Copy from the PC over the cable | about 20 minutes with pymobiledevice3 |
+| Files found | 15514 files, 12317637920 bytes: the same as on the PC |
+| Game data, without mods | 55154 records, read in about 0.3 s |
+| Memory | 157 MB before reading it, 301 MB after |
+| Names with other capitals | found |
+| Left out of backups | the folder's mark is set |
+| Copy and paste | both ways with Notes |
+| The same build installed over the app | the files stayed, found in about 3 s |

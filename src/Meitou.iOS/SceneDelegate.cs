@@ -3,6 +3,7 @@ using Meitou.Ios.Audio;
 using Meitou.Ios.Checks;
 using Meitou.Ios.Display;
 using Meitou.Ios.Files;
+using Meitou.Ios.Start;
 using Meitou.Ios.Trial;
 
 namespace Meitou.Ios;
@@ -22,6 +23,11 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
     /// The panel about the player's Kenshi files, over the view.
     /// </summary>
     private FilesPanel? _files;
+
+    /// <summary>
+    /// Starts the game.
+    /// </summary>
+    private GameLauncher? _launcher;
 
     /// <summary>
     /// The scene's window, which UIKit reads through this property.
@@ -45,20 +51,28 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
         _files = new FilesPanel(_view.Input);
         _files.Place(_view);
 
-        Start(_view);
+        _launcher = Start(_view, _files);
     }
 
     /// <summary>
     /// Lets the game go on, at launch and on each return to the app.
     /// </summary>
     [Export("sceneWillEnterForeground:")]
-    public void WillEnterForeground(UIScene scene) => _view?.Screen?.Return();
+    public void WillEnterForeground(UIScene scene)
+    {
+        _view?.Screen?.Return();
+        _launcher?.InFront(true);
+    }
 
     /// <summary>
     /// Stops the game before iOS allows no more GPU work.
     /// </summary>
     [Export("sceneDidEnterBackground:")]
-    public void DidEnterBackground(UIScene scene) => _view?.Screen?.Leave();
+    public void DidEnterBackground(UIScene scene)
+    {
+        _launcher?.InFront(false);
+        _view?.Screen?.Leave();
+    }
 
     /// <summary>
     /// The app is in front and nothing covers it: the player may have copied the Kenshi files meanwhile.
@@ -77,23 +91,44 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
     public void WillResignActive(UIScene scene) => _view?.Input.ChangeFocus(false);
 
     /// <summary>
-    /// Gives the game the phone's parts, then starts the test screen, when there is Metal, and the checks.
+    /// Gives the game the phone's parts, then starts the test screen, when there is Metal, and the checks. What the launch asks for follows when they are
+    /// over (<see cref="GameLauncher"/>).
     /// </summary>
-    private static void Start(GameView view)
+    private static GameLauncher Start(GameView view, FilesPanel files)
     {
-        TestScreen? screen = null;
-        if (view.Screen is { } display)
-        {
-            GamePlatform.Use(new GamePlatform
-            {
-                Folders = new PhoneFolders(),
-                OpenAudio = PhoneAudio.TryOpen,
-                OpenDisplay = (_, _, _) => display,
-            });
-            screen = new TestScreen(display);
-            screen.Start(error => view.BeginInvokeOnMainThread(() => view.ShowFailure(error.ToString())));
-        }
+        // Before any thread: the packages are pointed at the libraries once, and the game reads some variables when a class is first used.
+        NativeLibraries.Use();
+        LaunchOptions options = LaunchOptions.Read(NSProcessInfo.ProcessInfo.Arguments, PhoneFolders.Documents);
+        foreach ((string name, string value) in options.Variables) Environment.SetEnvironmentVariable(name, value);
 
-        CheckRun.Start(view.MetalDescription, passed => screen?.ShowResult(passed));
+        TestScreen? screen = view.Screen is { } display ? NewTestScreen(display) : null;
+        GameThread? thread = screen is null ? null : new GameThread(screen);
+        GameLauncher launcher = new(view, files, thread, options);
+
+        thread?.Start(
+            error => view.BeginInvokeOnMainThread(() => view.ShowFailure(error.ToString())),
+            (code, error) => view.BeginInvokeOnMainThread(() => launcher.Ended(code, error)));
+        CheckRun.Start(view.MetalDescription, passed =>
+        {
+            screen?.ShowResult(passed);
+            view.BeginInvokeOnMainThread(launcher.ChecksEnded);
+        });
+
+        return launcher;
+    }
+
+    /// <summary>
+    /// The test screen on <paramref name="display"/>, which the game gets as well.
+    /// </summary>
+    private static TestScreen NewTestScreen(PhoneDisplay display)
+    {
+        GamePlatform.Use(new GamePlatform
+        {
+            Folders = new PhoneFolders(),
+            OpenAudio = PhoneAudio.TryOpen,
+            OpenDisplay = (_, _, _) => display,
+        });
+
+        return new TestScreen(display);
     }
 }

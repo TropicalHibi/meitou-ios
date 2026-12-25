@@ -79,6 +79,32 @@ public sealed class GameView : UIView
     }
 
     /// <summary>
+    /// Shows a text over the last picture, in the middle of the screen. Main thread.
+    /// </summary>
+    public void ShowMessage(string text)
+    {
+        UILabel label = new()
+        {
+            Text = text,
+            Lines = 0,
+            Font = UIFont.PreferredBody!,
+            TextColor = UIColor.White,
+            TextAlignment = UITextAlignment.Center,
+            BackgroundColor = UIColor.Black.ColorWithAlpha(0.8f),
+            TranslatesAutoresizingMaskIntoConstraints = false,
+        };
+        AddSubview(label);
+
+        NSLayoutConstraint.ActivateConstraints(
+        [
+            label.CenterXAnchor.ConstraintEqualTo(CenterXAnchor),
+            label.CenterYAnchor.ConstraintEqualTo(CenterYAnchor),
+            label.WidthAnchor.ConstraintLessThanOrEqualTo(SafeAreaLayoutGuide.WidthAnchor),
+            label.HeightAnchor.ConstraintLessThanOrEqualTo(SafeAreaLayoutGuide.HeightAnchor),
+        ]);
+    }
+
+    /// <summary>
     /// Keeps the drawables at the screen's own resolution; a Metal layer does not follow its view's size by itself.
     /// </summary>
     public override void LayoutSubviews()

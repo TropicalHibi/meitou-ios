@@ -413,7 +413,7 @@ public sealed unsafe class MetalContext : IGpuContext, IDisposable
         next.Label = (NSString)$"Meitou frame {frame.Number} (split)";
         frame.Split(next);
         frame.States.AssumeFullBarrier();
-        done.Commit();
+        Commit(done);
         if (inPass) frame.Commands.ResumeRendering(rendering);
         return (pre, done);
     }
@@ -478,6 +478,16 @@ public sealed unsafe class MetalContext : IGpuContext, IDisposable
     /// order).
     /// </summary>
     public MTLCommandQueue Queue => _queue;
+
+    /// <summary>
+    /// Sends <paramref name="command"/> to the GPU. Every command buffer of the renderer goes through here, so that a display whose system allows no
+    /// GPU work now can hold the caller first (<see cref="IMetalDisplay.Commit"/>).
+    /// </summary>
+    internal void Commit(MTLCommandBuffer command)
+    {
+        if (_display is null) command.Commit();
+        else _display.Commit(command);
+    }
 
     #region Seam services
 
@@ -1496,7 +1506,7 @@ public sealed unsafe class MetalContext : IGpuContext, IDisposable
         _timestamps.End();
         frame.CommitPreFrame(wait: true);
         frame.Commands.Finish();
-        frame.Command.Commit();
+        Commit(frame.Command);
         frame.Command.WaitUntilCompleted();
         frame.ReleasePreFrame();
         if (frame.Command.Status != MTLCommandBufferStatus.Completed)
@@ -1535,7 +1545,7 @@ public sealed unsafe class MetalContext : IGpuContext, IDisposable
         frame.Commands.Finish();
         StageClock.BeginSubmission();
         frame.CommitPreFrame();
-        frame.SceneCommand.Commit();
+        Commit(frame.SceneCommand);
         StageClock.Lap(StageClock.Submit, gpuTimestamp: false);
 
         var display = _display ?? throw new InvalidOperationException("a headless MetalContext has no present");
@@ -1549,7 +1559,7 @@ public sealed unsafe class MetalContext : IGpuContext, IDisposable
         command.Label = (NSString)$"Meitou present {frame.Number}";
         EncodePresent(command, drawable);
         command.PresentDrawable(drawable);
-        command.Commit();
+        Commit(command);
     }
 
     /// <summary>
@@ -1870,7 +1880,7 @@ public sealed unsafe class MetalContext : IGpuContext, IDisposable
         if (_slot >= 0 && Frame.Open) EndFrame();
 
         var marker = Queue.CommandBuffer();
-        marker.Commit();
+        Commit(marker);
         marker.WaitUntilCompleted();
 
         // The frame buffers are complete and are not referenced again; a later release must not retain a stale pointer.
@@ -2177,7 +2187,7 @@ public sealed unsafe class MetalContext : IGpuContext, IDisposable
         blit.CopyFromTexture(TextureAt(texture), (ulong)layer, (ulong)level, new MTLOrigin(),
             new MTLSize { width = (ulong)width, height = (ulong)height, depth = 1 }, buffer, 0, (ulong)stride, (ulong)(stride * height));
         blit.EndEncoding();
-        command.Commit();
+        Commit(command);
         command.WaitUntilCompleted();
         var pixels = new byte[rowBytes * height];
         for (int y = 0; y < height; y++)
@@ -2193,7 +2203,7 @@ public sealed unsafe class MetalContext : IGpuContext, IDisposable
     internal void WaitForGpu()
     {
         var marker = Queue.CommandBuffer();
-        marker.Commit();
+        Commit(marker);
         marker.WaitUntilCompleted();
     }
 

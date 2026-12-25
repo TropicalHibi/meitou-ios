@@ -1,22 +1,16 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Reflection.Metadata;
-using System.Reflection.Metadata.Ecma335;
+using Meitou.Ios.Start;
 using Meitou.Settings;
 
 namespace Meitou.Ios.Checks;
 
 /// <summary>
 /// Checks that the game's own assembly loads and runs code, by its mode that describes the settings to the launcher: it needs no window, GPU or
-/// game files. Calling the game through its entry point follows KenshiDroid by udarmolota (GPL-3.0, https://github.com/udarmolota/KenshiDroid).
+/// game files.
 /// </summary>
 internal static class GameCheck
 {
-    /// <summary>
-    /// The game's assembly.
-    /// </summary>
-    private const string AssemblyName = "MeitouClient";
-
     /// <summary>
     /// Runs the check, with the memory use before and after it, also when it fails.
     /// </summary>
@@ -42,10 +36,10 @@ internal static class GameCheck
     private static Assembly Load(CheckLog log)
     {
         Assembly game = null!;
-        log.Write("  load " + Timing.Once(() => game = Assembly.Load(AssemblyName)));
+        log.Write("  load " + Timing.Once(() => game = Assembly.Load(GameEntry.AssemblyName)));
 
         string? tag = game.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "GitTag")?.Value;
-        log.Write("  " + AssemblyName + " " + game.GetName().Version + ", tag " + tag);
+        log.Write("  " + GameEntry.AssemblyName + " " + game.GetName().Version + ", tag " + tag);
 
         return game;
     }
@@ -53,44 +47,31 @@ internal static class GameCheck
     /// <summary>
     /// Logs each of the game's types that does not load, and why. Information only: it never fails the check.
     /// </summary>
-    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "The game's assembly is not trimmed.")]
-    private static unsafe void LogUnloadableTypes(Assembly game, CheckLog log)
+    private static void LogUnloadableTypes(Assembly game, CheckLog log)
     {
-        if (!game.TryGetRawMetadata(out byte* blob, out int length))
+        if (GameMetadata.Read(game) is not { } metadata)
         {
             log.Write("  types not listed: no metadata");
             return;
         }
 
-        MetadataReader metadata = new(blob, length);
         int failed = 0;
         // The first entry stands for the module itself, not for a type.
         foreach (TypeDefinitionHandle type in metadata.TypeDefinitions.Skip(1))
         {
             try
             {
-                game.ManifestModule.ResolveType(MetadataTokens.GetToken(type));
+                GameMetadata.Load(game, type);
             }
             catch (Exception e)
             {
                 failed++;
-                log.Write("  type " + FullName(metadata, type) + " does not load: " + e.GetType().Name + ", " + e.Message.ReplaceLineEndings(" "));
+                string reason = e.GetType().Name + ", " + e.Message.ReplaceLineEndings(" ");
+                log.Write("  type " + GameMetadata.FullName(metadata, type) + " does not load: " + reason);
             }
         }
 
         log.Write("  types " + (metadata.TypeDefinitions.Count - 1) + ", not loaded " + failed);
-    }
-
-    /// <summary>
-    /// A type's name with its namespace and the types it is nested in.
-    /// </summary>
-    private static string FullName(MetadataReader metadata, TypeDefinitionHandle handle)
-    {
-        TypeDefinition type = metadata.GetTypeDefinition(handle);
-        string name = metadata.GetString(type.Name);
-        if (!type.GetDeclaringType().IsNil) return FullName(metadata, type.GetDeclaringType()) + "+" + name;
-
-        return metadata.GetString(type.Namespace) + "." + name;
     }
 
     /// <summary>
@@ -102,9 +83,9 @@ internal static class GameCheck
         File.Delete(path);
         string[] arguments = ["--settings-schema", path];
 
-        object? exitCode = null;
-        log.Write("  entry point " + Timing.Once(() => exitCode = game.EntryPoint!.Invoke(null, [arguments])));
-        EngineChecks.Require(exitCode is 0, "The game's entry point returned " + exitCode + ".");
+        int exitCode = 1;
+        log.Write("  entry point " + Timing.Once(() => exitCode = GameEntry.Run(game, arguments)));
+        EngineChecks.Require(exitCode == 0, "The game's entry point returned " + exitCode + ".");
 
         SettingsSchema? schema = null;
         log.Write("  read " + Timing.Once(() => schema = SettingsSchema.Read(path)));

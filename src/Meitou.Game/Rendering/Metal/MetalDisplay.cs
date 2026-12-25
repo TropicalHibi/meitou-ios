@@ -670,6 +670,11 @@ public sealed unsafe class MetalDisplay : IMetalDisplay, IDesktopWindow
     }
 
     /// <summary>
+    /// Commits at once: a Mac takes GPU work at any time.
+    /// </summary>
+    public void Commit(MTLCommandBuffer command) => command.Commit();
+
+    /// <summary>
     /// The layer's next drawable, taken when the frame's scene work is already committed; false (and logged once a second) when none is ready.
     /// </summary>
     public bool TryNextDrawable(out CAMetalDrawable drawable)

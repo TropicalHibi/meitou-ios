@@ -5,11 +5,14 @@ using CoreGraphics;
 using Meitou.Game.Host.Input;
 using Meitou.Game.Rendering.Metal;
 using Meitou.Ios.Input;
+using Meitou.Ios.Start;
 using Silk.NET.Maths;
 using GameDrawable = SharpMetal.QuartzCore.CAMetalDrawable;
 using GameLayer = SharpMetal.QuartzCore.CAMetalLayer;
 using GamePixelFormat = SharpMetal.Metal.MTLPixelFormat;
 using GamePool = SharpMetal.Foundation.NSAutoreleasePool;
+using MTLCommandBuffer = SharpMetal.Metal.MTLCommandBuffer;
+using MTLCommandBufferStatus = SharpMetal.Metal.MTLCommandBufferStatus;
 
 // SharpMetal marks its types as macOS only. The Metal calls it makes are the same on iOS.
 #pragma warning disable CA1416
@@ -19,7 +22,7 @@ namespace Meitou.Ios.Display;
 /// <summary>
 /// The phone's screen as the game's display. The game runs on a thread of its own, because iOS needs the main one: the main thread only posts what
 /// happened (<see cref="PostSize"/>, <see cref="Leave"/>, <see cref="Return"/>, the input's posts), and the game thread takes it in
-/// <see cref="HandleEvents"/>. The game thread never waits for the main one, which waits for it in <see cref="Leave"/>.
+/// <see cref="HandleEvents"/>. While the app is away the game thread rests there, or in <see cref="Commit"/> when it has GPU work.
 /// </summary>
 internal sealed class PhoneDisplay : IMetalDisplay
 {
@@ -29,7 +32,7 @@ internal sealed class PhoneDisplay : IMetalDisplay
     private static readonly TimeSpan KeepAlivePeriod = TimeSpan.FromMilliseconds(50);
 
     /// <summary>
-    /// How long <see cref="Leave"/> may hold the main thread: iOS ends an app that takes about five seconds to go to the background.
+    /// How long <see cref="Leave"/> may wait for the GPU's work to be scheduled: iOS ends an app that takes about five seconds to go to the background.
     /// </summary>
     private static readonly TimeSpan LeavePatience = TimeSpan.FromSeconds(3);
 
@@ -54,7 +57,7 @@ internal sealed class PhoneDisplay : IMetalDisplay
     private readonly PhoneInput _input;
 
     /// <summary>
-    /// Holds the game thread while the app is away.
+    /// Holds the game's GPU work while the app is away.
     /// </summary>
     private readonly BackgroundGate _gate = new();
 
@@ -139,6 +142,11 @@ internal sealed class PhoneDisplay : IMetalDisplay
     /// <inheritdoc/>
     public double LastDrawableWaitMilliseconds { get; private set; }
 
+    /// <summary>
+    /// Follows what the game does, from the names it handles the events under; null while the test screen runs.
+    /// </summary>
+    public GameProgress? Progress { get; set; }
+
     #region Main thread
 
     /// <summary>
@@ -148,12 +156,22 @@ internal sealed class PhoneDisplay : IMetalDisplay
         _sizes.Enqueue((Whole(points.Width, points.Height), Whole(points.Width * scale, points.Height * scale)));
 
     /// <summary>
-    /// The app goes to the background: returns once the game thread has handed over its GPU work and stopped, as iOS wants before the app is away.
+    /// The app goes to the background: no GPU work is sent from now on, and all that was sent is scheduled when this returns. iOS refuses what is not
+    /// when the app is away. An empty command buffer is scheduled after all earlier ones of the queue. The game may still be busy with other work.
     /// </summary>
     public void Leave()
     {
-        if (!_gate.Close(LeavePatience))
-            Console.Error.WriteLine($"display   the game did not stop within {LeavePatience.TotalSeconds:0} s of leaving the app: GPU work may be lost");
+        _gate.Close();
+
+        using GamePool pool = new();
+        MTLCommandBuffer last = Queue.CommandBuffer();
+        last.Commit();
+
+        long started = Stopwatch.GetTimestamp();
+        while (last.Status < MTLCommandBufferStatus.Scheduled && Stopwatch.GetElapsedTime(started) < LeavePatience) Thread.Sleep(1);
+
+        if (last.Status < MTLCommandBufferStatus.Scheduled)
+            Console.Error.WriteLine($"display   the GPU took over {LeavePatience.TotalSeconds:0} s to take its work on leaving the app: some may be lost");
     }
 
     /// <summary>
@@ -178,8 +196,9 @@ internal sealed class PhoneDisplay : IMetalDisplay
         TakePosted();
 
         // What came while the app was away is taken before the next frame.
-        if (_gate.Pass(HandOverGpuWork)) TakePosted();
+        if (_gate.Pass()) TakePosted();
 
+        Progress?.Note(during);
         _eventsStamp = Stopwatch.GetTimestamp();
     }
 
@@ -190,7 +209,7 @@ internal sealed class PhoneDisplay : IMetalDisplay
     }
 
     /// <inheritdoc/>
-    public bool TryBeginFrame(out SharpMetal.Metal.MTLCommandBuffer command)
+    public bool TryBeginFrame(out MTLCommandBuffer command)
     {
         command = default;
         if (_gate.IsClosed || FramebufferSize.X <= 0 || FramebufferSize.Y <= 0) return false;
@@ -198,6 +217,9 @@ internal sealed class PhoneDisplay : IMetalDisplay
         command = Queue.CommandBuffer();
         return true;
     }
+
+    /// <inheritdoc/>
+    public void Commit(MTLCommandBuffer command) => _gate.Send(command, static ready => ready.Commit());
 
     /// <inheritdoc/>
     public bool TryNextDrawable(out GameDrawable drawable)
@@ -227,17 +249,10 @@ internal sealed class PhoneDisplay : IMetalDisplay
     public IGameInput OpenInput() => _input;
 
     /// <summary>
-    /// The game thread ends, on an error: <see cref="Leave"/> no longer waits for it.
-    /// </summary>
-    public void EndGame() => _gate.End();
-
-    /// <summary>
-    /// Releases the queue and the device.
+    /// Nothing: the game's run is over, but the app goes on, and <see cref="Leave"/> needs the queue.
     /// </summary>
     public void Dispose()
     {
-        _queue.Dispose();
-        _device.Dispose();
     }
 
     /// <summary>
@@ -252,17 +267,6 @@ internal sealed class PhoneDisplay : IMetalDisplay
         }
 
         _input.RaiseEvents();
-    }
-
-    /// <summary>
-    /// Waits until everything committed so far is scheduled: iOS refuses what is not when the app is away. An empty command buffer is scheduled
-    /// after all earlier ones of the queue.
-    /// </summary>
-    private void HandOverGpuWork()
-    {
-        var last = Queue.CommandBuffer();
-        last.Commit();
-        last.WaitUntilScheduled();
     }
 
     /// <summary>
