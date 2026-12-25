@@ -202,6 +202,10 @@ folder containing `data/gamedata.base`. DepotDownloader is not bundled or automa
 - Settings → **Launch as Kenshi on Steam** (Windows, Linux and macOS, `LaunchAsSteamKenshi`, on by default; also asked in the first-start dialog) gates this. Off, Play sets no app ID, removes inherited `SteamAppId`/`SteamGameId` and a leftover `steam_appid.txt` holding `233860`, so the game skips Steamworks (no overlay or play time).
 - On, for Kenshi installs that include `steam_api64.dll` (the Steam copy; on Linux too, as Steam installs the Windows build), Play writes `steam_appid.txt` (`233860`) in the working directory and beside the Meitou executable (not on macOS: it is inside the app bundle) and sets `SteamAppId`/`SteamGameId` for the game, then removes the files when Meitou exits (or on the next Play, if the launcher closed first). If either place already holds another ID, it writes nothing and sets no variables. The game (not for `--screenshot` or a start listing) loads the Steam API library (`SteamApiLibrary`: the install's `steam_api64.dll` on Windows, [below](#linux-steam-api-library) on Linux) and calls `SteamAPI_InitFlat` when exported, else `SteamAPI_Init`, before creating its graphics device, and `SteamAPI_Shutdown` on exit. macOS, and a missing library, skip it with a `Steamworks: skipped (...)` log line; on macOS the App ID serves only the connection to the Steam client (lobbies, below), so no overlay or screenshot key.
 - **Unknown** (from the [Steamworks API](https://partner.steamgames.com/doc/sdk/api) and [overlay](https://partner.steamgames.com/doc/features/overlay) docs, not yet checked against a Steam run): a direct launch with `steam_appid.txt` counts as Kenshi play time, needs a Kenshi licence and a running Steam client, and gets the overlay on Vulkan, whose FPS counter is under Steam Settings → In Game.
+- On Linux, Play also adds the overlay renderer, `~/.steam/bin64/gameoverlayrenderer.so`, to the game's `LD_PRELOAD` (`SteamOverlay`), because Steam
+  preloads it only into a game that Steam starts. Steam keeps `bin64` linked to the folder of the client that runs. An inherited preload stays, and a
+  renderer that Steam already preloaded is not added again. **Observed** (X11, native Steam client, Meitou 0.46.2, RADV): with the renderer the overlay
+  opens, also without `libsteam_api.so`; without it, or with the older renderer in `ubuntu12_64`, nothing shows.
 
 - Multiplayer through the Steam client (lobbies, Rich Presence, Join Game, `meitou://` links) is [replication](replication.md#steam); it needs the same App ID.
 
@@ -260,7 +264,7 @@ Rows a computer lacks (tessellation, the Meitou shadows' filter) are listed anyw
 
 - The schema is also the catalogue the game's own Display and Graphics pages are drawn from ([native-ui](native-ui.md)), so the launcher's
   rows and the game's are the same: names, ranges, value text, choices, impact (`impact`, beside the name) and order.
-- Each schema section is a tab: Display (with `tickAhead`, the world tick alongside drawing), then the game's Graphics sub-pages (Lighting, Water & reflections, Terrain, Vegetation, Objects, Characters, Sky & weather, Colour, Post FX, Interface)
+- Each schema section is a tab: Display (with `tickAhead`, the world tick alongside drawing), then the game's Graphics sub-pages (Lighting, Water & reflections, Terrain, Vegetation, Objects, Characters, Sky & weather, Colour, Post FX, Interface; the tabs' names cut at the "&")
   as `SettingsMenu.Section` / `ToggleSection` place them, switches first. Interior lamps is not listed: it changes the stealth sight, so it
   is on the game's Advanced page only, as is Lamp warmth.
 - Mutually exclusive techniques are one choice each (`WorldFrame.ChoiceSliders`): `Sun shadows` (Off / Faithful cascades / Meitou cascades /
@@ -270,7 +274,10 @@ Rows a computer lacks (tessellation, the Meitou shadows' filter) are listed anyw
 - A section's `groups` (null in older schemas: flat rows) are the menu's features (`FeatureGrouping.FeatureGroups`): one row headed by
   a setting (`header`) or a `title` and `description`, with an arrow folding its `members` under it (closed until opened; open ones stay
   open while the launcher runs), named without the feature's name they repeat, as in the game. The Display section has two: the upscaler (render scale and its custom value, sharpness, DLSS preset, FSR version) and HDR output (white and peak brightness).
-- The Look row is the game's look bar: Faithful | Meitou, the look (Faithful, `looks.presets`, then the player's files, then the enabled
+- The page is laid out as the game's Graphics page: the bar (Look and Presets left, Quality and Detect right; the look's status and buttons under
+  them while Presets is on or the look has changes), underlined tabs, a card per setting (warmer for a feature, its members inside), Collapse all
+  and Expand all in the header.
+- The look's list and buttons: the look (Faithful, `looks.presets`, then the player's files, then the enabled
   mods' `presets/*.json`, marked with the mod's name and not saved over or deleted; a Faithful preset marked so, choosing it turns
   Faithful on), the changes from it
   (`looks.keys`, the look tabs' settings: Revert; Save for the player's own), Save as (a name), Share (an `MT1:` code on the clipboard),
@@ -292,35 +299,44 @@ Rows a computer lacks (tessellation, the Meitou shadows' filter) are listed anyw
   (`WorldFrame.FaithfulChoices`: sun shadows 1, the game's cascades; ambient occlusion type 0; global illumination 0; not those a Faithful
   preset sets), keeping one already below (shadows off stay off): the game reads a saved choice over the switches it stands for, so without the cap a
   saved indirect light stayed on under Faithful. Choosing one writes them, so the rows show it at once and the game counts no change from
-  it; at Low the game still holds the tier's look switches off at start unless kept on (`QualityTiers.ApplySavedPreset`). No `faithfulLook`
+  it; at Potato and Low the game still holds the tier's look switches off at start unless kept on (`QualityTiers.ApplySavedPreset`). No `faithfulLook`
   reads Faithful when every switch Faithful turns off and Meitou turns on is saved off, as the game does (unsaved, not written back). A look
   slider's Default writes the look's value.
-- `presets` (null in older schemas: no row) is the Quality preset row over the top-level `graphicsPreset`. The game saves the preset its
+- `presets` (null in older schemas: no row) is the Quality list over the top-level `graphicsPreset`. The game saves the preset its
   settings sit at (Custom when none) and at start applies a saved one they do not sit at (not under `--low-end`, `--benchmark-baseline`, `--meitou` or `--faithful`), so a preset chosen in
-  the launcher takes effect on the next start; the rows show the old values until then. Changing a row the preset sets (`presets.keys`,
+  the launcher takes effect on the next start; choosing one (or Detect, or a look while a preset is set) also writes the preset's
+  `values`, so the rows show them at once: `meitou` or `faithful` by the look's side, then each `when` value whose condition holds; under Meitou the
+  switches only another preset sets (Potato and Low hold effects off) go back on, and those they hold off are no change of the look. A slider only the preset left behind sets
+  (Potato's render scale) goes back to its start value unless it was moved since. `LauncherPresets`
+  computes them from the tier tables. **Verified** (2026-12-23, each tier started from a saved file: every listed value equal to what the game
+  saved). An older schema has no `values`: its rows show the old ones until the next start. The page is read again when the game starts and when it closes, as the game saves its
+  settings on exit. Changing a row the preset sets (`presets.keys`,
   the technique choices among them: each stands for tier switches) saves Custom, so the game keeps that change. No saved preset shows High without saved graphics, else Custom.
 - Detect (when `presets.detect` names the game's option, `--recommend-preset <file>`) runs the played version's game, which makes a
   headless Vulkan device (the GPU it would pick), reads the memory and the cores, and writes `{ preset, summary, gpu, integrated,
-  videoMemoryMb, memoryMb, cores, problem }`; the launcher saves `preset` as above and shows `summary`. Without Vulkan (a Metal-only
+  videoMemoryMb, memoryMb, cores, problem, software, dlssFrameGeneration }`; the launcher saves `preset` as above and shows `summary`.
+  `dlssFrameGeneration` (by name: a GeForce RTX 40 or later, on Windows and not Wine) turns DLSS frame generation on when no `frameGeneration` is
+  saved yet; a saved on or off is kept. Without Vulkan (a Metal-only
   Mac, a driver that fails `vkCreateInstance`) Apple silicon takes the GPU's name from Metal (`Apple M6`) and other machines go by memory
   and cores alone; off macOS the summary names the failure (`no Vulkan device: <problem>`).
   Apple silicon goes by its GPU (`AppleGpuTiers`, an engine choice): the chip's Geekbench 7 Metal score (Geekbench Browser, M1 to M6: the
   base chips 28,496 / 43,540 / 48,180 / 54,230 / 72,805 / 89,357; Pro, Max and Ultra in the class) predicts its frame rate in proportion,
-  against an M6 that ran the launcher benchmark's bases scenario at 204 fps Low, 131 Medium, 96 High and 49 Ultra (**Observed** 2026-11-26,
+  against an M6 that ran the launcher benchmark's bases scenario at 131 fps Medium, 96 High and 49 Ultra (**Observed** 2026-11-26,
   two runs each, 1920x1080 without an upscaler; GPU time about the whole frame, so GPU-bound). Extreme (35 fps: on Metal it adds the GI
   radiance cache, 64 probe rays and full-size GTAO, `QualityTiers`) is never recommended. The tier is the highest predicted at 60 fps or
-  more, Ultra only on an M3 or later (hardware ray tracing): from a score of 40.9k Medium, from 56.1k High, from 109.6k Ultra: M1 Low; M2,
+  more, Ultra only on an M3 or later (hardware ray tracing): from a score of 40.9k Medium, from 56.1k High, from 109.6k Ultra, Low below: M1 Low; M2,
   M3 and M4 Medium; M5, M6 and the M1 to M3 Pro High (M1 and M2 Max and Ultra too, without ray tracing); the M4 to M6 Pro (M6 estimated),
   the M3 to M5 Max and the M3 to M5 Ultra Ultra. A chip not in the table: a later generation counts as the
   newest, a missing variant is that variant's newest score scaled by the base chips (M6 Pro: M5 Pro x M6 / M5). Under 12 GB of memory Medium at
-  most, under 8 GB Low; a GPU name that is not an Apple chip's goes by memory (Medium from 16 GB, else Low). A GeForce goes by its model against the classes the tiers are meant for (`GeForceTier`: RTX 3060
+  most, under 8 GB Potato; a GPU name that is not an Apple chip's goes by memory (Medium from 16 GB, else Low). A GeForce goes by its model against the classes the tiers are meant for (`GeForceTier`: RTX 3060
   Medium, 3070 to 4070 High, 4070 Ti to 4080 Ultra, 4080 Super and 4090 Extreme, other series by their place among these, a laptop
-  GPU a class lower); any other card by video memory (under 6 GB Medium, under 12 GB High, under 24 GB Ultra, else Extreme); under
-  12 GB memory or 6 threads Medium at most. Observed: Intel Iris Xe (integrated) is Low, in 2.5 s.
+  GPU a class lower) and a Radeon by its model (`RadeonTier`: Polaris RX 460–590 and entry RX 5300–5500 / 6400–6500 Low, mid-range RX 5600–5700 /
+  6600–6650 / 7600 / 9060 Medium, 6700 XT–6950 / 7700–7800 / 9070 High, 7900 / 9070 XT Ultra); any other card by video memory (under 6 GB Medium, under 12 GB High, under 24 GB Ultra, else Extreme); under
+  12 GB memory or 6 threads Medium at most. An Intel integrated GPU, a card under 3 GB, under 8 GB of memory or under 4 threads is Potato, any other integrated GPU Low.
 - The launcher detects once by itself (`PresetDetected` in `launcher.json`): when the version Play starts can detect and the game has no
   graphics settings or preset saved yet, so the first start (or first install) of a fresh setup gets a preset; saved settings are kept.
   A failed detection is tried again at the next start.
-- Each setting has one control: a switch a Faithful (0) / Meitou (1) drop-down, a slider with `labels` a drop-down of them, a slider with `modes`
+- Each setting has one control: a switch two plates, Faithful (0) / Meitou (1), a slider with `labels` a drop-down of them, a slider with `modes`
   (named values; render scale's Ultra performance 0.33 to DLAA 1.00) a drop-down of them and Custom with the slider under it, locked to the
   mode's value but under Custom (the game's Display page alike; a value none of them reads Custom), any other slider a slider with a typed value; unsaved, a row shows the game's start value (`shown`). A setting with `shownWhen` (`key`, `value`)
   is shown only while that setting is at that value (the DLSS preset while anti-aliasing is DLSS, the FSR version while it is FSR; the game's Display page alike); with `not`
@@ -331,7 +347,7 @@ Rows a computer lacks (tessellation, the Meitou shadows' filter) are listed anyw
   defaults (off, screen / 2), every Apple-silicon Mac's own screen's; unsaved, the game takes its screen's ([metal-backend](metal-backend.md)). On: `metalUpscaler` (MetalFX temporal, MetalFX
   spatial, TAA) and `metalRenderScale` (modes). Off: `metalRetinaResolution` (while `fullScreen` is off), `metalRenderDivisor` (while it is on) and `metalUiAtScreenResolution` (always;
   [metal-backend](metal-backend.md)). A look setting that differs from the look's
-  value has its name in brass and a Reset link that writes it, and so does its feature's header (for all of them, as in the game); quality and display settings are never marked (the Quality row reads Custom),
+  value has its name in brass and a Reset link that writes it, and so does its feature's header (for all of them, as in the game); quality and display settings are never marked (the Quality list reads Custom),
   as in the game's menu. Reset graphics, in a footer
   under the scrolling rows, removes `graphics`, `graphicsPreset`, `faithfulLook` and `lookPreset`. A top-level Default writes the schema's `default`.
   Whole values are written as integers.
@@ -620,7 +636,7 @@ folder, never in the installed versions or Kenshi's save folder:
   build's list names it in `renderers` (`--renderer metal` on the probe and every run, no Vulkan loader needed), else on Vulkan with the
   loader's environment like Play, refusing without one. The listing starts the game with neither. Every inherited `MEITOU_METAL_*`
   variable is cleared from the game's environment.
-- Choices: scenario check boxes from the build's list (`bases` ticked; before install only `bases`), tiers Low..Extreme with Medium and the
+- Choices: scenario check boxes from the build's list (`bases` ticked; before install only `bases`), tiers Potato..Extreme with Medium and the
   tier the played version's `--recommend-preset` names ticked (nothing is saved to `meitou.user.json`) and Recommended / All quick links;
   Ultra and Extreme are greyed ("Needs ray tracing") once a probe said `rayQueries: false`. The estimate is two runs per ticked scenario
   and tier, each its `seconds` plus 90 s (8 min while the list is unknown).

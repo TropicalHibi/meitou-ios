@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Not in MeitouClient.slnx: it needs the iOS workload, on a Mac (docs/ios-port.md). -->
+  <Import Project="Trimming/Trimming.props" />
   <PropertyGroup>
     <TargetFramework>net11.0-ios27.2</TargetFramework>
     <RuntimeIdentifier>ios-arm64</RuntimeIdentifier>
@@ -16,12 +17,52 @@
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     <!-- Hides the reviewed trimming warnings, one code in one class each (docs/ios-port.md "Trimming"). -->
     <_ExtraTrimmerArgs>$(_ExtraTrimmerArgs) --link-attributes "$(MSBuildThisFileDirectory)Trimming/SilencedWarnings.xml"</_ExtraTrimmerArgs>
+    <!-- How the game is referenced here and below follows KenshiDroid by udarmolota (GPL-3.0, https://github.com/udarmolota/KenshiDroid).
+         iOS has no ASP.NET Core, which only the server's admin site uses; the game is itself an executable. -->
+    <DisableTransitiveFrameworkReferences>true</DisableTransitiveFrameworkReferences>
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Built as on desktop (net11.0, no runtime identifier), without the desktop launcher file, which would be published with the app. -->
+    <ProjectReference Include="..\Meitou.Game\Meitou.Game.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained"
+                      UndefineProperties="RuntimeIdentifier;SelfContained" AdditionalProperties="UseAppHost=false" />
     <ProjectReference Include="..\Meitou.Core\Meitou.Core.csproj" />
     <ProjectReference Include="..\Meitou.Data\Meitou.Data.csproj" />
     <ProjectReference Include="..\Meitou.Simulation\Meitou.Simulation.csproj" />
   </ItemGroup>
+  <!-- No SDL: Silk.NET picks it for iOS, and it would link SDL2 and frameworks such as CoreBluetooth into the app. The game's code does not use it.
+       The versions are those Silk.NET 2.23.0 asks for. -->
+  <ItemGroup>
+    <PackageReference Include="Ultz.Native.SDL" Version="2.32.10" ExcludeAssets="all" />
+    <PackageReference Include="Silk.NET.SDL" Version="2.23.0" ExcludeAssets="all" />
+    <PackageReference Include="Silk.NET.Windowing.Sdl" Version="2.23.0" ExcludeAssets="all" />
+    <PackageReference Include="Silk.NET.Input.Sdl" Version="2.23.0" ExcludeAssets="all" />
+  </ItemGroup>
+  <!-- No FreeType: the package's iOS library needs libpng, which it does not bring, and the app would not link. The game's own FreeTypeSharp.dll still
+       comes, from its output folder. Nothing may draw text until the library is back (docs/ios-port.md "FreeType"). -->
+  <ItemGroup>
+    <PackageReference Include="FreeTypeSharp" Version="3.1.0" ExcludeAssets="all" />
+  </ItemGroup>
+  <!-- Not Silk.NET.Vulkan's iOS version: it wants 234 Vulkan functions linked into the app. The game's own Silk.NET.Vulkan.dll still comes. -->
+  <ItemGroup>
+    <PackageReference Include="Silk.NET.Vulkan" Version="2.23.0" ExcludeAssets="all" />
+  </ItemGroup>
+  <!-- The desktop game's commit file and runtime settings have no place in the app bundle (docs/ios-port.md "Runtime settings"). -->
+  <Target Name="LeaveOutDesktopGameFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(Filename)%(Extension)' == 'MeitouClient.revision' Or '%(Filename)%(Extension)' == 'MeitouClient.runtimeconfig.json'" />
+    </ItemGroup>
+  </Target>
+  <!-- The game's own files keep their folders beside the executable, where it reads them (AppContext.BaseDirectory). The iOS SDK knows only a few
+       file types, such as .png, and leaves the others out with a warning unless they are marked as resources. -->
+  <Target Name="BringGameFolders" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)" PublishFolderType="Resource"
+                             Condition="$([System.String]::Copy('%(RelativePath)').Replace('\', '/').StartsWith('Assets/')) Or
+                                        $([System.String]::Copy('%(RelativePath)').Replace('\', '/').StartsWith('locale/'))" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <TrimmerRootDescriptor Include="Trimming/KeptTypes.xml" />
   </ItemGroup>

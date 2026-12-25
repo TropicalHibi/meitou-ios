@@ -8,8 +8,9 @@ rules: [formats/shadows.md](formats/shadows.md). Engine API: [renderer-native](r
 Faithful reproduces researched cascade fits/splits/casters/receiver. Meitou fits useful camera
 ranges, stable grids and soft filtering, plus terrain-horizon shadow beyond local caster range.
 Landmark maps use 2048² at shadow quality 0 or 1 and 4096² at quality 2 on both backends.
-`TerrainShadowMap`'s 2049² RG32F sweep scratch is a `TransientImagePool` image of `TransientPhase.Shadows` on Vulkan: no allocation when the
-sun moves, 34 MB less resident memory (**Observed** RTX 4090).
+`TerrainShadowMap` holds three persistent 2049² RG16F targets (48 MB total; occluder distance stored at `DistanceScale = 0.01`, outside sentinel
+`-60000`): one published map while the other two ping-pong incremental sun-turn rebuilds (`PassesPerFrame = 2`, atomic publish, 3-frame reuse
+cooldown; the initial build still finishes in one frame). Doubling passes stop early once the sun's drop exceeds the coarse heightmap's world span.
 
 Shadow-quality default2 uses4096²; Tab supports1024/2048/4096. The Meitou cascade count is the "Shadow cascades" row, 3 to 6, five
 by default (`ShadowPass.MeitouCascades`; the game's CSM keeps four); consumers must use current layer count/splits, not assume four tiles
@@ -41,6 +42,14 @@ Receiver plane (`msTileV`; **Code reading**, not compared on a GPU): the filter'
 the offset, `dot(o, slope)` in tile UV. `ReceiverTile` flips v on Metal, so light-space y runs against v there and the plane's y tilt flips with it; `msTileV` takes the sign from the
 tile's v axis against the light's y axis (-1 on Metal, +1 on Vulkan, whose slope is unchanged). Without it, taps on one side of a lit slope on Metal compared against a reference
 up to 2 x radius x tilt too deep, beyond the bias.
+
+### Simple filter
+
+Not in the game: "Simple shadow filter" (`ShadowPass.SimpleFilter`, on at the Low preset in either look) replaces the game's receiver filter, 12
+jittered point compares, with 4 bilinear ones on a fixed ring of the same radius. Edges come out smooth instead of grainy. A lighting variant of
+the lit programs (`LightingMode.SimpleShadows`, `SHADOW_SIMPLE`) and of the grass (`LeanLighting.FilterMode`), so the others pay nothing for it;
+debris and water keep the 12. The Meitou cascades have their own filter. **Observed** (Low, 1080p, switched in one session): GPU frame -0.5 to
+-0.7 ms on an M6 (Metal, a town), 0 to -0.2 ms on a Radeon 8060S (Vulkan, three views).
 
 ## Scheduling and casters
 

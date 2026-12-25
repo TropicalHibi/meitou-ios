@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace Meitou.Ios.Checks;
 
 /// <summary>
-/// The checks that Core, Data and Simulation load and work without game files. A check passes when it returns and fails when it throws.
+/// The checks that Core, Data, Simulation and the game itself load and work without game files. A check passes when it returns and fails when it throws.
 /// </summary>
 internal static class EngineChecks
 {
@@ -20,6 +20,7 @@ internal static class EngineChecks
         ("Simulation commands", ReplicationChecks.Commands),
         ("Zstd", ReplicationChecks.Zstd),
         ("JSON", JsonCheck.Container),
+        ("Game", GameCheck.SettingsSchemaMode),
     ];
 
     /// <summary>

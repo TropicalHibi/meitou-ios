@@ -74,7 +74,7 @@ sealed class HostInput(GameHost host)
         else if (e.Action == "new-game") host.NewGame.NewGameRequested = e.Text;
         else if (e.Action.StartsWith("feedback-", StringComparison.Ordinal)) host.FeedbackCapture.FeedbackAction(e);
         else if (e.Action == "main-menu") host.NewGame.MainMenuRequested = true;
-        else if (e.Widget == "OptionsButton") return ScreenActionRest.Options;
+        else if (e.Widget is "OptionsButton" or "ExtrasButton") return ScreenActionRest.Options;
         else if (e.Widget == "ExitGameButton" || e.Action == "exit") return ScreenActionRest.Exit;
         return ScreenActionRest.None;
     }
@@ -224,6 +224,15 @@ sealed class HostInput(GameHost host)
     internal void HoldPointer(Silk.NET.Input.IMouse mouse, Vector2 anchor)
     {
         mouse.Position = anchor;
+        host.Session.Input.SetMousePosition(anchor.X, anchor.Y);
+    }
+
+    /// <summary>
+    /// <see cref="HoldPointer(Silk.NET.Input.IMouse, Vector2)"/> on a platform's own input.
+    /// </summary>
+    internal void HoldPointer(IGameInput input, Vector2 anchor)
+    {
+        input.Pointer = anchor;
         host.Session.Input.SetMousePosition(anchor.X, anchor.Y);
     }
 }

@@ -715,7 +715,7 @@ There are no direct fragment samplers, so the full shared `AtmosphereShaders.Fun
 `kenshiShadow` and the cloud-shadow tile. The reflection pass draws the mirrored sky, terrain, characters, objects and
 foliage with the same 4x (device-capped) MSAA colour+depth targets and colour resolve as Vulkan; `--reflection-samples 1`
 disables the path for an A/B. Refraction uses the shared half-res scene copy into a colour+sampled target. Both waters are made on
-both backends and the panel has the `water` switch's row, so the Faithful look and the Low tier draw the game's flat water and the
+both backends and the panel has the `water` switch's row, so the Faithful look and the Potato and Low tiers draw the game's flat water and the
 switch changes it while the game runs (**Observed**, an M6, a new game looking at the sea: the row off, the Faithful look picked in the
 settings window, and a start at Low each drew the flat water; the row on drew the waves again). Swamp and desert water were accepted on 2026-10-24 (MEP-5).
 
@@ -1027,6 +1027,11 @@ plumbing, profiling, docs) need no Vulkan run.
 
 How the Metal path's window must behave, and why. Code: `MetalDisplay` ("Window and layer", "Events"), `MetalGameLoop.OpenDisplay`,
 `WindowKeepAlive`. Change these only with a Mac to test on; the log lines below show a regression.
+
+The loop uses the window through `IMetalDisplay`, what only a desktop window has through `IDesktopWindow`, and its keys and pointer through
+`IGameInput` (`SilkGameInput`); `GamePlatform` says which classes those are ([iOS](ios-port.md#the-platforms-parts)). **Not tested on a Mac** since
+these interfaces came in: the code compiles on Linux, but the window, full screen, the Dock icon, the cursor, orbiting and pasting have not been
+tried there.
 
 **AppKit's rules (the reasons):**
 

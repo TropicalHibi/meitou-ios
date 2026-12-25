@@ -36,7 +36,7 @@ Metal untested).
   stays in ground colour). The R8 height array and the relief texture use the same index. A biome is drawn once all its pairs are in. The
   diffuse, normal and height arrays start at 32 layers (`InitialFarSlots`) and grow GPU-to-GPU in steps of 16 (`FarGrowStep`); the height
   array is made only while ground relief (parallax or displacement) is on. **Observed** (RTX 4090, 2560×1440): 65 MB at The Hub, 49 MB at
-  Sho-Battai and Squin, 43 MB at The Hub with ground relief off. The quality tiers set the material distance (15000 Low, 20000 Medium, 30000
+  Sho-Battai and Squin, 43 MB at The Hub with ground relief off. The quality tiers set the material distance (10000 Potato, 15000 Low, 20000 Medium, 30000
   High, 45000 Ultra and Extreme; [native-ui](native-ui.md) "Settings").
 - **Near arrays**: tier 0 is made at once (16 slots: 45 MB at 1024², 179 MB at 2048²), higher tiers on first demand, and a higher tier with no
   demand for 30 s goes back to 0 slots. They grow by 8 slots (1024² and less), 4 (2048²) or 2 (4096², 8192²); the caps by budget are 32/48/64
@@ -147,6 +147,12 @@ distance (m)" (100), "Ground parallax distance (m)" (60), "Ground parallax depth
 and displacement are both off and each distance while its effect is off; viewer K toggles the parallax. The other values are tuned constants,
 expressed at a 20 cm reference depth and settable for a run with the viewer's `--relief Name=value`: target slope 0.2, scale follow 0.5, max depth
 80 cm, cliff scale 1, overlay relief 1, self-shadow 0.6, tessellation detail 0.5, tilt 0.5, broad cut 2 m.
+
+**Cost at Medium** (**Observed**, 2026-12-23, RTX 4070, `bench-bases-2026-10-27` paused, 1920x1080, TAA at scale 1, `gfx` switched on and off in
+three alternating pairs a view, terrain GPU ms at camera zoom 120-150 / 500 / 1500): 1.7 / 1.8 / 1.6 in all, of which the parallax 0.43-0.50 / 0.30 /
+0.01, the tessellation 0.13-0.17 / 0.14 / 0.02, the ground trails 0.11-0.18 / 0.03 / 0; the three together 0.85 / 0.49 / 0.01. Close by, the relief
+quality 1 against 0 is 0.05. From afar the relief costs nothing and the terrain's time is the layers' shading.
+The parallax was on at Medium in this run; the tier has it off (`QualityTiers`), from High on.
 
 **Heights** (`NormalHeight.FromNormals`, at load, ≤512², an R8 array, one slice per pair slot; no readable normal map: flat, out
 of the relief). The normal map's slopes (`dh/du = x/z`, `dh/dv = -y/z` in the terrain tangent frame) are integrated by FFT
@@ -397,11 +403,14 @@ are then shaded at the point the march gives, as after their own march, so colou
 
 ## Simple material
 
-Meitou option for weak GPUs, not in the game (`TerrainSimpleShading`; Graphics > Terrain "Simple terrain shading", on at the Low preset and with
+Meitou option for weak GPUs, not in the game (`TerrainSimpleShading`; Graphics > Terrain "Simple terrain shading", on at the Potato preset, in either look, and with
 `--low-end`, off otherwise; A/B `terrain-simple`). A blended patch pixel shades only its dominant resident biome (its share stands for every resident
 biome's, so loading ones weigh as in the full blend), and in it the base layer, the strongest of grass, slope and dirt at its own weight, the road and
-the cliff's stronger projection; no normal-map samples. Its own compiled colour and resolve programs (`TERRAIN_SIMPLE`, `TerrainPrograms` keys sets by
-it), so the full blend's programs carry none of it. Map features, the material cache's bake and the rock bake keep the full material. Without sun shadows and probe GI the colour programs are also
+the cliff's stronger projection; no normal-map samples. Engine choice: a grass, slope or dirt layer within 0.25 of the strongest (`SIMPLE_MARGIN`)
+shows too, fading out over that margin, and the cliff's two projections cross over the same way; the strongest alone drew hard-edged pale patches
+wherever two of them were equally strong (**Observed**).
+Its own compiled colour and resolve programs (`TERRAIN_SIMPLE`, `TerrainPrograms` keys sets by it), so the full blend's programs carry none of it.
+Map features, the material cache's bake and the rock bake keep the full material. Without sun shadows and probe GI the colour programs are also
 built lean ([render-objects](render-objects.md#lean-lighting)).
 - **Cost** (**Observed**, 2026-11-23, Iris Xe, 1920x1080 at scale 0.83, `--low-end`): viewer A/B at a test scene's spot, terrain 6.65 -> 5.23 ms
   with the camera 800 units off, 15.1-15.9 -> 8.9-9.8 from the viewer's default distance (two runs). Play bench against master: terrain 13.4 -> 7.4 ms
@@ -424,7 +433,8 @@ Cost and the marks' grid: the colour programs read the two images at every step 
   that (fading at its window's edge), read through a cubic B-spline (four bilinear reads) so no texel shows in the normals. Every mark is stamped into both, with the same shape and noise (sizes scale
   by the texel); the columns and rows a window gains are wiped (the fine image then falls back on the coarse where it recorded nothing); all of it after a jump. A frame with nothing to change records nothing.
 - **Marks** (`GroundTrails`, within that reach, not carried, in bed or caged): every character with a pose leaves marks from its **posed body as capsules**
-  (`CharacterRenderer.ContactCapsules`: one per skinned bone, round the vertices it moves most, from the mesh's bone boxes; boxes under 0.5 units, fingers and toes, are left out).
+  (`CharacterRenderer.ContactCapsules`: one per skinned bone, round the vertices it moves most, from the mesh's bone boxes; boxes under 0.5 units, fingers and toes, are left out;
+  taken in the pose jobs, where the bones are still in the processor's cache, for the next frame's marks).
   A capsule whose underside is within 0.5 units (5 cm) of the terrain under its ends and under 2.5 cm (sink over 0.5 of 1) is cut at that plane. Its speed over the ground, per second
   (frame rate does not matter), against the body's own: over 1.2 times (+3 units/s) it **swings**: nothing; over 0.4 times (+1 unit/s) it **slides**; else it is **planted**.
   A planted part **prints once**, and never again until it has swung, slid or left the ground (a character turning on the spot does not rewrite its prints; a lying body stamps once).

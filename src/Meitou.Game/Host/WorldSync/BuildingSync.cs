@@ -8,6 +8,7 @@ using Meitou.Simulation;
 using Meitou.Simulation.Construction;
 using Meitou.Simulation.Locks;
 using Meitou.Simulation.Population;
+using Meitou.Simulation.Production;
 using Meitou.Simulation.Publishing;
 
 namespace Meitou.Game.Host.WorldSync;
@@ -135,7 +136,7 @@ sealed class BuildingSync(GameHost host)
         if (host.ObjectSpace is not { } objects) return;
         _constructionLook.Clear();
         foreach (var site in snapshot.Buildings)
-            if (!site.Complete && !site.Destroyed) _constructionLook[site.Id] = ConstructionLook(site);
+            if (!site.Complete && !site.Destroyed && !site.Hibernated) _constructionLook[site.Id] = ConstructionLook(site);
         objects.Construction = _constructionLook.Count == 0 ? null : _constructionLook;
     }
 
@@ -246,8 +247,8 @@ sealed class BuildingSync(GameHost host)
         var navAdds = new List<BuildingPlacement>();
         foreach (var site in snapshot.Buildings)
         {
-            // One stowed in a carrier's closed space is drawn by the carrier's mod (docs/modding.md "Carriers").
-            if (site.Stowed)
+            // One hibernated off-map or stowed in a carrier's closed space stays out of the world overlays.
+            if (site.Hibernated || site.Stowed)
             {
                 if (host.Nav is not null && host.Nav.Runtime.Contains(site.Id))
                 {
@@ -805,6 +806,7 @@ sealed class BuildingSync(GameHost host)
     Building.GhostFloor PlacementFloor(InteriorVolume room, int floor) =>
         GhostFloorOf(room, floor) with
         {
+            Grid = Building.BuildGrid.FromNode(room.Node),
             Structure = room.StructureCuts,
             Roof = room.RoofCuts,
             FloorY = room.KnowsCover ? (x, z) => room.HighestFloorUpTo(x, z, floor) : null,
@@ -1248,13 +1250,17 @@ sealed class BuildingSync(GameHost host)
     // object renderer is told the scheduled wind and what each building's ROTATION_OUTPUT parts turn by, then moves them by the frame's game time
     // (real time x speed, 0 while paused). Display only.
     /// <summary>
-    /// Each player machine's ROTATION_OUTPUT share, by site id; filled again every frame.
+    /// Each machine's ROTATION_OUTPUT share, by the building or layout object it is (<see cref="PlaceOf"/>); filled again every frame.
     /// </summary>
     readonly Dictionary<string, float> _rotorOutputs = new(StringComparer.Ordinal);
     /// <summary>
     /// The level buildings' ROTATION_OUTPUT share read from their data, by record id; kept once read.
     /// </summary>
     readonly Dictionary<string, float> _levelRotorOutputs = new(StringComparer.Ordinal);
+    /// <summary>
+    /// The town machines' buildings and layout objects by site id (<see cref="PlaceOf"/>), kept once made.
+    /// </summary>
+    readonly Dictionary<string, string> _townMachinePlaces = new(StringComparer.Ordinal);
     /// <summary>
     /// The ids of the sites not complete this frame, whose parts do not turn.
     /// </summary>
@@ -1272,7 +1278,7 @@ sealed class BuildingSync(GameHost host)
         if (host.Gpu?.Objects is not { } objects) return;
         _rotorOutputs.Clear();
         foreach (var m in snapshot.Machines)
-            if (!m.IsContainer) _rotorOutputs[m.Site] = m.Rotation;
+            if (!m.IsContainer) _rotorOutputs[PlaceOf(m.Site)] = m.Rotation;
         foreach (var cage in snapshot.Cages)
             if (cage.RackBusy && !_rotorOutputs.ContainsKey(cage.Id)) _rotorOutputs[cage.Id] = LevelRackOutputOf(cage.Record);
         _unbuiltSites.Clear();
@@ -1288,10 +1294,22 @@ sealed class BuildingSync(GameHost host)
     }
 
     /// <summary>
-    /// A building's ROTATION_OUTPUT share: a player machine's (<see cref="Meitou.Simulation.Production.MachineSnapshot.Rotation"/>); a level
-    /// building, which the simulation does not run, by its data as its sound emitter is (engine choice): a generator its output x 0.01, a battery and
-    /// a machine that needs neither operators nor power its <c>output rate</c>, any other machine 0, a building without a function 1 (the plain
-    /// building's).
+    /// The key a machine's building or layout object is drawn and sounds under: a town machine's is what follows its site id's
+    /// <see cref="ProductionSystem.TownWorkPrefix"/>, any other's is its site id. Main thread.
+    /// </summary>
+    internal string PlaceOf(string site)
+    {
+        if (!ProductionSystem.IsTownWork(site)) return site;
+        if (!_townMachinePlaces.TryGetValue(site, out string? place))
+            _townMachinePlaces[site] = place = site[ProductionSystem.TownWorkPrefix.Length..];
+        return place;
+    }
+
+    /// <summary>
+    /// A building's ROTATION_OUTPUT share: a machine's of the simulation, the player's or a town's
+    /// (<see cref="Meitou.Simulation.Production.MachineSnapshot.Rotation"/>); a level building it does not run by its data, as its sound emitter is
+    /// (engine choice): a generator its output x 0.01, a battery and a machine that needs neither operators nor power its <c>output rate</c>, any
+    /// other machine 0, a building without a function 1 (the plain building's).
     /// </summary>
     float RotorOutputOf(PlacedMesh placed)
     {

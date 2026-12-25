@@ -186,8 +186,10 @@ static partial class TerrainShaders
     /// </summary>
     internal const string CliffStrataFunctions = """
 
+        uniform vec4 uWorldOrigin;
         float cliffStrata(vec3 p, float segment)
         {
+            p.xz += uWorldOrigin.xy;
             float warp = sin(p.x * 0.011 + cos(p.z * 0.009) * 1.3) * 14.0
                        + cos(p.z * 0.013 - sin(p.x * 0.010) * 1.1) * 14.0;
             float yBed = (p.y + warp) * 0.068;
@@ -1551,11 +1553,19 @@ static partial class TerrainShaders
             c.lod = log2(max(hi / min(ceil(hi / lo), 16.0), 1e-6));
             return c;
         }
-        // A ground layer's coordinate at tiling s (texWorld.xz / 5000 is the unscaled one).
-        GradCoord groundCoord(vec2 s) { return gradCoord(texWorld.xz / 5000.0 * s, texDx.xz / 5000.0 * s, texDy.xz / 5000.0 * s); }
+        // A ground layer's coordinate at tiling s ((texWorld.xz + uWorldOrigin.xy) / 5000 is the unscaled one).
+        GradCoord groundCoord(vec2 s) {
+            return gradCoord((texWorld.xz + uWorldOrigin.xy) / 5000.0 * s, texDx.xz / 5000.0 * s, texDy.xz / 5000.0 * s);
+        }
         // The cliff's two projections at tiling s: (z, vert) and (x, vert), vert from cliffVert with its derivatives (vd).
-        GradCoord cliffCoordX(float vert, vec2 vd, vec2 s) { return gradCoord(vec2(texWorld.z / 5000.0, vert) * s, vec2(texDx.z / 5000.0, vd.x) * s, vec2(texDy.z / 5000.0, vd.y) * s); }
-        GradCoord cliffCoordZ(float vert, vec2 vd, vec2 s) { return gradCoord(vec2(texWorld.x / 5000.0, vert) * s, vec2(texDx.x / 5000.0, vd.x) * s, vec2(texDy.x / 5000.0, vd.y) * s); }
+        GradCoord cliffCoordX(float vert, vec2 vd, vec2 s) {
+            return gradCoord(vec2((texWorld.z + uWorldOrigin.y) / 5000.0, vert) * s,
+                vec2(texDx.z / 5000.0, vd.x) * s, vec2(texDy.z / 5000.0, vd.y) * s);
+        }
+        GradCoord cliffCoordZ(float vert, vec2 vd, vec2 s) {
+            return gradCoord(vec2((texWorld.x + uWorldOrigin.x) / 5000.0, vert) * s,
+                vec2(texDx.x / 5000.0, vd.x) * s, vec2(texDy.x / 5000.0, vd.y) * s);
+        }
         vec4 tex(sampler2DArray s, GradCoord c, float layer) { return textureGrad(s, vec3(c.p, layer), c.dx, c.dy); }
 
         #ifdef TERRAIN_FEEDBACK
@@ -1781,7 +1791,7 @@ static partial class TerrainShaders
             #ifdef TERRAIN_TRAILS
             // The marks in the ground's march, whole also where the ground is displaced (the mesh leaves them to the march); both its moves are in the
             // unscaled coordinate (world / 5000). In the span's terms, so they fade with the distance as the relief does.
-            if (trailSpan > 0.0 && trailShown > 0.0) h = clamp(h + trailShown * trailHeightAt((r.base.p + o) * 5000.0) / trailSpan, 0.0, 1.0);
+            if (trailSpan > 0.0 && trailShown > 0.0) h = clamp(h + trailShown * trailHeightAt((r.base.p + o) * 5000.0 - uWorldOrigin.xy) / trailSpan, 0.0, 1.0);
             #endif
             return h;
         }
@@ -2217,8 +2227,11 @@ static partial class TerrainShaders
         }
 
         #ifdef TERRAIN_SIMPLE
-        // The simple material (TerrainSimpleShading): biome b's surface for weak GPUs: the base layer and the strongest of grass, slope and dirt,
-        // the road, the cliff's stronger projection; no normal maps.
+        // The simple material (TerrainSimpleShading): biome b's surface for weak GPUs: the base layer and the strongest of grass, slope and dirt
+        // (with those close to it), the road, the cliff's stronger projection (both where they are close); no normal maps.
+        // Engine choice: how far below the strongest a layer (or a cliff projection) still shows; a wider margin nears
+        // the full material and its cost.
+        const float SIMPLE_MARGIN = 0.25;
         Surface biomeSimple(int b, vec3 n, float slope, vec4 map, vec4 colour, float distance, ReliefOut relief)
         {
             vec4 layersA = P(b, 0), layersB = P(b, 1), nearA = P(b, 13), nearB = P(b, 14);
@@ -2233,21 +2246,25 @@ static partial class TerrainShaders
             base.p += relief.ground * sB.xy;
             s.albedo = layerDiffuse(base, nearA.x, layersA.x) * colour;
 
-            // The strongest of the three overlay-or-slope layers, at its own weight.
-            float wg = map.r, ws = w.x, wd = map.b;
-            if (far < 1.0 && max(wg, max(ws, wd)) > 0.0)
+            // The strongest of the three overlay-or-slope layers, at its own weight, and those close to it, each fading out over SIMPLE_MARGIN:
+            // with the strongest alone the ground jumped to another layer along a hard line where two of them are equally strong.
+            float strongest = max(map.r, max(w.x, map.b));
+            if (far < 1.0 && strongest > 0.0)
             {
-                if (wg >= ws && wg >= wd)
+                float wg = map.r * clamp((map.r - strongest) / SIMPLE_MARGIN + 1.0, 0.0, 1.0);
+                float ws = w.x * clamp((w.x - strongest) / SIMPLE_MARGIN + 1.0, 0.0, 1.0);
+                float wd = map.b * clamp((map.b - strongest) / SIMPLE_MARGIN + 1.0, 0.0, 1.0);
+                if (wg > 0.0)
                 {
                     GradCoord c = groundCoord(sB.zw); c.p += relief.ground * sB.zw;
                     s.albedo = mix(s.albedo, layerDiffuse(c, nearA.w, layersA.w) * mix(white, colour, omult.y), wg);
                 }
-                else if (ws >= wd)
+                if (ws > 0.0)
                 {
                     GradCoord c = groundCoord(sA.xy); c.p += relief.ground * sA.xy;
                     s.albedo = mix(s.albedo, layerDiffuse(c, nearA.y, layersA.y) * colour, ws);
                 }
-                else
+                if (wd > 0.0)
                 {
                     GradCoord c = groundCoord(sC.xy); c.p += relief.ground * sC.xy;
                     s.albedo = mix(s.albedo, layerDiffuse(c, nearB.x, layersB.x) * mix(white, colour, omult.z), wd);
@@ -2263,10 +2280,13 @@ static partial class TerrainShaders
             {
                 vec2 vd;
                 float vert = cliffVert(b, vd);
+                // The stronger projection, crossing over to the other within SIMPLE_MARGIN of equal shares (cb sums to 1).
                 vec2 cb = cliffBlend(n);
-                GradCoord cliff = cb.x >= cb.y ? cliffCoordX(vert, vd, sA.zw) : cliffCoordZ(vert, vd, sA.zw);
-                vec4 cliffAlbedo = layerDiffuse(cliff, nearA.z, layersA.z) * mix(vec4(1.0), colour, omult.x);
-                s.albedo = mix(s.albedo, cliffAlbedo, w.y);
+                float shareX = clamp((cb.x - cb.y) / (2.0 * SIMPLE_MARGIN) + 0.5, 0.0, 1.0);
+                vec4 cliffAlbedo = vec4(0.0);
+                if (shareX > 0.0) cliffAlbedo += layerDiffuse(cliffCoordX(vert, vd, sA.zw), nearA.z, layersA.z) * shareX;
+                if (shareX < 1.0) cliffAlbedo += layerDiffuse(cliffCoordZ(vert, vd, sA.zw), nearA.z, layersA.z) * (1.0 - shareX);
+                s.albedo = mix(s.albedo, cliffAlbedo * mix(white, colour, omult.x), w.y);
             }
             s.albedo.rgb *= layersB.z;
             s.shade = relief.shade;

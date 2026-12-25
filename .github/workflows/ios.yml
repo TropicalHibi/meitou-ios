@@ -1,4 +1,5 @@
 # Builds the iOS app and uploads it as an unsigned .ipa for sideloading (docs/ios-port.md). No signing, no secrets.
+# codemagic.yaml does the same on Codemagic: change the two together.
 name: iOS
 
 on:
@@ -41,29 +42,38 @@ jobs:
       - name: Build Zstandard
         run: tools/scripts/build-zstd-ios.sh
 
+      # Goes on past warnings, so that one run shows all it can; "Fail on warnings" then fails the job. The log file has the linker's whole output:
+      # the iOS SDK prints only its first 25 lines as errors.
       - name: Build Release
-        run: dotnet publish "$PROJECT" -c Release -warnaserror -o "$RUNNER_TEMP/ipa"
+        id: build
+        run: >-
+          dotnet publish "$PROJECT" -c Release -p:TreatWarningsAsErrors=false -o "$RUNNER_TEMP/ipa"
+          "-flp1:logfile=$RUNNER_TEMP/build.log;verbosity=normal"
+          "-flp2:logfile=$RUNNER_TEMP/warnings.log;warningsonly"
 
-      - name: Check the .ipa
-        run: |
-          mkdir "$RUNNER_TEMP/check"
-          unzip -q "$RUNNER_TEMP"/ipa/*.ipa -d "$RUNNER_TEMP/check"
-          cd "$RUNNER_TEMP"/check/Payload/*.app
-          find . -type f -exec ls -l {} + | awk '{print $5, $9}'
-          plutil -p Info.plist
-          test "$(lipo -archs "$(plutil -extract CFBundleExecutable raw Info.plist)")" = arm64
-          test "$(lipo -archs Frameworks/libzstd.framework/libzstd)" = arm64
-          test ! -e embedded.mobileprovision
-          test ! -e _CodeSignature
-
+      # Before the checks, so that a failure in them fails the run but still leaves the .ipa.
       - uses: actions/upload-artifact@v7
         with:
           name: meitou-ios-unsigned
           path: ${{ runner.temp }}/ipa/*.ipa
           if-no-files-found: error
 
-      # After the upload, so that a failure here fails the run but still leaves the .ipa.
+      - name: Check the .ipa
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: tools/scripts/check-ipa.sh "$RUNNER_TEMP"/ipa/*.ipa
+
       - name: Report runtime and trimming
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: >-
           dotnet msbuild "$PROJECT" -p:Configuration=Release -p:_IsPublishing=true -t:_ComputeFrameworkVariables
           -getProperty:_XamarinRuntime,UseMonoRuntime,PublishAot,UseInterpreter,MtouchInterpreter,PublishReadyToRun,PublishReadyToRunComposite,PublishTrimmed,TrimMode,MtouchLink,_LinkMode,JsonSerializerIsReflectionEnabledByDefault
+
+      - name: Show the end of a failed build's log
+        if: ${{ !cancelled() && steps.build.outcome == 'failure' }}
+        run: sed -n '/Optimizing assemblies for size/,$p' "$RUNNER_TEMP/build.log"
+
+      - name: Fail on warnings
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' }}
+        run: |
+          sort -u "$RUNNER_TEMP/warnings.log"
+          if grep -q warning "$RUNNER_TEMP/warnings.log"; then exit 1; fi

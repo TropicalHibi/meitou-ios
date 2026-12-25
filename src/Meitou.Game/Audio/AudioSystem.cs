@@ -84,7 +84,7 @@ public sealed class AudioSystem : IDisposable
     /// <summary>
     /// The OpenAL output that pulls the player's mix.
     /// </summary>
-    readonly AudioOutput _output;
+    readonly IAudioOutput _output;
     /// <summary>
     /// Whether the game is paused (<see cref="SetPaused"/>), so the pause and resume events are posted only on a change.
     /// </summary>
@@ -135,7 +135,7 @@ public sealed class AudioSystem : IDisposable
     /// <summary>
     /// Wires the parts made by <see cref="TryCreate(GameInstall, AudioSettings, out string?)"/> and loads the ambience's start banks.
     /// </summary>
-    AudioSystem(WwisePlayer player, VoiceMixer voice, AudioOutput output, MusicDirector music, AudioSettings settings)
+    AudioSystem(WwisePlayer player, VoiceMixer voice, IAudioOutput output, MusicDirector music, AudioSettings settings)
     {
         Player = player;
         Voice = voice;
@@ -176,7 +176,7 @@ public sealed class AudioSystem : IDisposable
         var player = new WwisePlayer(library, Path.Combine(install.DataDirectory, "audio"), SampleRate, ReKenshiFile.ModSoundBanks(install));
         var voice = new VoiceMixer(SampleRate);
         var music = new MusicDirector(player, settings.MusicFrequency, settings.Music);
-        var output = AudioOutput.TryOpen(SampleRate, (mix, frames) =>
+        var output = Host.GamePlatform.Current.OpenAudio(SampleRate, (mix, frames) =>
         {
             player.Mix(mix, frames);
             voice.Mix(mix, frames);

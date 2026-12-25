@@ -410,8 +410,8 @@ public sealed class BedSystem(PopulationData data, BedSettings? settings = null)
     {
         var table = world.Characters;
         var c = table.Cold(slot)!;
-        // A bed stowed in a carrier's closed space stands on no navmesh: the walk aims at the bed itself (docs/modding.md "Carriers").
-        bool stowed = world.Buildings.Find(bed.Building) is { Stowed: true };
+        // A bed stowed in a carrier's closed space or hibernated stands on no navmesh: the walk aims at the bed itself.
+        bool stowed = world.Buildings.Find(bed.Building) is { Stowed: true } or { Hibernated: true };
         var at = !stowed && world.Walkability.FloorNear(bed.Position.X, bed.Position.Z, bed.Position.Y, Settings.FloorSlack) is { } onFloor ? onFloor
                 : bed.Position;
         var flat = new Vector2(at.X, at.Z);
@@ -698,7 +698,10 @@ public sealed class BedSystem(PopulationData data, BedSettings? settings = null)
 
         return new BuildingDetail(instance, [], bed.Owner == viewerFaction)
         {
-            Bed = new(record.ShownName(), town, Cost(world, bed, viewerFaction), healing),
+            Bed = new(record.ShownName(), town, Cost(world, bed, viewerFaction), healing)
+            {
+                Users = FixtureRegistry.HeldCount(world.Characters, bed),
+            },
             CustomName = world.Fixtures.CustomNameOf(instance),
         };
     }
@@ -961,7 +964,7 @@ public sealed class BedSystem(PopulationData data, BedSettings? settings = null)
                 && ((known.Long & Dialogue.MemoryTag.GrudgeLongMask) != 0 || (known.Short & Dialogue.MemoryTag.GrudgeShortMask) != 0)) return false;
         }
 
-        return !(world.SystemOf<Crime.CrimeSystem>()?.IsPoliceLike(world, c) == true && bc.Bounties?.AmountFor(c.Faction) > 0);
+        return !(world.SystemOf<Crime.CrimeSystem>()?.IsPoliceLike(world, c) == true && Crime.CrimeSystem.BountyWith(world, body, c.Faction) > 0);
     }
 
     /// <summary>

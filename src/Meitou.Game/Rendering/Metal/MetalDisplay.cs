@@ -1,7 +1,10 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Meitou.Game.Host.Input;
 using Meitou.Game.Rendering.Display;
 using Silk.NET.GLFW;
+using Silk.NET.Input;
+using Silk.NET.Maths;
 using Silk.NET.Windowing;
 using SharpMetal.Foundation;
 using SharpMetal.Metal;
@@ -14,7 +17,7 @@ namespace Meitou.Game.Rendering.Metal;
 /// The window and the Metal swapchain: a GLFW window with a CAMetalLayer on its content view, presented by Metal. The
 /// mirror of the Vulkan display (Meitou.Game.Rendering.Display.VulkanDisplay) for the Metal path.
 /// </summary>
-public sealed unsafe class MetalDisplay : IDisposable
+public sealed unsafe class MetalDisplay : IMetalDisplay, IDesktopWindow
 {
     #region Window and layer
 
@@ -149,6 +152,37 @@ public sealed unsafe class MetalDisplay : IDisposable
     /// </summary>
     public CAMetalLayer Layer => _layer;
 
+    /// <inheritdoc/>
+    public MTLPixelFormat PixelFormat => _layer.PixelFormat;
+
+    /// <inheritdoc/>
+    public Vector2D<int> Size => Window.Size;
+
+    /// <inheritdoc/>
+    public Vector2D<int> FramebufferSize => Window.FramebufferSize;
+
+    /// <inheritdoc/>
+    public bool IsClosing => Window.IsClosing;
+
+    /// <inheritdoc/>
+    public string Title
+    {
+        set => Window.Title = value;
+    }
+
+    /// <summary>
+    /// The game's window, <paramref name="width"/> by <paramref name="height"/> points and still hidden: <see cref="Show"/> puts it on screen, in
+    /// front or behind, once its layer and black background are set.
+    /// </summary>
+    internal static IMetalDisplay Open(int width, int height, bool vsync) => new MetalDisplay(WindowOptions.Default with
+    {
+        Size = new Vector2D<int>(width, height),
+        Title = "Meitou (metal)",
+        IsVisible = false,
+        FramesPerSecond = 0,
+        UpdatesPerSecond = 0,
+    }, vsync);
+
     /// <summary>
     /// Creates the window, the system default device and its queue, and a CAMetalLayer (BGRA8, three drawables, display sync as
     /// <paramref name="vsync"/>) filling the window's content view.
@@ -270,7 +304,7 @@ public sealed unsafe class MetalDisplay : IDisposable
         if (points.X <= 0 || pixels.X <= points.X) return;
 
         double scale = pixels.X / (double)points.X;
-        Window.Size = new Silk.NET.Maths.Vector2D<int>((int)Math.Ceiling(width / scale), (int)Math.Ceiling(height / scale));
+        Window.Size = new Vector2D<int>((int)Math.Ceiling(width / scale), (int)Math.Ceiling(height / scale));
         SyncLayer();
     }
 
@@ -537,6 +571,9 @@ public sealed unsafe class MetalDisplay : IDisposable
     {
         if (Stopwatch.GetElapsedTime(_eventsStamp) >= KeepAlivePeriod) HandleEvents("a wait");
     }
+
+    /// <inheritdoc/>
+    IGameInput IMetalDisplay.OpenInput() => new SilkGameInput(Window, Window.CreateInput());
 
     #endregion
 

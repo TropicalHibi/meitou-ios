@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Numerics;
 using Meitou.Data;
@@ -89,6 +90,10 @@ public sealed partial class FixtureRegistry
     /// The cache of <see cref="OwnedProperties"/>, by faction (cleared: made again).
     /// </summary>
     readonly Dictionary<int, IReadOnlySet<string>> _ownedProperties = [];
+    /// <summary>
+    /// The cache of <see cref="OwnedPropertyKeys"/>, by faction (cleared: made again). Concurrent, so workers may ask for it.
+    /// </summary>
+    readonly ConcurrentDictionary<int, string[]> _ownedPropertyKeys = [];
     /// <summary>
     /// The cache of <see cref="PlayedProperties"/> and the <see cref="PlayerRoster.Version"/> it was made for (null: made again).
     /// </summary>
@@ -394,14 +399,18 @@ public sealed partial class FixtureRegistry
 
     /// <summary>
     /// The building keys of the properties <paramref name="faction"/> owns, in registration order (deterministic, unlike
-    /// <see cref="OwnedProperties"/>'s set).
+    /// <see cref="OwnedProperties"/>'s set). Cached: an engineer asks for its own and each ally's at every look for work.
     /// </summary>
-    internal IEnumerable<string> OwnedPropertyKeys(int faction)
+    internal string[] OwnedPropertyKeys(int faction)
     {
-        if (faction < 0) yield break;
+        if (faction < 0) return [];
+        if (_ownedPropertyKeys.TryGetValue(faction, out var cached)) return cached;
 
+        var keys = new List<string>();
         foreach (var (key, p) in _properties)
-            if (p.Owner == faction) yield return key;
+            if (p.Owner == faction) keys.Add(key);
+
+        return _ownedPropertyKeys[faction] = [.. keys];
     }
 
     /// <summary>
@@ -434,11 +443,13 @@ public sealed partial class FixtureRegistry
     }
 
     /// <summary>
-    /// Drops the lists built from the properties' owners (<see cref="OwnedProperties"/>, <see cref="PlayedProperties"/>).
+    /// Drops the lists built from the properties' owners (<see cref="OwnedProperties"/>, <see cref="OwnedPropertyKeys"/>,
+    /// <see cref="PlayedProperties"/>).
     /// </summary>
     void DropOwnedLists()
     {
         _ownedProperties.Clear();
+        _ownedPropertyKeys.Clear();
         _playedProperties = null;
     }
 
@@ -472,6 +483,37 @@ public sealed partial class FixtureRegistry
         _residentStamps.TryGetValue(b.Key, out string? stamped) ? stamped
         : b.Naming is { } naming ? naming.SquadTemplate
         : Saved?.GetValueOrDefault(b.Key)?.Strings.GetValueOrDefault(ResidentRuins.ResidentsTemplateKey) ?? b.ResidentsTemplate;
+
+    /// <summary>
+    /// The squad template <paramref name="b"/>, of town <paramref name="site"/>, was housed for, whose goods it holds ("" none): the one it
+    /// carries (<see cref="ResidentsTemplate"/>), or, when that is only a housemate's (its guards made again after the home's own squad), the
+    /// template among its town's residents that names it in its <c>housemates</c>; of several, the one the building was last assigned or housed
+    /// with, else the first. A town override's housing and the town's default resident are homes of their own too. The one way to read what fills
+    /// a home's containers; never take <see cref="ResidentsTemplate"/> for it.
+    /// </summary>
+    public string HomeTemplate(PopulationData data, int site, TownBuilding b)
+    {
+        string carried = ResidentsTemplate(b);
+        if (carried.Length == 0) return carried;
+
+        int faction = data.FactionOfSite(site);
+        var (town, owner) = (data.Sites[site].Town, faction >= 0 ? data.FactionRecord(faction) : null);
+        var residents = ResidentHomes.Entries(town, owner);
+        if (residents.Exists(e => e.Id == carried) || b.Naming?.SquadTemplate == carried
+            || ResidentHomes.DefaultResident(town, owner)?.Id == carried) return carried;
+
+        string? assigned = RecordOf(b.Key)?.Template, first = null;
+        foreach (var entry in residents)
+        {
+            if (data.Db.Find(entry.Id) is not { } r || !ResidentHomes.IsTemplate(r)) continue;
+            if (!r.GetReferences("housemates").Any(m => m.TargetStringId == carried)) continue;
+            if (entry.Id == assigned || entry.Id == b.ResidentsTemplate) return entry.Id;
+
+            first ??= entry.Id;
+        }
+
+        return first ?? carried;
+    }
 
     /// <summary>
     /// A squad of <paramref name="templateId"/> made from its template takes <paramref name="home"/> as its home: the building carries its template
@@ -731,6 +773,7 @@ public sealed partial class FixtureRegistry
 
         var p = new Property(data, site, b, OwnerOf(building));
         _properties[building] = p;
+        DropOwnedLists();
         if (!_byBuilding.ContainsKey(building)) IndexBuilding(building, []);   // so a save writes it (WriteBuilding)
         return p;
     }
@@ -1026,12 +1069,13 @@ public sealed partial class FixtureRegistry
         && saved.Strings.GetValueOrDefault("owner faction ID") == player;
 
     /// <summary>
-    /// Whether a saved <c>destroyed</c> is only the level file's, written by a save from before housing stood such homes up (docs/game/
-    /// buildings-production.md "Ruined by residents"): the building stands by its residents, the save has the same residents in it and no rebuild
-    /// site of the player's.
+    /// Whether a saved <c>destroyed</c> is only the level file's, written by a save from before such buildings stood (docs/game/
+    /// buildings-production.md "Ruined by residents"): the building stands though its level file has it destroyed, and the save has the same
+    /// residents (or nobody) in it, no rebuild site of the player's and no ruin a code mod made.
     /// </summary>
     internal static bool SavedLevelRuin(TownBuilding b, FcsRecord saved) =>
         b.RestoredByResidents && !saved.Bools.GetValueOrDefault("meitou town construction")
+        && saved.Floats.GetValueOrDefault(BuildingConditions.SaveKey, 1) > 0
         && saved.Strings.GetValueOrDefault(ResidentRuins.ResidentsTemplateKey) == b.ResidentsTemplate;
 
     /// <summary>

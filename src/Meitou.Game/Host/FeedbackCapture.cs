@@ -353,6 +353,6 @@ sealed class FeedbackCapture(GameHost host)
     /// </summary>
     static List<string> Logs() =>
         [.. new[] { "log.txt", "log_actions.txt", "log_dialogue.txt" }
-            .Select(n => Path.Combine(AppContext.BaseDirectory, n))
+            .Select(n => Path.Combine(GamePlatform.Current.Folders.Logs, n))
             .Where(File.Exists)];
 }

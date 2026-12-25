@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# compile: compiles the iOS app's code. checks [true|false]: publishes the checks trimmed, with JSON reflection on (default) or off, and runs them.
+# warnings: lists every trimming warning, the silenced ones too. unused: lists the entries of SilencedWarnings.xml that hide nothing.
+# Run setup.sh first.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+tools="${MEITOU_IOS_TOOLS:-$HOME/.cache/meitou-ios}"
+export DOTNET_ROOT="$tools/dotnet" PATH="$tools/dotnet:$PATH" DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+# With the Metal backend, as on a Mac.
+export MeitouMetal=true
+
+# A property change alone does not make the build trim again.
+publish() {
+  rm -rf "$here/checks/bin" "$here/checks/obj"
+  dotnet publish "$here/checks/Harness.csproj" -c Release -o "$here/checks/bin/app" \
+    "-p:IosTrimAttributes=$tools/ios-ref/TrimAttributes.LinkDescription.xml" "$@"
+}
+
+# Publishes without failing on warnings, and prints the lines of its log that match the pattern.
+listed() {
+  local pattern="$1" log="$here/checks/publish.log"
+  shift
+  publish -p:TreatWarningsAsErrors=false "$@" >"$log" 2>&1 || { cat "$log" >&2; exit 1; }
+  grep -E "$pattern" "$log" | sed "s#$(cd "$here/../.." && pwd)/##g" | sort -u || true
+  rm "$log"
+}
+
+case "${1:-}" in
+  compile)
+    dotnet build "$here/compile/Compile.csproj" "-p:IosReference=$tools/ios-ref/Microsoft.iOS.dll"
+    ;;
+  checks)
+    publish "-p:HarnessJson=${2:-true}"
+    mkdir -p "$here/checks/bin/log"
+    status=0
+    "$here/checks/bin/app/Harness" "$tools" "$here/checks/bin/log" || status=$?
+    cat "$here/checks/bin/log/meitou-ios.log"
+    exit "$status"
+    ;;
+  warnings)
+    listed "IL[0-9]{4}" -p:HarnessSilenced=false
+    ;;
+  unused)
+    unused="$(listed "SilencedWarnings\.xml.*IL2121" -p:HarnessUnused=true)"
+    echo "${unused:-Every entry of SilencedWarnings.xml is needed.}"
+    ;;
+  *)
+    echo "Usage: run.sh compile | checks [true|false] | warnings | unused" >&2
+    exit 2
+    ;;
+esac

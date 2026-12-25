@@ -190,7 +190,7 @@ verb 25 "First Aid" (pointer mode 1 `med`, [pointers](#mouse-pointers); Meitou's
 | Alt + right click on a knocked-out or dead character, not a living one of the player's | the nearest selected character takes all that fits from its inventory and backpack (`LootOrder`; no window; Meitou's binding). On a living one of the player's the click is the plain one: the original reads no Alt on a character click (**Verified**, `FUN_1407fb410`), and a take-all would butcher a downed animal of the player's ([death items](animals.md), #2641) |
 | right click on anyone else's knocked-out or dead character | the nearest selected walks over and its whole inventory opens in a second character window beside the inventory (worn gear in the equipment slots, its bag in a bag window): items are held with the mouse out of it or into it, onto equipment slots too (`OpenLootOrder`, [simulation](../simulation.md#carrying-rescue-and-looting)) |
 | left press on an item in an item window | lifts it onto the mouse (one unit of a stack; Shift or Ctrl: the whole stack; Meitou's Split stacks: the whole stack, Shift half, Alt one, Shift + Alt a slider (not Ctrl: Left Ctrl is a default Orbit binding), [holding an item](ui-screens.md#6-inventory-trade-dialogue-build)); let go after a drag, or pressed again, it is placed, merged, swapped, given to the character under the pointer or dropped on the ground ([holding an item](ui-screens.md#6-inventory-trade-dialogue-build)); right click or Escape puts it back |
-| right click on an item in an open trade window | buys one unit of a stock item, or sells one unit of the customer's own item (Shift: the whole stack as far as money and room go); a bought item goes into the customer's open bag window first, then its equipment slots, then its pockets (**Verified**, decompile: `FUN_140714a20` takes the partner's bag window from `FUN_14070dcd0` before its character window; Meitou `BuyItem.IntoBag`, #1037); see [ui-screens](ui-screens.md#6-inventory-trade-dialogue-build) |
+| right click on an item in an open trade window | buys one unit of a stock item, or sells one unit of the customer's own item, or of an item in the window of a storage, bench or mine of the player's open beside it ([which windows trade](economy.md#trading-range), #3601) (Shift: the whole stack as far as money and room go); a bought item goes into the customer's open bag window first, then its equipment slots, then its pockets (**Verified**, decompile: `FUN_140714a20` takes the partner's bag window from `FUN_14070dcd0` before its character window; Meitou `BuyItem.IntoBag`, #1037); see [ui-screens](ui-screens.md#6-inventory-trade-dialogue-build) |
 | right click on an item while the inventory and another item window are open | one unit moves to the other window, where it first fits (stacks of it, then free cells), in both directions; Shift: the whole stack (**Observed**, release handler `FUN_140714a20`: the one-unit move `FUN_140713d20`, repeated while Shift is held until it fails; target order in [ui-screens](ui-screens.md#6-inventory-trade-dialogue-build)). Meitou: between the lead's inventory or bag and the shown machine (its inputs and output), storage, container, or the open loot (`PutInMachine` / `TakeFromMachine` / `TakeLootItem` / `PutLootItem` with a count, `InventoryCommands.MoveInto`) |
 | right click on an item with only the character's own windows open | a map item is read; money becomes cats (also money taken out of a loot, a container or a storage by a right click or a take-all, as when it is dropped into the player's window; Meitou `CarrySystem.TakeLoot`, `PlayerSystem.CashTaken`); otherwise equipped, taken off, fitted on its stump or moved between the grid and the open bag (`QuickMoveItem`, [ui-screens](ui-screens.md#6-inventory-trade-dialogue-build)) |
 | NUM8, `J` | Rescue for the selection: each looks for a body once; with Shift the rescue job (148) is added |
@@ -450,7 +450,7 @@ building's, [economy](economy.md#fencing-stealing-and-smuggling), else the facti
 ### Hover outline
 
 Meitou only (Advanced → Hover outline, `HoverOutline`, default on; the game has none). The character under the cursor is drawn alone into a
-mask (colour pass, live pose, picture levels, own depth planes round it) right after the portraits, then after the tone map an outline
+mask (lightweight silhouette pass writing alpha 1 and depth — through-wall mod masks still use the full colour pass for RGB — live pose, picture levels, own depth planes round it) right after the portraits, then after the tone map an outline
 (about 2.5 px at 1080p, 60 % strength fading outward) is blended round the silhouette, through walls, and its visible part tinted at 11 %, visible meaning its
 linear depth within 1 % + 1 unit of the scene depth (jittered, render size). Outline and tint take the pointer's order's colour: attack red (a hostile character as the pointer counts it above), treat green, talk gold, carry/loot blue, else white (no selection or no order). No name or goal label is shown over a character (**Observed** by the owner in play, not traced in the exe: the original shows none for ordinary NPCs, only the outline; Meitou had a plain name and goal label until 2026-10-17). Holding the Highlight key (Alt, which also lights up signs) outlines the same way every character (the squad's too, people and animals) within the Highlight range setting (Advanced, below Hover outline: 250 to 4000 units, default 1000, Meitou's choice; formerly a fixed 500) of the camera's focus, each in the colour hovering it would give (own hurt green, downed or carried blue, trader or someone to talk to gold, hostile red, else white; all white with no selection); one mask per colour, overlapping outline rectangles joined. The pointer and hovered character are picked again when the mouse, the camera or Ctrl/Alt changed, else every 3rd tick (engine choice; a pick costs about 0.5 ms with ~1000 characters). Off in the free camera, with the interface hidden and in
 screenshots and cinema takes. Not in the Shift+F1 switch list (a game setting, like Attackers per target).
@@ -722,8 +722,8 @@ flag +0x1d0 (`not real`) and whose +0x1a0 → +0x88 object (**Observed**: the to
 else, when the bounty is below 1 and its NPC class (+0x1a0 → +0xdc) is not 8 (Bandit): 246 Kidnap, or 225 while imprisoned (+0x2f8 = 2); every other case 225. The bounty
 (`FUN_140854080(+0xf0, 0)`, **Verified**) is the amount (+8, claimed or not, [economy](economy.md#111-ledger)) of the ledger entry of the faction `FUN_140852010` picks with none given:
 the prison owner's booking faction when caged, else the booking faction (legal system, or itself when it books) of the faction owning the +0x88 town, not the target's own faction. Meitou
-(`World.VerbFactsOf`, `PlayerInterface.KidnapOffered`): the town is the one the target's point is in (`AiSystem.TownAt`, player towns included); the bounty is the town owner's booking faction's entry
-([BountyLedger.BookedAmount](economy.md#112-how-a-bounty-is-gained)); outside every town the verb is Pick Up.
+(`World.VerbFactsOf`, `PlayerInterface.KidnapOffered`): the town is the target's status town (`AiSystem.HeldStatusTown`); the bounty is its local one
+([CrimeSystem.BountyWith](economy.md#112-how-a-bounty-is-gained) with no faction); outside every town the verb is Pick Up.
 Kidnap's chance column is `Character::getKidnappingChance` ([carry-loot](carry-loot.md#kidnapping)). `FUN_140793d80` (**Verified**) adds one of two exclusive verbs by the +0x88 town:
 not set, or its faction not the player's: 223 when the target's home (slot 59) is a building handle whose faction is the player's; set and the player's: 273 when the target's `amInsideTownWalls`
 (slot 35) is above 0 and the LEAD does not regard the target as friendly (slot 126 called on the lead, so friendliness, not enmity). The "+0x88 is the town it stands in" reading is **Observed**.
@@ -874,27 +874,50 @@ Full healing also clears recovery coma, so a later shallow knockout does not inh
 **Weather** (World / Spawn, `DebugSetWeather`) opens a list with "Auto (region schedule)", the current region's season weathers and every other `WEATHER` record; picking one forces it across the world (sky, clouds, fog, particles and weather gameplay effects, synced to every client on a server) until returned to Auto or another world loads. Not saved.
 The console's `gigachadmode` is **Gigachad mode (stats 1000)** and **Auto heal** together (`DebugGigachadmode`).
 The menu opens on its categories, each a sub-view that takes every key on a row with a typed field and only Escape, Enter and the arrows elsewhere (keys, a click or the wheel; a `back` button below the list goes back as Esc does, mouse only): Characters (opens the Edit characters window), Items (opens the Items window), Spawn (opens the Spawn window), Research (opens the Research window), Relations (opens the Faction relations window), Squad / Faction (recruit, money), World / Spawn (teleport selected here, spawn NPC, discover all towns, clear corpses & limbs, weather, and the time of day), Combat (damage, remove limb, force hits, damage multiplier, explosion level, explode at target, explode on click), Cheats (gigachad mode (stats 1000), one-punch man mode, auto heal, heal, heal fully, resuscitate, set hunger, guard, move instantly, no stumbling, 1s build, free building, 1s craft, give item, clear bounties), then Mods for code mods' rows ([modding](../modding.md) "Registration surface"; the category is skipped when no mod added one), then Tools and Overlays. Up/Down pick a category (wrapping), Enter or Right opens it, Esc closes the menu; in a category Up/Down pick a row, Enter applies it, Esc goes back to the categories. Each value sits in one column (typed fields, `on` / `off` for switches); a category whose switches are on is green and shows how many ("Cheats 1 active"). World / Spawn holds the time of day (Meitou: Left and Right step it an hour back and forward round midnight, Enter and Space forward; the value is the settings window's Advanced "Time of day" slider, not saved). With the F11 statistics shown the menu stands at the right edge, else below the panels; a long list scrolls to keep the highlighted row in view.
-The Tools and Overlays categories open or switch the debug tools (Enter, Space, Left or Right): the pick & collision inspector's menu (docs/viewer.md "Pick & collision inspector"),
+The Tools and Overlays categories open or switch the debug tools (Enter, Space, Left or Right; on Metal without Character boxes, Walk paths, the VRAM pie and World / Spawn's time of day, which it does not have): the pick & collision inspector's menu (docs/viewer.md "Pick & collision inspector"),
 the interior and level editors (Shift+F12 is the original's `editor_toggle` and opens the level editor), "Action log" (off, squad, everyone: simulation.md "Action log"), "Teleport on map..." (a switch: while on, every left click on the open Map tab, a press and release within 4 px so panning works, teleports the selected characters there, with nothing selected the first player character, and puts the camera on the spot; it stays on until switched off in the menu or another world is shown (a save or new game loaded, a server joined or left); a hint line with the last result shows on the map while on. It is a cheat, gated as `DebugApply` gates the others (`ClientSession.MayCheat`): a server's client offers no row for it, the console's `tpmap on` is refused there with the admin-login error unless the connection is an admin's, and `tpmap off` always works; a click once the connection is no admin's switches it off, and such a click or one with nobody to send sends and reports nothing. The server takes the `DebugTeleport` only from an admin's connection ([replication](../replication.md#commands))), "Rebuild navmesh zone" (builds the zone under the camera's target again without its cache file; the status line gives the time and polygon count once it is live, or says the zone is not loaded; [simulation](../simulation.md) "Cache key"), then under Overlays the navmesh view, the frame statistics, the two tickboxes of the statistics' characters line (Character boxes, Walk paths; the same switches, so panel and menu stay in step, and both stay drawn with the statistics hidden), the fps counter, the VRAM pie (Ctrl+F12) and the profiler; each keeps its own key too.
 
-### Dev console
+### Christmas special
 
-**Christmas special**
+**Observed** in a Wanderer start at The Hub and in `ChristmasScene`. The local calendar enables effects from December 23
+through December 31 inclusive unless Extras > Disable Christmas is checked. This preference persists. The server
+owns the multiplayer world's schedule. Extras also contains Big Head and luckyren Mode.
 
-**Observed** in a Wanderer start at The Hub and in `ChristmasScene`. Defaults on in December. In a local game the
-console saves explicit switches in `meitou.user.json` (`christmasParts`). The Meitou title scene follows the local
-setting. Multiplayer world switches belong to the server session (`WorldRules.Christmas`).
-
-- `christmas all on|off` or replace `all` with `hats`, `beards`, `belly`, `gifts`, `tree`, `snowman`, `lights` or `sleigh`.
-  Switching off the sleigh removes the ride. Enabling it alone leaves it unoccupied.
-- `christmas faction off|on` opts the issuing player's faction out of or back into costumes. Everyone starts opted in.
-- `sleigh spawn` assigns the world's one sleigh to the selected living player humanoid. Normal movement orders drive
-  it with the rider's speed and collision. The padded coat follows the rider's spine. `sleigh despawn` dismisses it.
-- **Observed** in `CommandGate` and `CommandTable`. Only the faction command is seat-accessible. The other controls
-  require admin access on a server. Rides and faction preferences clear with the world.
+- **Observed** in `ChristmasNotice` and `UserConfig`. The first in-game Christmas banner offers OK to keep current settings,
+  Enable snow + overcast or Disable all. Answering saves the choice locally. Settings > Extras remembers each switch
+  independently. Snow everywhere and Overcast skies default off. They affect outdoor views across regions without
+  changing simulation weather or hazards. Snow follows game time.
+- Roof lights draw on loaded buildings within 1,600 horizontal world units of the camera. They hang along the rim of
+  the drawn roof beside the interior's footprint (`RoofLine`), and a ruin has none.
+- Open Christmas beside the inventory pin. Toggle the hat, beard, gi, trousers and belly independently.
+  The pilot defaults to both garments and the spine-relative
+  [look bulge](../modding.md#look-bulges). Saved sliders and equipment stay unchanged.
+- F10 > Christmas > Spawn sleigh mounts the selected free, conscious player humanoid. Despawn sleigh dismounts.
+  Admins select characters they control and right-click the hull for Embark or Disembark. The original-width bench
+  seats two side by side. A solo pilot sits in the middle. The top panel also disembarks selected riders.
+  An independently boarded passenger takes over if the pilot leaves. With no pilot the sleigh parks for reboarding.
+  Riders use the [chair animation](ai-tasks.md). Both local and multiplayer animations ignore sleigh speed.
+- **Observed** in `SleighFlight`. Select a carrier and right-click the sleigh for Load passenger. The passenger
+  seat accepts a carried living humanoid, including an unconscious NPC or another player's character. The pilot
+  seat stays reserved. A transferred passenger never takes over. Right-click for Unload passenger without needing
+  control of that character. A failed transfer leaves the carry intact.
+  With the pilot selected, right-click ground to fly, Shift to queue destinations and Stop to hover. Speed ranges from 0 to 500 km/h. Height ranges from
+  0 to 500 m. Zero or Land cancels the route and settles the runners onto the slope with the pilot still mounted.
+  Ho ho ho! plays a random Santa call. Bells and twin trails accompany travel. Airborne saves resume on the ground.
+- **Observed** in `SleighSounds`. Bells and calls fade from a quarter of their range to a cutoff at twice the server's
+  Local chat radius (4,500 world units by default), measured horizontally from the audio listener.
+- **Observed** in `SleighFlight`. The server uses a [character hold](../modding.md#carriers). In flight it checks
+  terrain and walkable surfaces under the runners and both columns of Garru, looking up to half a second ahead.
+  The climb accelerates as time to clear a rise shrinks. The team and reins pitch with the
+  interpolated pilot pose. The team uses the installed [Garru](animals.md) at 65% scale, running during horizontal
+  travel and idling in hover. The team adds no animals to the squad. [Blender models](../formats/christmas.md).
+- **Observed** in `CommandGate` and `CommandTable`. Players can dress humanoids in squads they control.
+  Sleigh commands require admin access. Rides end with the session. [Wardrobe choices](../formats/save.md#player-platoons-meitou-mapping) persist.
+- **Verified** against the base ATTACHMENT records and Ogre mesh bounds. The Santa beard uses `ark_beard09`
+  (`59450-Ark Haircuts.mod`, 3.93 units tall). The shared mesh gets a separate white tint regardless of race or sex.
 - Gifts wrap dropped items visually. Their names and contents remain available for pickup.
 
-**Console controls**
+### Dev console
 
 Meitou only (no original counterpart: the install's `controls.cfg` and changelog name no console or debug-menu key, only `editor_toggle`, so Insert and Ctrl+Backquote are Meitou's choice; the Metal host has it too, drawn at the framebuffer's pixel scale). Insert or Ctrl+Backquote opens a panel over the top of the screen (the backquote alone is the game's select-all); Esc or the same key closes it. While open it takes every key, as the debug menu does on a row with a typed field
 (opening it closes the menu). The input line has a caret (Left/Right/Home/End/Delete, Ctrl+V pastes), Enter runs, Up/Down walk the history, Tab completes a command name or, for `give`, `spawn` and `tp`, a record or town name (one match is filled in whole, several as far as they agree and listed),

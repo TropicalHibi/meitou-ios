@@ -110,12 +110,17 @@ sealed class DevConsoleHost(GameHost host)
     }
 
     /// <summary>
-    /// A key pressed while the console is open (the toggle key is handled by the caller). <paramref name="editModifier"/>: the host's own
-    /// editing modifier is held (macOS: Command), which counts as Ctrl here.
+    /// A key pressed on <paramref name="keyboard"/> while the console is open (the toggle key is handled by the caller).
     /// </summary>
-    internal void ConsoleKey(Silk.NET.Input.IKeyboard keyboard, SilkKey key, bool editModifier = false)
+    internal void ConsoleKey(Silk.NET.Input.IKeyboard keyboard, SilkKey key) =>
+        ConsoleKey(key, keyboard.IsKeyPressed(SilkKey.ControlLeft) || keyboard.IsKeyPressed(SilkKey.ControlRight), () => keyboard.ClipboardText);
+
+    /// <summary>
+    /// A key pressed while the console is open. <paramref name="ctrl"/>: the host's editing modifier is held (Ctrl, or Command on macOS).
+    /// <paramref name="clipboard"/> is read only to paste.
+    /// </summary>
+    internal void ConsoleKey(SilkKey key, bool ctrl, Func<string?> clipboard)
     {
-        bool ctrl = editModifier || keyboard.IsKeyPressed(SilkKey.ControlLeft) || keyboard.IsKeyPressed(SilkKey.ControlRight);
         switch (key)
         {
             case SilkKey.Escape:
@@ -157,7 +162,7 @@ sealed class DevConsoleHost(GameHost host)
             case SilkKey.PageDown:
                 DevConsole.Scroll = Math.Max(0, DevConsole.Scroll - 8);
                 break;
-            case SilkKey.V when ctrl && keyboard.ClipboardText is { } pasted: DevConsole.Paste(pasted);
+            case SilkKey.V when ctrl && clipboard() is { } pasted: DevConsole.Paste(pasted);
             break;
         }
     }
@@ -456,10 +461,6 @@ sealed class DevConsoleHost(GameHost host)
             + "crossbows, limbs); one unit is worn when its slot is free; --equip also wears it when the slot is taken (the worn item goes to the "
             + "inventory, else the ground)", ConsoleGive, (i, typed) => i == 0 ? ConsoleMatch(ConsoleRecordNames(character: false), typed) : []);
 
-        Add("christmas", "christmas all|hats|beards|belly|gifts|tree|snowman|lights|sleigh|faction on|off",
-            "set decorations as admin, or toggle your own faction's costumes", ConsoleChristmas);
-        Add("sleigh", "sleigh spawn|despawn", "admin: ride with the selected character or remove the sleigh", ConsoleSleigh);
-
         Add("spawn", "spawn \"<character record>\"", "spawn a hostile character at the cursor",
             ConsoleSpawn, (i, typed) => i == 0 ? ConsoleMatch(ConsoleRecordNames(character: true), typed) : []);
 
@@ -508,77 +509,6 @@ sealed class DevConsoleHost(GameHost host)
                 if (Need(args, 0, 1, Self("controlnpcs")))
                     Report(con, host.DebugMenu.DebugApply(DebugMenu.DebugRow.ControlNpcs, args.Count > 0 ? args[0] : ""));
             });
-    }
-
-    /// <summary>
-    /// Toggle an individual decoration, the whole event or the issuing faction's outfits.
-    /// </summary>
-    void ConsoleChristmas(IReadOnlyList<string> args, DevConsole con)
-    {
-        if (!Need(args, 2, 2, Self("christmas"))) return;
-
-        string part = args[0].ToLowerInvariant();
-        int mask = ChristmasState.Part(part);
-        if ((mask == 0 && part != "faction") || args[1] is not ("on" or "off"))
-        {
-            con.Error(Self("christmas").Usage);
-            return;
-        }
-
-        bool on = args[1] == "on";
-        if (part == "faction")
-        {
-            Send(tick => new ChristmasCostume(on) { Tick = tick });
-        }
-        else
-        {
-            if (!host.Session.MayCheat)
-            {
-                con.Error("Admin access required.");
-                return;
-            }
-
-            if (host.LocalWorld is not null)
-            {
-                int current = host.Config.ChristmasMask;
-                host.Config.ChristmasParts = on ? current | mask : current & ~mask;
-                host.Config.Save();
-            }
-
-            Send(tick => new DebugChristmas(part, on, null) { Tick = tick });
-        }
-
-        con.Print($"christmas {part} {args[1]}");
-    }
-
-    /// <summary>
-    /// Mount the selected player or dismiss the sleigh. The server independently checks debug access.
-    /// </summary>
-    void ConsoleSleigh(IReadOnlyList<string> args, DevConsole con)
-    {
-        if (!Need(args, 1, 1, Self("sleigh"))) return;
-        if (!host.Session.MayCheat)
-        {
-            con.Error("Admin access required.");
-            return;
-        }
-
-        if (args[0] is not ("spawn" or "despawn"))
-        {
-            con.Error("sleigh spawn|despawn");
-            return;
-        }
-
-        bool spawn = args[0] == "spawn";
-        var rider = host.Session.CurrentSnapshot.Characters.FirstOrDefault(c => c.Selected && c.IsPlayer && !c.Animal && c.Body is not { Dead: true });
-        if (spawn && rider is null)
-        {
-            con.Error("Select a living player character first.");
-            return;
-        }
-
-        Send(tick => new DebugChristmas("ride", spawn, rider?.Id) { Tick = tick });
-        con.Print($"sleigh {args[0]} requested");
     }
 
     /// <summary>

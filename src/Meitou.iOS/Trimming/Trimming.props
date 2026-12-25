@@ -1,0 +1,12 @@
+<Project>
+  <!-- Trimming settings of the app, shared with its Linux harness (docs/ios-port.md "Trimming"). The iOS SDK turns trimming on too late for some
+       of .NET's defaults for a trimmed app. -->
+  <PropertyGroup>
+    <!-- Every trimming warning is printed, also those inside packages; by default the build gives one IL2104 per package. -->
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <!-- .NET's default: System.Data.DataSet.XmlSerializationIsSupported is off. -->
+    <_DataSetXmlSerializationSupport>false</_DataSetXmlSerializationSupport>
+    <!-- .NET's default: no word about a silencing that is not needed, which packages have too. The harness lists ours (run.sh unused). -->
+    <NoWarn>$(NoWarn);IL2121</NoWarn>
+  </PropertyGroup>
+</Project>

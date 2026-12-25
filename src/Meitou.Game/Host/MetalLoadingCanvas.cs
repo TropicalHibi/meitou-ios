@@ -3,7 +3,7 @@
 #pragma warning disable CA1416
 using Meitou.Game.Rendering.Metal;
 using Meitou.Game.Rendering.Overlays;
-using Silk.NET.Windowing;
+using Silk.NET.Maths;
 
 namespace Meitou.Game.Host;
 
@@ -11,10 +11,13 @@ namespace Meitou.Game.Host;
 /// The Metal window's loading frames: the context's frame (the layer's next drawable), its backbuffer the overlay's target, copied into the
 /// drawable at the present. <paramref name="step"/> names the loading step running, for the display's report of a held main thread.
 /// </summary>
-sealed class MetalLoadingCanvas(MetalContext context, MetalDisplay display, DebugOverlay overlay, Func<string> step) : ILoadingCanvas
+sealed class MetalLoadingCanvas(MetalContext context, IMetalDisplay display, DebugOverlay overlay, Func<string> step) : ILoadingCanvas
 {
     /// <inheritdoc/>
-    public IWindow Window => display.Window;
+    public Vector2D<int> FramebufferSize => display.FramebufferSize;
+
+    /// <inheritdoc/>
+    public bool IsClosing => display.IsClosing;
 
     /// <inheritdoc/>
     public void HandleEvents() => display.HandleEvents($"the loading step {step()}");
