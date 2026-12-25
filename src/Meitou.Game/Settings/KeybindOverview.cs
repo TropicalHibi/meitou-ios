@@ -23,20 +23,25 @@ sealed class KeybindOverview(SettingsMenu menu)
     const float ModifierWidth = 74, ModifierGap = 4;
 
     /// <summary>
-    /// The content column's width below which the legend takes two rows and the filter a row of its own, and the height the keyboard needs below it
-    /// for the details to scroll by themselves. A phone has neither.
+    /// On a phone the content column's width below which the legend takes two rows and the filter a row of its own, and the height the keyboard needs
+    /// below it for the details to scroll by themselves.
     /// </summary>
     const float NarrowWidth = 760, LeastDetails = 60;
 
     /// <summary>
-    /// The whole page scrolls, not only the details: the window is too low for the keyboard and them.
+    /// The whole page scrolls, not only the details: a phone's window is too low for the keyboard and them.
     /// </summary>
     bool _allScrolls;
 
     /// <summary>
+    /// How far the page was scrolled when it was drawn last.
+    /// </summary>
+    float _scrolled;
+
+    /// <summary>
     /// The content column has the narrow arrangement.
     /// </summary>
-    bool Narrow => menu.ContentWidth < NarrowWidth;
+    bool Narrow => menu.Small && menu.ContentWidth < NarrowWidth;
 
     /// <summary>
     /// A binding index built only on demand while this tab is visible.
@@ -83,6 +88,7 @@ sealed class KeybindOverview(SettingsMenu menu)
         menu.Rebinding = null;
         menu.Notice = "";
         menu.Motion.ContentProgress = 0;
+        _allScrolls = false;
         ResetScroll();
     }
 
@@ -123,11 +129,12 @@ sealed class KeybindOverview(SettingsMenu menu)
     }
 
     /// <summary>
-    /// The selected key's details start at their first row; keyboard focus does not stay on an old widget.
+    /// The selected key's details start at their first row; keyboard focus does not stay on an old widget. A page that scrolls as a whole stays where it
+    /// is, or the key or the search box just touched would leave the view.
     /// </summary>
     void ResetScroll()
     {
-        menu.ScrollOffset = menu.ScrollTarget = 0;
+        menu.ScrollOffset = menu.ScrollTarget = _allScrolls ? _scrolled : 0;
         menu.Focus = -1;
     }
 
@@ -159,7 +166,8 @@ sealed class KeybindOverview(SettingsMenu menu)
 
         float legend = Narrow ? 54 : 30, keyboard = KeyboardOverviewLayout.Rows * KeyHeight + 8, modifiers = Narrow ? 62 : 31;
         float height = legend + keyboard + 39 + modifiers;
-        _allScrolls = top + height + LeastDetails > menu.ViewportBottom;
+        _allScrolls = menu.Small && top + height + LeastDetails > menu.ViewportBottom;
+        _scrolled = menu.ScrollOffset;
         var page = menu.Canvas.C(0, top, menu.ContentWidth, menu.ViewportBottom - top);
         int controls = menu.Controls.Count, hits = menu.Hits.Count;
         if (_allScrolls) top -= menu.ScrollOffset / menu.Scale;
@@ -201,6 +209,7 @@ sealed class KeybindOverview(SettingsMenu menu)
     {
         if (_filterRevision == Filter.Revision) return;
         _filterRevision = Filter.Revision;
+        ResetScroll();
         if (!Filter.Active || Filter.MatchesKey(Selected, _model.Assignments(Selected))) return;
 
         var keys = KeyboardOverviewLayout.Keys(shape).Where(k => k.Key.HasValue).Select(k => Binding.Of(k.Key!.Value))

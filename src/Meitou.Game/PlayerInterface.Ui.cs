@@ -1474,7 +1474,8 @@ sealed partial class PlayerInterface
         PointerPanel.AddPointerRefill(controls);
         ContextMenuWindow.AddContextMenu(controls);
         if (!NativeMeitouHud) ChatPanel.AddPopup(controls);
-        FeedbackPanel.AddFeedbackButton(controls);
+        // On a phone a dialog fills the screen, and the button would cover its close button.
+        if (PhoneScreen is null || !NativeFrontendDialogActive) FeedbackPanel.AddFeedbackButton(controls);
         MemoryWarning.AddMemoryWarning(controls);
     }
 
@@ -2541,7 +2542,7 @@ sealed partial class PlayerInterface
     /// </summary>
     internal InterfaceNeeds Needs(SettingsMenu? menu)
     {
-        var field = Title.MeitouDialogWidgets.TakeEditedField();
+        var field = HudComposer?.TakeEditedField();
         bool settings = menu?.Modal == true;
         return InterfaceNeeds.At(TitleOpen || settings || NativeFrontendDialogActive, settings ? menu!.Typing : UiEditing,
             settings ? menu!.TypingField : field, Width, Height);

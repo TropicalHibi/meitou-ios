@@ -1,4 +1,5 @@
 using Meitou.Data.Ui;
+using Meitou.Game;
 using Meitou.Game.Settings;
 using Meitou.Game.Title;
 using Meitou.Game.Ui;
@@ -24,7 +25,10 @@ internal static class MenuSizeChecks
     /// </summary>
     private static readonly (string Name, float Width, float Height, float LeastWidth, float LeastHeight)[] Windows =
     [
-        ("New Game", 1080, 660, 700, 340), ("Load", 1440, 810, 700, 340), ("Import", 980, 690, 700, 340), ("Settings", 1440, 810, 730, 340),
+        ("New Game", MeitouNewGameDialog.LogicalWidth, MeitouNewGameDialog.LogicalHeight, MeitouDialogWidgets.LeastWidth, MeitouDialogWidgets.LeastHeight),
+        ("Load", MeitouLoadDialog.LogicalWidth, MeitouLoadDialog.LogicalHeight, MeitouDialogWidgets.LeastWidth, MeitouDialogWidgets.LeastHeight),
+        ("Import", MeitouImportModal.LogicalWidth, MeitouImportModal.LogicalHeight, MeitouDialogWidgets.LeastWidth, MeitouDialogWidgets.LeastHeight),
+        ("Settings", SettingsMenu.FullWidth, SettingsMenu.FullHeight, SettingsMenu.LeastWidth, SettingsMenu.LeastHeight),
     ];
 
     /// <summary>

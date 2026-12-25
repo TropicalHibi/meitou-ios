@@ -18,7 +18,7 @@ internal sealed class MeitouImportModal
     /// <summary>
     /// Logical dimensions of the import options modal.
     /// </summary>
-    const float LogicalWidth = 980f, LogicalHeight = 690f;
+    internal const float LogicalWidth = 980f, LogicalHeight = 690f;
 
     /// <summary>
     /// Layout dimensions in logical pixels.

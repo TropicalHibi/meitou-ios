@@ -295,6 +295,16 @@ internal sealed class HudComposer : IDisposable
     public bool CapturesKeyboard => _input.CapturesKeyboard;
 
     /// <summary>
+    /// The text field edited since this was last asked, in pixels; null when there was none.
+    /// </summary>
+    public UiRect? TakeEditedField()
+    {
+        var field = _canvas.EditedField;
+        _canvas.EditedField = null;
+        return field;
+    }
+
+    /// <summary>
     /// The native Meitou HUD's hovered tooltip as the last frame ended (consumed by <see cref="TooltipRuntime"/>); null when a surface painted later
     /// covers its widget.
     /// </summary>

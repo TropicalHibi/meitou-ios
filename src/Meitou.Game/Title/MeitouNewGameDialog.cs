@@ -21,7 +21,7 @@ internal sealed class MeitouNewGameDialog
     /// <summary>
     /// Logical window dimensions (scaled with the same 16:9 unit density as <see cref="MeitouLoadDialog"/>).
     /// </summary>
-    const float LogicalWidth = 1080f, LogicalHeight = 660f;
+    internal const float LogicalWidth = 1080f, LogicalHeight = 660f;
 
     /// <summary>
     /// Compact layout proportions in logical pixels matching <see cref="MeitouLoadDialog"/>.

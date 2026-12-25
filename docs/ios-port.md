@@ -162,7 +162,7 @@ the game's entry point. The rules each class follows are in the interfaces' comm
 | Drag | Select button held |
 | Long press, 0.35 s | Command button (right) held until the finger lifts, at least 0.3 s |
 | Tap with Right click held | Command button, pressed and let go in one frame |
-| Drag up or down in a menu | The wheel, one notch per 32 points; sideways it still drags |
+| Drag up or down in a menu | The wheel, one notch per 32 points; sideways, or with two fingers, it drags |
 | Two-finger pinch | One notch of the wheel per 12% |
 | Two-finger drag | Orbit's button held; magnified, it moves the picture instead |
 | Stick | The four camera keys, in eight directions |

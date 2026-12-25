@@ -196,10 +196,15 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// The window is on a phone's small screen (<see cref="Ui.PhoneWindow.Small"/>): a narrower sidebar, which leaves the game menu's actions to that menu.
     /// </summary>
     bool _small;
+
+    /// <summary>
+    /// The window has its small arrangement, on a phone.
+    /// </summary>
+    internal bool Small => _small;
     /// <summary>
     /// The least size the pages can be arranged in, in units: the room an iPhone mini has.
     /// </summary>
-    const float LeastWidth = 730, LeastHeight = 340;
+    internal const float LeastWidth = 730, LeastHeight = 340;
     /// <summary>
     /// Left logical X of the content column (SidebarWidth + OuterMargin when centered, OuterMargin when docked).
     /// </summary>
@@ -557,7 +562,10 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// <summary>
     /// Where the text being typed is, in pixels; null when only the field that was clicked knows.
     /// </summary>
-    internal UiRect? TypingField => PresetNaming.Open ? PresetNaming.BoxBounds : TextEdit.Editing is not null ? TextEdit.Bounds : null;
+    internal UiRect? TypingField => PresetNaming.Open ? PresetNaming.BoxBounds
+        : TextEdit.Editing is not null ? TextEdit.Bounds
+        : EditingNumber is not null ? NumberBounds
+        : null;
 
     /// <summary>
     /// Opens the settings window, restores it if minimized, or closes it if already expanded.

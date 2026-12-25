@@ -8,7 +8,7 @@ namespace Meitou.Ios.Touch;
 /// <summary>
 /// Turns fingers on the picture into the mouse the game knows. One finger: a tap clicks, a drag holds the left button, and a long press holds the right
 /// button until the finger lifts. In a menu a drag up or down scrolls, and one to the side still holds the left button, for sliders. Two fingers never
-/// click: a pinch turns the wheel, and a drag turns the camera or, magnified, moves the picture.
+/// click: a pinch turns the wheel, and a drag turns the camera, in a menu holds the left button or, magnified, moves the picture.
 /// The gestures and their times follow KenshiDroid by udarmolota (GPL-3.0, https://github.com/udarmolota/KenshiDroid). Main thread; positions are points
 /// on the screen, times seconds of any clock.
 /// </summary>
@@ -87,6 +87,11 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
         Scrolling,
 
         /// <summary>
+        /// Two fingers drag a menu, such as a map, whichever way they go.
+        /// </summary>
+        DraggingTwo,
+
+        /// <summary>
         /// Two fingers are down, and nothing was sent yet.
         /// </summary>
         DecidingTwo,
@@ -121,6 +126,11 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
     /// What the fingers are doing.
     /// </summary>
     private Gesture _gesture;
+
+    /// <summary>
+    /// See <see cref="InMenu"/>.
+    /// </summary>
+    private bool _inMenu;
 
     /// <summary>
     /// Where the gesture began: the finger, or the middle between the two.
@@ -165,7 +175,16 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
     /// <summary>
     /// A menu is open: there is no world, so a finger that moves up or down scrolls.
     /// </summary>
-    public bool InMenu { get; set; }
+    public bool InMenu
+    {
+        get => _inMenu;
+        set
+        {
+            // The rest of a scroll would zoom the camera.
+            if (_inMenu && !value && _gesture == Gesture.Scrolling) _gesture = Gesture.Spent;
+            _inMenu = value;
+        }
+    }
 
     /// <summary>
     /// Called with the place in the picture where a finger tapped.
@@ -241,7 +260,7 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
             case Gesture.Pinching:
                 Pinch();
                 break;
-            case Gesture.Turning or Gesture.MovingPicture:
+            case Gesture.Turning or Gesture.MovingPicture or Gesture.DraggingTwo:
                 MoveTwo();
                 break;
         }
@@ -395,6 +414,11 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
         {
             _gesture = Gesture.MovingPicture;
         }
+        else if (InMenu)
+        {
+            _gesture = Gesture.DraggingTwo;
+            PressButton();
+        }
         else
         {
             _gesture = Gesture.Turning;
@@ -425,7 +449,7 @@ internal sealed class TouchGestures(PhoneInput input, PlayerKeys keys, Magnifier
     {
         Vector2 middle = Pair().Middle, way = middle - _middle;
         _middle = middle;
-        if (_gesture == Gesture.Turning)
+        if (_gesture is Gesture.Turning or Gesture.DraggingTwo)
         {
             input.MovePointer(way);
             return;

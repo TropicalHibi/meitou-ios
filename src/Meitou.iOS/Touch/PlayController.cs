@@ -1,5 +1,6 @@
 using System.Numerics;
 using CoreGraphics;
+using Meitou.Data.Ui;
 using Meitou.Game.Host;
 using Meitou.Game.Ui;
 using Meitou.Ios.Display;
@@ -32,9 +33,14 @@ internal sealed class PlayController : UIViewController
     private InterfaceNeeds _needs;
 
     /// <summary>
-    /// Where a finger tapped last, in the picture: a text field the game has not placed is there.
+    /// Where a finger tapped last, in the picture.
     /// </summary>
     private Vector2 _tap;
+
+    /// <summary>
+    /// The tap that began the typing: a text field the game has not placed is there.
+    /// </summary>
+    private Vector2 _fieldTap;
 
     /// <summary>
     /// How much of the screen's height iOS's keyboard takes.
@@ -146,12 +152,17 @@ internal sealed class PlayController : UIViewController
     /// </summary>
     private void ShowNeeds(InterfaceNeeds needs)
     {
-        bool typed = _needs.Typing;
+        InterfaceNeeds before = _needs;
+        bool typed = before.Typing;
         _needs = needs;
         _gestures.InMenu = needs.MenuOpen;
         _controls.ShowMenu(needs.MenuOpen);
 
-        if (needs.Typing && !typed) _keyboard.Show();
+        // Without room at the side the menu has no button that shows the picture whole again.
+        if (needs.MenuOpen && _magnifier.On && !_controls.HasSideRoom) ToggleMagnifier();
+
+        if (needs.Typing && !typed) _fieldTap = _tap;
+        if (needs.Typing && (!typed || Tapped(needs.Field) && !Tapped(before.Field))) _keyboard.Show();
         else if (!needs.Typing && typed) _keyboard.Close();
         Lift();
     }
@@ -162,9 +173,14 @@ internal sealed class PlayController : UIViewController
     private void OnTap(Vector2 at)
     {
         _tap = at;
-        if (_needs is { Typing: true, Field: { } field } && field.Contains(at.X / (float)_surface.Bounds.Width, at.Y / (float)_surface.Bounds.Height))
-            _keyboard.Show();
+        if (_needs.Typing && (_needs.Field is null ? Math.Abs(at.Y - _fieldTap.Y) <= HalfField : Tapped(_needs.Field))) _keyboard.Show();
     }
+
+    /// <summary>
+    /// Whether the last tap was on <paramref name="field"/>.
+    /// </summary>
+    private bool Tapped(UiRect? field) =>
+        field?.Contains(_tap.X / (float)_surface.Bounds.Width, _tap.Y / (float)_surface.Bounds.Height) == true;
 
     /// <summary>
     /// iOS's keyboard comes, goes or changes: <paramref name="frame"/> is what it covers of the screen.
@@ -181,7 +197,7 @@ internal sealed class PlayController : UIViewController
     /// </summary>
     private void Lift()
     {
-        float bottom = _needs.Field is { } field ? (field.Y + field.Height) * (float)_surface.Bounds.Height : _tap.Y + HalfField;
+        float bottom = _needs.Field is { } field ? (field.Y + field.Height) * (float)_surface.Bounds.Height : _fieldTap.Y + HalfField;
         _surface.LiftOver(bottom, _needs.Typing ? _keyboardHeight : 0);
     }
 
@@ -193,6 +209,7 @@ internal sealed class PlayController : UIViewController
     private void ToggleMagnifier()
     {
         _surface.ToggleMagnifier();
+        Lift();
         _controls.ShowMagnified(_magnifier.On);
     }
 }

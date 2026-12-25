@@ -17,11 +17,6 @@ internal sealed record PhoneScreen(float Width, float Height, float Side = 0, fl
     const float Margin = 8;
 
     /// <summary>
-    /// The space at the top of a screen with less than <see cref="ButtonSide"/> at its sides, where the Feedback button would cover a window's corner.
-    /// </summary>
-    const float ButtonTop = 32, ButtonSide = 40;
-
-    /// <summary>
     /// A window with less than this share of its full width or height gets its small arrangement.
     /// </summary>
     const float SmallShare = 0.8f;
@@ -54,7 +49,7 @@ internal sealed record PhoneScreen(float Width, float Height, float Side = 0, fl
     internal UiRect Room(float viewportW, float viewportH)
     {
         float point = Point(viewportW, viewportH);
-        float side = MathF.Max(Side, Margin) * point, top = (Side < ButtonSide ? ButtonTop : Margin) * point, bottom = MathF.Max(Bottom, Margin) * point;
+        float side = MathF.Max(Side, Margin) * point, top = Margin * point, bottom = MathF.Max(Bottom, Margin) * point;
         return new(side, top, viewportW - side * 2, viewportH - top - bottom);
     }
 

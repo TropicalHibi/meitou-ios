@@ -163,11 +163,12 @@ rule for every device. Without the option nothing changes.
   and its unit shrinks only when its least size does not fit (New game, Load, Import 700×340, Settings 730×340). Rows of the main menu are 28 points high,
   or as high as lets the whole menu show.
 - With less than 0.8 of its PC width or height a window takes its small arrangement: New game and Import put the world settings on a second tab, Load
-  drops columns from the right and scrolls its preview, Settings has a narrow sidebar and shows no game-menu actions.
-- Options in a game opens the game menu, as in [KenshiDroid](https://github.com/udarmolota/MeitouClient) by udarmolota (GPL-3.0).
+  shows as many columns as fit and scrolls its preview, Settings has a narrow sidebar and shows no game-menu actions.
+- Esc in a game opens the game menu, whose Options opens the settings, as in [KenshiDroid](https://github.com/udarmolota/MeitouClient) by udarmolota (GPL-3.0).
 - `InterfaceNeeds` tells the host each frame whether a menu is open and where the text field being edited is, for a phone's keyboard.
-- **Verified** by drawing them on Linux (llvmpipe) as on an iPhone mini, an iPhone 18 Pro and an iPad: every window inside the free part of the screen.
+- **Verified** by drawing them on Linux (llvmpipe) as on an iPhone mini, an iPhone 18 Pro and an iPad: these windows inside the free part of the screen.
   The check "Menu sizes" repeats the arithmetic.
+- The Feedback button is away while a dialog is open: it would cover the close button.
 
 ## Copy
 

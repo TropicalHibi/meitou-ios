@@ -237,6 +237,24 @@ internal static class TouchChecks
         fingers.Expect("moved 130 205, Left up 130 205");
         EngineChecks.Require(tapped.Count == 0, "A drag counted as a tap.");
 
+        // Two fingers drag a map in any direction.
+        fingers.Two(1.5);
+        fingers.Gestures.Move([(1, new Vector2(100, 130)), (2, new Vector2(200, 130))], 1.6);
+        fingers.Gestures.Move([(1, new Vector2(100, 150)), (2, new Vector2(200, 150))], 1.7);
+        fingers.Gestures.End(1, 1.8);
+        fingers.Gestures.End(2, 1.8);
+        fingers.Expect("placed 150 100, Left down 150 100");
+        fingers.Expect("moved 150 100, moved 150 120, Left up 150 120");
+
+        // A menu that closes ends the scroll with it.
+        fingers.Gestures.Begin(1, new Vector2(100, 200), 1.9);
+        fingers.Move(1, new Vector2(100, 160), 1.91);
+        fingers.Gestures.InMenu = false;
+        fingers.Move(1, new Vector2(100, 40), 1.92);
+        fingers.Gestures.End(1, 1.93);
+        fingers.Expect("placed 100 200, wheel -1");
+        fingers.Gestures.InMenu = true;
+
         fingers.Gestures.Begin(1, new Vector2(7, 8), 2);
         fingers.Gestures.End(1, 2.1);
         fingers.Expect("placed 7 8, Left down 7 8, Left up 7 8");

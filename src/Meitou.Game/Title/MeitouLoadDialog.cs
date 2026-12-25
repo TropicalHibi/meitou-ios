@@ -69,7 +69,7 @@ internal sealed class MeitouLoadDialog : IDisposable
     /// <summary>
     /// Logical dialog dimensions (16:9 matching <see cref="SettingsMenu"/>: 1600x900 on 1080p and the same proportion on smaller/larger screens).
     /// </summary>
-    const float LogicalWidth = 1440f, LogicalHeight = 810f;
+    internal const float LogicalWidth = 1440f, LogicalHeight = 810f;
 
     /// <summary>
     /// Compact layout metrics in logical pixels.
@@ -839,7 +839,7 @@ internal sealed class MeitouLoadDialog : IDisposable
         float colSquadW = 58f * s;
         float colFundsW = 92f * s;
         float colFactionW = 140f * s;
-        if (_small)
+        if (player.PhoneScreen is not null)
         {
             // The preview tells what the table leaves out.
             float room = usableW - colCheckW - colDateW - SmallNameWidth * s;

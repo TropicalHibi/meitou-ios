@@ -142,6 +142,11 @@ internal sealed class TouchControls : UIView
     public void ShowMagnified(bool on) => _magnify.TintColor = _menuMagnify.TintColor = on ? UIColor.SystemYellow : UIColor.White;
 
     /// <summary>
+    /// There is room for Magnify and Keyboard beside a menu.
+    /// </summary>
+    public bool HasSideRoom => SafeAreaInsets.Left >= SideRoom;
+
+    /// <summary>
     /// Takes the controls away while a menu is open, which they would cover, and brings them back after it.
     /// </summary>
     public void ShowMenu(bool open)
@@ -322,7 +327,7 @@ internal sealed class TouchControls : UIView
     {
         foreach (UIView view in _hideable) view.Hidden = _collapsed || _inMenu;
         _hide.Hidden = _inMenu;
-        _menuMagnify.Hidden = _menuKeyboard.Hidden = !_inMenu || SafeAreaInsets.Left < SideRoom;
+        _menuMagnify.Hidden = _menuKeyboard.Hidden = !_inMenu || !HasSideRoom;
     }
 
     /// <summary>
