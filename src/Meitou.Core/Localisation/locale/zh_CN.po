@@ -13963,3 +13963,30 @@ msgstr "在NPC城镇拥有房屋，每个游戏日需支付房屋估值的{1,num
 
 msgid "In Properties, sell a house back to the city for {1,num}% of its current city price."
 msgstr "在“房产列表”中，你可以按城镇当前售价的{1,num}%将房屋卖回城镇。"
+
+msgid "Under attack: {1}"
+msgstr "遭到攻击：{1}"
+
+msgid "Characters under attack: {1}"
+msgstr "遭到攻击的角色：{1}"
+
+msgid "Closes the open windows. With none open, opens the game menu."
+msgstr "关闭已打开的窗口。没有打开的窗口时，打开游戏菜单。"
+
+msgid "Hold and right click to queue orders one after another. Hold and click a character to add them to the selection."
+msgstr "按住并右键点击，可依次排队下达命令。按住并点击角色，可将其加入选择。"
+
+msgid "Saves over the save you are playing, or into the quick save slot if it has none of its own."
+msgstr "覆盖当前正在玩的存档；如果没有自己的存档位，则保存到快速存档位。"
+
+msgid "Hold to show the names of the items on the ground, highlight building signs and outline the characters about."
+msgstr "按住时显示地上物品的名称，高亮建筑招牌，并描边周围的角色。"
+
+msgid "Hold and move the pointer to turn the camera. Hold and right click a fallen character to pick them up or put them down."
+msgstr "按住并移动指针可旋转镜头。按住并右键点击倒地的角色，可将其扛起或放下。"
+
+msgid "The stances, movement speed, jobs and actions of the selected characters."
+msgstr "所选角色的姿态、移动速度、工作和行动。"
+
+msgid "While building: turn the held building left."
+msgstr "建造时：将手中的建筑向左旋转。"

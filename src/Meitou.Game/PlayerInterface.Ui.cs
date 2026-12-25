@@ -2330,6 +2330,7 @@ sealed partial class PlayerInterface
         {
             OpenGameMenu();
         }
+
         UpdateMenuPause();
         return true;
     }
@@ -2544,8 +2545,9 @@ sealed partial class PlayerInterface
     {
         var field = HudComposer?.TakeEditedField();
         bool settings = menu?.Modal == true;
-        return InterfaceNeeds.At(TitleOpen || settings || NativeFrontendDialogActive, settings ? menu!.Typing : UiEditing,
+        var needs = InterfaceNeeds.At(TitleOpen || settings || NativeFrontendDialogActive, settings ? menu!.Typing : UiEditing,
             settings ? menu!.TypingField : field, Width, Height);
+        return needs.MenuOpen ? needs : HudComposer?.PlayNeeds(this, needs) ?? needs;
     }
 
     /// <summary>

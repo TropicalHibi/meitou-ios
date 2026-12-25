@@ -21,7 +21,7 @@ internal sealed class MeitouPauseMenu
     /// <summary>
     /// Logical dimensions of the top-center gameplay <c>PAUSED</c> banner.
     /// </summary>
-    const float TopBannerWidth = 256f, TopBannerHeight = 64f;
+    internal const float TopBannerWidth = 256f, TopBannerHeight = 64f;
 
     /// <summary>
     /// Menu buttons below the primary parchment <c>RESUME</c> card (matching <c>TitleMenu.MenuCaptions</c>).
@@ -75,6 +75,14 @@ internal sealed class MeitouPauseMenu
         float viewportW, float viewportH, float baseScale, bool editPreview = false)
     {
         var bannerR = placement.ResolveRect(viewportW, viewportH, TopBannerWidth, TopBannerHeight, baseScale);
+
+        // The phone layout hangs it from the same line as the strip and the rail; moved in the HUD editor, it keeps its distance from there.
+        if (player.MobileHud)
+        {
+            float usual = HudLayoutConfig.DefaultPlacementFor(HudLayoutConfig.PausedBannerId).OffsetY * baseScale;
+            bannerR = bannerR with { Y = bannerR.Y + MobileHud.TopLine(player) - usual };
+        }
+
         if (!placement.Visible)
         {
             LastBannerBounds = editPreview ? bannerR : default;

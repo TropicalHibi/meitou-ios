@@ -63,6 +63,7 @@ internal sealed class MeitouContextMenu
             return false;
         }
 
+        if (player.PhoneScreen is not null) baseScale *= MathF.Min(player.ContextMenuWindow.MenuScale, MobileHud.Enlarge);
         string? curTitle = FindTitle(controls, "context-");
         if (!_wasOpen || curTitle != _lastTitle)
         {
@@ -205,6 +206,22 @@ internal sealed class MeitouContextMenu
 
         canvas.Renderer.PopOpacity();
         return hov;
+    }
+
+    /// <summary>
+    /// Whether an open menu's panel among <paramref name="controls"/> overlaps <paramref name="rect"/>.
+    /// </summary>
+    internal static bool Covers(IReadOnlyList<UiControl> controls, UiRect rect)
+    {
+        for (int i = 0; i < controls.Count; i++)
+        {
+            if (controls[i].Name is not ("context-menu" or "context-beside-menu")) continue;
+
+            var b = controls[i].Bounds;
+            if (b.X < rect.X + rect.Width && rect.X < b.X + b.Width && b.Y < rect.Y + rect.Height && rect.Y < b.Y + b.Height) return true;
+        }
+
+        return false;
     }
 
     /// <summary>

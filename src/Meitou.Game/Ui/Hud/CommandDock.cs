@@ -82,6 +82,11 @@ internal sealed class CommandDock
     const float StripGap = 6f;
 
     /// <summary>
+    /// The utility strip's height in logical units.
+    /// </summary>
+    internal const float StripHeight = 38f;
+
+    /// <summary>
     /// The job queue's drag-to-reorder, its rows keyed by job (a job's record equals another of the same type and site).
     /// </summary>
     readonly QueueRowDrag<CharacterId, PermaJob> _jobDrag = new(ReferenceEqualityComparer.Instance);
@@ -187,16 +192,17 @@ internal sealed class CommandDock
     #region Utility Strip (38px)
 
     /// <summary>
-    /// Draws the 38px top utility strip: Floor stepper, 4-button Speed plate, Cats &amp; Clock parchment card, and Build button.
+    /// Draws the 38px top utility strip: Floor stepper, 4-button Speed plate, Cats &amp; Clock parchment card, and Build button. On
+    /// <see cref="MobileHud"/> the stepper (its place stays empty) and Build are elsewhere: the card then fills the strip.
     /// </summary>
     static void DrawUtilityStrip(KitCanvas canvas, PlayerInterface player, SpeedButtonTag speedTag, UiRect r, float s,
-        Action<UiRect>? drawModPills)
+        Action<UiRect>? drawModPills, bool mobile = false)
     {
         float gap = StripGap * s;
 
         // 1. Floor stepper (104px)
         var floorR = new UiRect(r.X, r.Y, FloorPillWidth * s, r.Height);
-        DrawFloorPill(canvas, player, floorR, s);
+        if (!mobile) DrawFloorPill(canvas, player, floorR, s);
 
         // 2. Speed plate (136px)
         var speedR = SpeedPlateRect(r, s);
@@ -206,10 +212,11 @@ internal sealed class CommandDock
         // 4. Build button (50px, right-aligned)
         float buildW = 50f * s;
         var buildR = new UiRect(r.X + r.Width - buildW, r.Y, buildW, r.Height);
-        DrawBuildButton(canvas, player, buildR, s);
+        if (!mobile) DrawBuildButton(canvas, player, buildR, s);
 
         // 3. Cats & Clock parchment card (fills remaining width)
-        float catsW = MathF.Max(90f * s, buildR.X - gap - x);
+        float cardEnd = mobile ? r.X + r.Width : buildR.X - gap;
+        float catsW = MathF.Max(90f * s, cardEnd - x);
         var catsR = new UiRect(x, r.Y, catsW, r.Height);
         DrawCatsClockCard(canvas, player, catsR, s);
 
@@ -222,14 +229,15 @@ internal sealed class CommandDock
     }
 
     /// <summary>
-    /// Draws the <c>Floor N</c> stepper plate: the arrows step the viewed floor, and so do clicks on the readout between them (left up, right down).
+    /// Draws the <c>Floor N</c> stepper plate: the arrows (<paramref name="arrow"/> times their usual size) step the viewed floor, and so do
+    /// clicks on the readout between them (left up, right down).
     /// </summary>
-    static void DrawFloorPill(KitCanvas canvas, PlayerInterface player, UiRect r, float s)
+    static void DrawFloorPill(KitCanvas canvas, PlayerInterface player, UiRect r, float s, float arrow = 1f)
     {
         canvas.Plate(r, tileOffset: new Vector2(40f, 110f));
         int floor = player.Floor?.Get() ?? 0;
         var (minFloor, maxFloor) = player.Floor?.Bounds() ?? (0, 0);
-        float btnW = 22f * s, btnH = 24f * s;
+        float btnW = 22f * arrow * s, btnH = 24f * arrow * s;
         float by = r.Y + (r.Height - btnH) * 0.5f;
         var dnR = new UiRect(r.X + 5f * s, by, btnW, btnH);
         var upR = new UiRect(r.X + r.Width - 5f * s - btnW, by, btnW, btnH);
@@ -421,7 +429,7 @@ internal sealed class CommandDock
     /// <summary>
     /// The 38px utility strip at the top of the dock in <paramref name="bounds"/>.
     /// </summary>
-    static UiRect StripRect(UiRect bounds, float s) => new(bounds.X, bounds.Y, bounds.Width, 38f * s);
+    static UiRect StripRect(UiRect bounds, float s) => new(bounds.X, bounds.Y, bounds.Width, StripHeight * s);
 
     /// <summary>
     /// The Speed plate in the utility strip <paramref name="stripR"/>, right of the Floor stepper.
@@ -1012,6 +1020,62 @@ internal sealed class CommandDock
         catch (Exception)
         {
         }
+    }
+
+    #endregion
+
+    #region Mobile HUD
+
+    /// <summary>
+    /// The utility strip on its own (speed, cats and clock) for <see cref="MobileHud"/>'s top strip, with the speed tag. The floor stepper's
+    /// place at the left of <paramref name="stripR"/> stays empty (<see cref="DrawMobileFloor"/>), Build is on the rail.
+    /// </summary>
+    internal void DrawMobileStrip(KitCanvas canvas, PlayerInterface player, UiRect stripR, float s)
+    {
+        var sim = player.Session.Simulation;
+        _speedTag.Track(sim.Speed, sim.StepOf(sim.Speed) + 1, canvas.Motion.Time);
+        float speedX = SpeedPlateRect(stripR, s).X;
+        canvas.Input.RegisterHitArea(stripR with { X = speedX, Width = stripR.X + stripR.Width - speedX });
+
+        DrawUtilityStrip(canvas, player, _speedTag, stripR, s, null, mobile: true);
+        DrawSpeedTag(canvas, player, stripR, s);
+    }
+
+    /// <summary>
+    /// What <see cref="DrawMobileStrip"/> fills of a strip <paramref name="width"/> wide, in logical units: all but the floor stepper's place.
+    /// </summary>
+    internal static float MobileStripWidth(float width) => width - FloorPillWidth - StripGap;
+
+    /// <summary>
+    /// The floor stepper on its own for <see cref="MobileHud"/>, at the top left, its left edge at <paramref name="x"/>: wider, with larger
+    /// arrows, for fingers.
+    /// </summary>
+    internal static void DrawMobileFloor(KitCanvas canvas, PlayerInterface player, float x, float y, float s)
+    {
+        var r = new UiRect(x, y, 120f * s, StripHeight * s);
+        canvas.Input.RegisterHitArea(r);
+        DrawFloorPill(canvas, player, r, s, arrow: 1.3f);
+    }
+
+    /// <summary>
+    /// The navigation column on its own (<c>INV</c> .. <c>WIKI</c>) for <see cref="MobileHud"/>'s menus panel.
+    /// </summary>
+    internal static void DrawMobileMenus(KitCanvas canvas, PlayerInterface player, UiRect r, float s, in DockButtons mods) =>
+        DrawNavColumn(canvas, player, r, s, mods);
+
+    /// <summary>
+    /// The stances column and the jobs and field actions column side by side, for <see cref="MobileHud"/>'s orders panel.
+    /// </summary>
+    internal void DrawMobileOrders(KitCanvas canvas, PlayerInterface player, UiRect r, float s, RunSpeedLabelMode runSpeedLabels,
+        in DockButtons mods)
+    {
+        float col2W = 116f * s;
+        var col2R = new UiRect(r.X, r.Y, col2W, r.Height);
+        var col3R = new UiRect(r.X + col2W, r.Y, r.Width - col2W, r.Height);
+        canvas.Renderer.Rect(new UiRect(col3R.X, r.Y + 1f, 1f, r.Height - 2f), canvas.Tokens.PlateRim);
+
+        DrawStancesColumn(canvas, player, col2R, s, runSpeedLabels, mods);
+        DrawJobsAndActionsColumn(canvas, player, col3R, s, mods);
     }
 
     #endregion

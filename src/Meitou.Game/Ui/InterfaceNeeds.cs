@@ -1,4 +1,5 @@
 using Meitou.Data.Ui;
+using Meitou.Game.Host.Input;
 
 namespace Meitou.Game.Ui;
 
@@ -8,6 +9,19 @@ namespace Meitou.Game.Ui;
 /// </summary>
 internal readonly record struct InterfaceNeeds(bool MenuOpen, bool Typing, UiRect? Field)
 {
+    /// <summary>
+    /// Something the player opened over the world takes the left or the right half of the picture: controls there would cover it.
+    /// </summary>
+    public bool LeftTaken { get; init; }
+
+    /// <inheritdoc cref="LeftTaken"/>
+    public bool RightTaken { get; init; }
+
+    /// <summary>
+    /// The keys drawn in the picture, which are held while a finger is on them; null for none. The same object as long as nothing changes.
+    /// </summary>
+    public IReadOnlyList<ScreenKey>? Keys { get; init; }
+
     /// <summary>
     /// The needs with a field given in pixels of a picture of <paramref name="width"/> x <paramref name="height"/>.
     /// </summary>
@@ -19,3 +33,9 @@ internal readonly record struct InterfaceNeeds(bool MenuOpen, bool Typing, UiRec
         return new(menuOpen, typing, part);
     }
 }
+
+/// <summary>
+/// A key drawn in the picture at <paramref name="Part"/> of it (0 to 1): it holds what the player bound to <paramref name="Action"/>, or without one
+/// <paramref name="Modifier"/>.
+/// </summary>
+internal readonly record struct ScreenKey(UiRect Part, InputAction? Action, KeyModifiers Modifier);

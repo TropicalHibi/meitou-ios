@@ -61,6 +61,11 @@ internal sealed class OverviewTechTreeTab
     const float MinZoom = 0.45f, MaxZoom = 1.35f;
 
     /// <summary>
+    /// The smallest zoom <c>Fit</c> chooses, outside the phone layout.
+    /// </summary>
+    const float FitMinZoom = 0.58f;
+
+    /// <summary>
     /// Active node card width and height in graph units for the current thumbnail mode.
     /// </summary>
     float ActiveNodeW => _showThumbnails ? FullNodeW : CompactNodeW;
@@ -195,6 +200,23 @@ internal sealed class OverviewTechTreeTab
     /// </summary>
     public void Draw(KitCanvas canvas, PlayerInterface player, UiRect r, float s)
     {
+        if (!player.MobileHud)
+        {
+            DrawTab(canvas, player, r, s);
+            return;
+        }
+
+        float prevScale = canvas.Scale;
+        canvas.Scale = prevScale * MobileHud.TechEnlarge;
+        DrawTab(canvas, player, r, s * MobileHud.TechEnlarge);
+        canvas.Scale = prevScale;
+    }
+
+    /// <summary>
+    /// Draws the tab's controls, its tree or list, and its side panel at the scale <paramref name="s"/>.
+    /// </summary>
+    void DrawTab(KitCanvas canvas, PlayerInterface player, UiRect r, float s)
+    {
         var research = player.Session.CurrentSnapshot.Research;
         var tree = research.Tree;
         var categories = CollectCategories(tree);
@@ -223,7 +245,7 @@ internal sealed class OverviewTechTreeTab
 
         if (!_listView && _needsFit)
         {
-            FitGraph(canvasR, s);
+            FitGraph(canvasR, s, player.MobileHud ? MobileHud.TechFitZoom : FitMinZoom);
             _needsFit = false;
         }
 
@@ -2215,15 +2237,15 @@ internal sealed class OverviewTechTreeTab
     }
 
     /// <summary>
-    /// Fits the current category's tech tree cleanly into <paramref name="canvasR"/>.
+    /// Fits the current category's tech tree cleanly into <paramref name="canvasR"/>, at a zoom of at least <paramref name="minZoom"/>.
     /// </summary>
-    void FitGraph(UiRect canvasR, float s)
+    void FitGraph(UiRect canvasR, float s, float minZoom)
     {
         if (_layout.GraphWidth <= 1f || _layout.GraphHeight <= 1f) return;
 
         float zx = canvasR.Width / (_layout.GraphWidth * s);
         float zy = (canvasR.Height - 26f * s) / (_layout.GraphHeight * s);
-        _zoom = Math.Clamp(MathF.Min(zx, zy), 0.58f, 1.00f);
+        _zoom = Math.Clamp(MathF.Min(zx, zy), minZoom, 1.00f);
 
         float eff = _zoom * s;
         float freeX = canvasR.Width / eff - _layout.GraphWidth;

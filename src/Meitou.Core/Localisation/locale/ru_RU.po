@@ -13164,3 +13164,30 @@ msgstr "Содержание домов в городах НИП стоит {1,n
 
 msgid "In Properties, sell a house back to the city for {1,num}% of its current city price."
 msgstr "В разделе «Владения» можно продать дом городу за {1,num}% от его текущей цены в городе."
+
+msgid "Under attack: {1}"
+msgstr "Нападение: {1}"
+
+msgid "Characters under attack: {1}"
+msgstr "Нападение на отряд: {1}"
+
+msgid "Closes the open windows. With none open, opens the game menu."
+msgstr "Закрывает открытые окна. Если их нет, открывает меню игры."
+
+msgid "Hold and right click to queue orders one after another. Hold and click a character to add them to the selection."
+msgstr "Удерживайте и щёлкайте правой кнопкой, чтобы отдать несколько приказов по очереди. Удерживайте и щёлкните по персонажу, чтобы добавить его к выделению."
+
+msgid "Saves over the save you are playing, or into the quick save slot if it has none of its own."
+msgstr "Сохраняет поверх текущего сохранения, а если своего слота у игры нет, то в слот быстрого сохранения."
+
+msgid "Hold to show the names of the items on the ground, highlight building signs and outline the characters about."
+msgstr "Удерживайте, чтобы показать названия предметов на земле, подсветить вывески зданий и обвести персонажей вокруг."
+
+msgid "Hold and move the pointer to turn the camera. Hold and right click a fallen character to pick them up or put them down."
+msgstr "Удерживайте и двигайте указатель, чтобы поворачивать камеру. Удерживайте и щёлкните правой кнопкой по лежащему персонажу, чтобы поднять его или положить."
+
+msgid "The stances, movement speed, jobs and actions of the selected characters."
+msgstr "Стойки, скорость движения, работы и действия выбранных персонажей."
+
+msgid "While building: turn the held building left."
+msgstr "При строительстве: повернуть удерживаемое здание влево."

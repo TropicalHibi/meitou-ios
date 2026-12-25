@@ -13161,3 +13161,30 @@ msgstr "FPS: {1} gerendert / {2} angezeigt"
 
 msgid "{1} ({2})"
 msgstr "{1} ({2})"
+
+msgid "Under attack: {1}"
+msgstr "Wird angegriffen: {1}"
+
+msgid "Characters under attack: {1}"
+msgstr "Angegriffene Figuren: {1}"
+
+msgid "Closes the open windows. With none open, opens the game menu."
+msgstr "Schließt die offenen Fenster. Ist keines offen, öffnet es das Spielmenü."
+
+msgid "Hold and right click to queue orders one after another. Hold and click a character to add them to the selection."
+msgstr "Gedrückt halten und rechtsklicken, um Befehle nacheinander einzureihen. Gedrückt halten und eine Figur anklicken, um sie zur Auswahl hinzuzufügen."
+
+msgid "Saves over the save you are playing, or into the quick save slot if it has none of its own."
+msgstr "Überschreibt den Spielstand, den du gerade spielst, oder speichert in den Schnellspeicherplatz, wenn er keinen eigenen hat."
+
+msgid "Hold to show the names of the items on the ground, highlight building signs and outline the characters about."
+msgstr "Gedrückt halten, um die Namen der Gegenstände am Boden anzuzeigen, Gebäudeschilder hervorzuheben und die Figuren ringsum zu umranden."
+
+msgid "Hold and move the pointer to turn the camera. Hold and right click a fallen character to pick them up or put them down."
+msgstr "Gedrückt halten und den Zeiger bewegen, um die Kamera zu drehen. Gedrückt halten und eine am Boden liegende Figur rechtsklicken, um sie aufzuheben oder abzulegen."
+
+msgid "The stances, movement speed, jobs and actions of the selected characters."
+msgstr "Haltungen, Bewegungstempo, Aufgaben und Aktionen der ausgewählten Figuren."
+
+msgid "While building: turn the held building left."
+msgstr "Beim Bauen: das gehaltene Gebäude nach links drehen."

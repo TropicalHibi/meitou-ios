@@ -80,15 +80,9 @@ sealed class ContextMenuWindow(PlayerInterface player)
     const string BesideRow = "beside:";
 
     /// <summary>
-    /// How much larger the menu is drawn on a touch screen (<see cref="StaysOpen"/>), so that a finger can hit a row.
+    /// How high a row is on a phone's or tablet's screen, in points, so that a finger can hit it.
     /// </summary>
-    const float TouchScale = 1.5f;
-
-    /// <summary>
-    /// What the app's own controls take of a touch screen, as parts of it: the stick's side at the left, the buttons at the right and at the top. The menu
-    /// keeps out of there, or its rows could not be tapped.
-    /// </summary>
-    const float TouchLeft = 0.27f, TouchRight = 0.145f, TouchTop = 0.13f;
+    const float RowPoints = 28;
 
     /// <summary>
     /// The title's share of the height of a menu with one option.
@@ -1313,15 +1307,14 @@ sealed class ContextMenuWindow(PlayerInterface player)
     {
         if (OpenMenu is not { } menu) return;
 
-        float scale = MenuScale(menu);
-        float w = MathF.Max(200, player.Width * 0.125f) * scale;
+        float w = MathF.Max(200, player.Width * 0.125f) * MenuScale;
 
-        // On a touch screen both menus stay in view and clear of the app's controls.
-        float left = StaysOpen ? player.Width * TouchLeft + (menu.Beside is { Verbs.Count: > 0 } ? w : 0) : 0;
-        float right = StaysOpen ? player.Width * TouchRight : 0;
-        float x = Math.Clamp(menu.At.X + 12, left, Math.Max(left, player.Width - right - w));
-        if (menu.Verbs.Count > 0) AddMenuPanel(controls, menu, x, w, scale, "context-", "");
-        if (menu.Beside is { Verbs.Count: > 0 } beside) AddMenuPanel(controls, beside, x - w, w, scale, "context-beside-", BesideRow);
+        // On a phone both menus stay in view, clear of the screen's camera and round corners.
+        var room = Room;
+        float left = room.X + (player.PhoneScreen is not null && menu.Beside is { Verbs.Count: > 0 } ? w : 0);
+        float x = Math.Clamp(menu.At.X + 12, left, Math.Max(left, room.X + room.Width - w));
+        if (menu.Verbs.Count > 0) AddMenuPanel(controls, menu, x, w, "context-", "");
+        if (menu.Beside is { Verbs.Count: > 0 } beside) AddMenuPanel(controls, beside, x - w, w, "context-beside-", BesideRow);
     }
 
     /// <summary>
@@ -1330,30 +1323,39 @@ sealed class ContextMenuWindow(PlayerInterface player)
     float OptionPanelHeight => MathF.Max(64, player.Height * 0.0685185f);
 
     /// <summary>
-    /// How much larger than the original's <paramref name="menu"/> is drawn: 1, on a touch screen <see cref="TouchScale"/>, or less where that many
-    /// rows would not fit the screen.
+    /// Where the menu may be: the whole picture, or on a phone the part of it that nothing covers.
     /// </summary>
-    float MenuScale(ContextMenu menu)
-    {
-        if (!StaysOpen) return 1;
+    UiRect Room => player.PhoneScreen?.Room(player.Width, player.Height) ?? new UiRect(0, 0, player.Width, player.Height);
 
-        int rows = Math.Max(menu.Verbs.Count, menu.Beside?.Verbs.Count ?? 0);
-        float height = OptionPanelHeight * (TitleShare + (1 - TitleShare) * rows);
-        return Math.Clamp((player.Height * (1 - TouchTop) - BottomSpace) / height, 1, TouchScale);
+    /// <summary>
+    /// How much larger than the original's the open menu is drawn: 1, or on a phone as much as makes a row <see cref="RowPoints"/> high, less where
+    /// that many rows would not fit the screen.
+    /// </summary>
+    internal float MenuScale
+    {
+        get
+        {
+            if (player.PhoneScreen is not { } phone || OpenMenu is not { } menu) return 1;
+
+            int rows = Math.Max(menu.Verbs.Count, menu.Beside?.Verbs.Count ?? 0);
+            float row = OptionPanelHeight * (1 - TitleShare), height = OptionPanelHeight * TitleShare + row * rows;
+            float wanted = MathF.Max(RowPoints * phone.Point(player.Width, player.Height) / row, 1);
+            return MathF.Min(wanted, (Room.Height - BottomSpace) / height);
+        }
     }
 
     /// <summary>
-    /// One menu's panel at <paramref name="x"/>, <paramref name="w"/> wide and its rows <paramref name="scale"/> times the original's height, its
+    /// One menu's panel at <paramref name="x"/>, <paramref name="w"/> wide and its rows <see cref="MenuScale"/> times the original's height, its
     /// controls named with <paramref name="names"/> and its rows' arguments with <paramref name="rows"/>.
     /// </summary>
-    void AddMenuPanel(List<UiControl> controls, ContextMenu menu, float x, float w, float scale, string names, string rows)
+    void AddMenuPanel(List<UiControl> controls, ContextMenu menu, float x, float w, string names, string rows)
     {
         // Kenshi_ContextMenu: Root 0.125 x 0.0685 of the screen for the title and one option, the title 47.3 % of that height, an option the rest; in
         // an option the button at x 0.0208 w 0.7917 and the Value box at x 0.8125 w 0.1875, both y 0.0513 h 0.8974.
-        float full = OptionPanelHeight * scale;
+        float full = OptionPanelHeight * MenuScale;
         float titleH = full * TitleShare, optionH = full - titleH, h = titleH + optionH * menu.Verbs.Count + BottomSpace;
-        float bottom = Math.Max(0, player.Height - h), top = StaysOpen ? Math.Min(player.Height * TouchTop, bottom) : 0;
-        float y = Math.Clamp(menu.At.Y, top, bottom);
+        var room = Room;
+        float y = Math.Clamp(menu.At.Y, room.Y, Math.Max(room.Y, room.Y + room.Height - h));
         var ink = new Vector4(0.86f, 0.82f, 0.71f, 1);
         bool chances = menu.Verbs.Any(v => SplitChance(v.Caption).Chance is not null);
         float buttonW = chances ? w * 0.791667f : w * (1 - 2 * 0.0208333f);

@@ -97,7 +97,14 @@ internal sealed class SquadDock
     /// <summary>
     /// Portrait tile dimensions and spacing chosen for the current squad size and dock space.
     /// </summary>
-    readonly record struct TileMetrics(float TileW, float FrameH, float CapH, float TileH, float TileGap, bool Compact);
+    readonly record struct TileMetrics(float TileW, float FrameH, float CapH, float TileH, float TileGap, bool Compact)
+    {
+        /// <summary>
+        /// The same tile with its portrait and spacing times <paramref name="scale"/>; the name under it keeps its height.
+        /// </summary>
+        public TileMetrics Shrunk(float scale) =>
+            this with { TileW = TileW * scale, FrameH = FrameH * scale, TileH = FrameH * scale + CapH, TileGap = TileGap * scale };
+    }
 
     #endregion
 
@@ -105,14 +112,15 @@ internal sealed class SquadDock
 
     /// <summary>
     /// Draws the squad dock at <paramref name="placement"/>; in its default area it fits between and is centred on the free span left by
-    /// <paramref name="neighbours"/> (<see cref="DefaultArea"/>).
+    /// <paramref name="neighbours"/> (<see cref="DefaultArea"/>). In the <paramref name="phoneLayout"/> (<see cref="MobileHud"/>) it is centred
+    /// on the screen instead, moves aside only as far as a neighbour makes it, and its portraits are smaller.
     /// </summary>
     public void Draw(KitCanvas canvas, PlayerInterface player, HudDockPlacement placement, float viewportW, float viewportH,
         float baseScale, bool solidDock, string tabMode, string alignMode, string vAlignMode, string portraitEdgeMode,
         SampledTexture? portraitAtlas, int atlasW, int atlasH,
         Action<CharacterSnapshot, UiRect>? drawPortraitOverlay = null, Action<SquadView, UiRect>? drawTabBadge = null,
         bool cacheAllowed = false, ulong themeHash = 0, ReadOnlySpan<UiRect> neighbours = default, bool showStatusIcons = false,
-        bool fitTwoRowNormal = true)
+        bool fitTwoRowNormal = true, bool phoneLayout = false)
     {
         if (!placement.Visible)
         {
@@ -167,7 +175,10 @@ internal sealed class SquadDock
             ? Math.Clamp(placement.Height!.Value, MinLogicalHeight, MaxLogicalHeight) - tabsH - tabsGap - padTop - padBot
             : 0f;
 
-        var tiles = ResolveTileMetrics(members.Count, solidDock, fitTwoRowNormal, rawAvailW, hasCustomH, rawAvailH);
+        // Tiles drawn smaller fit the width as tiles of full size fit one as much wider.
+        var tiles = ResolveTileMetrics(members.Count, solidDock, fitTwoRowNormal, phoneLayout ? rawAvailW / MobileHud.PortraitScale : rawAvailW,
+            hasCustomH, rawAvailH);
+        if (phoneLayout) tiles = tiles.Shrunk(tiles.Compact ? MobileHud.CompactPortraitScale : MobileHud.PortraitScale);
         float tileW = tiles.TileW;
         float frameH = tiles.FrameH;
         float tileH = tiles.TileH;
@@ -201,7 +212,14 @@ internal sealed class SquadDock
         float logicalH = plateH + tabsH + tabsGap;
 
         var bounds = placement.ResolveRect(viewportW, viewportH, logicalW, logicalH, baseScale);
-        if (area is var (left, right)) bounds = bounds with { X = MathF.Round((left + right - bounds.Width) * 0.5f) };
+        if (area is var (left, right))
+        {
+            float x = phoneLayout
+                ? MathF.Max(left, MathF.Min((viewportW - bounds.Width) * 0.5f, right - bounds.Width))
+                : (left + right - bounds.Width) * 0.5f;
+            bounds = bounds with { X = MathF.Round(x) };
+        }
+
         LastBounds = bounds;
         canvas.Input.RegisterHitArea(bounds);
         DrawOtherSelectorsNote(canvas, player, bounds, s);

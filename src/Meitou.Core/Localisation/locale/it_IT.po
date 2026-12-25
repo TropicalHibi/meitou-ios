@@ -13160,3 +13160,30 @@ msgstr "Nelle città dei PNG, la manutenzione delle case costa il {1,num}% del l
 
 msgid "In Properties, sell a house back to the city for {1,num}% of its current city price."
 msgstr "In Proprietà puoi rivendere una casa alla città per il {1,num}% del prezzo attuale di vendita della città."
+
+msgid "Under attack: {1}"
+msgstr "Sotto attacco: {1}"
+
+msgid "Characters under attack: {1}"
+msgstr "Personaggi sotto attacco: {1}"
+
+msgid "Closes the open windows. With none open, opens the game menu."
+msgstr "Chiude le finestre aperte. Se non ce ne sono, apre il menu di gioco."
+
+msgid "Hold and right click to queue orders one after another. Hold and click a character to add them to the selection."
+msgstr "Tieni premuto e fai clic destro per accodare gli ordini uno dopo l'altro. Tieni premuto e fai clic su un personaggio per aggiungerlo alla selezione."
+
+msgid "Saves over the save you are playing, or into the quick save slot if it has none of its own."
+msgstr "Salva sopra il salvataggio in uso, oppure nello slot di salvataggio rapido se non ne ha uno proprio."
+
+msgid "Hold to show the names of the items on the ground, highlight building signs and outline the characters about."
+msgstr "Tieni premuto per mostrare i nomi degli oggetti a terra, evidenziare le insegne degli edifici e contornare i personaggi intorno."
+
+msgid "Hold and move the pointer to turn the camera. Hold and right click a fallen character to pick them up or put them down."
+msgstr "Tieni premuto e muovi il puntatore per ruotare la visuale. Tieni premuto e fai clic destro su un personaggio a terra per raccoglierlo o posarlo."
+
+msgid "The stances, movement speed, jobs and actions of the selected characters."
+msgstr "Le posture, la velocità di movimento, i lavori e le azioni dei personaggi selezionati."
+
+msgid "While building: turn the held building left."
+msgstr "Durante la costruzione: ruota a sinistra l'edificio tenuto."

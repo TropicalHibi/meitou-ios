@@ -692,8 +692,14 @@ sealed class PortraitBar(PlayerInterface player)
     internal static bool InDangerAway(CharacterSnapshot m, Vector3 eye, Vector3 focus)
     {
         bool farAway = Vector3.DistanceSquared(m.Position, eye) >= 1e6f && Vector3.DistanceSquared(m.Position, focus) >= 1e5f;
-        if (!farAway) return false;
+        return farAway && InDanger(m);
+    }
 
+    /// <summary>
+    /// <see cref="InDangerAway"/> at any distance: fought by someone it senses while up and not imprisoned, or being eaten.
+    /// </summary>
+    internal static bool InDanger(CharacterSnapshot m)
+    {
         bool down = m.Body is { Dead: true } or { Unconscious: true } || !m.CarriedBy.IsNone;
         return !down && m.Threatened && m.Prison is null || m.Body is { BeingEaten: true };
     }
