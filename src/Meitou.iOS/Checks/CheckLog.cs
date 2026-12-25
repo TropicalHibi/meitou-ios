@@ -3,33 +3,24 @@ using System.Globalization;
 namespace Meitou.Ios.Checks;
 
 /// <summary>
-/// The app's log file. Each line is on disk before <see cref="Write"/> returns, so the last line of a launch that iOS killed names what was running.
+/// A log file of the app. Each line is on disk before <see cref="Write"/> returns, so the last line of a launch that iOS killed names what was running.
 /// </summary>
 internal sealed class CheckLog : IDisposable
 {
-    /// <summary>
-    /// The log of this launch.
-    /// </summary>
-    private const string FileName = "meitou-ios.log";
-
-    /// <summary>
-    /// The log of the launch before, kept so that reopening the app after a crash does not lose it.
-    /// </summary>
-    private const string PreviousFileName = "meitou-ios-previous.log";
-
     /// <summary>
     /// The open file.
     /// </summary>
     private readonly FileStream _file;
 
     /// <summary>
-    /// Starts a new log in <paramref name="folder"/>; the one already there becomes the previous launch's.
+    /// Starts the log <paramref name="name"/> in <paramref name="folder"/>. The launch before is kept as <c>name-previous.log</c>, so that reopening the
+    /// app after a crash does not lose it.
     /// </summary>
-    public CheckLog(string folder)
+    public CheckLog(string folder, string name = "meitou-ios")
     {
         Directory.CreateDirectory(folder);
-        string path = Path.Combine(folder, FileName);
-        if (File.Exists(path)) File.Move(path, Path.Combine(folder, PreviousFileName), overwrite: true);
+        string path = Path.Combine(folder, name + ".log");
+        if (File.Exists(path)) File.Move(path, Path.Combine(folder, name + "-previous.log"), overwrite: true);
 
         _file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read);
     }

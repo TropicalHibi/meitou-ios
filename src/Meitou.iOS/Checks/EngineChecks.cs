@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace Meitou.Ios.Checks;
 
 /// <summary>
-/// The checks that Core, Data, Simulation, the game itself and the app's own input and background rules work without game files. A check passes
+/// The checks that Core, Data, Simulation, the game itself and the app's own rules work without game files. A check passes
 /// when it returns and fails when it throws.
 /// </summary>
 internal static class EngineChecks
@@ -24,6 +24,8 @@ internal static class EngineChecks
         ("Game", GameCheck.SettingsSchemaMode),
         ("Input", InputChecks.Run),
         ("Background", BackgroundChecks.Run),
+        ("Kenshi folder", KenshiFolderChecks.Run),
+        ("File name capitals", FileNameChecks.Run),
     ];
 
     /// <summary>

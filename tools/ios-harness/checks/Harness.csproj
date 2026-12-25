@@ -54,6 +54,9 @@
     <Compile Include="$(App)ZstdLibrary.cs" LinkBase="App" />
     <Compile Include="$(App)Display/BackgroundGate.cs" LinkBase="App" />
     <Compile Include="$(App)Input/PhoneInput.cs" LinkBase="App" />
+    <Compile Include="$(App)Files/KenshiFolder.cs" LinkBase="App" />
+    <Compile Include="$(App)Files/KenshiMessage.cs" LinkBase="App" />
+    <Compile Include="$(App)Files/KenshiReport.cs" LinkBase="App" />
     <TrimmerRootDescriptor Include="$(App)Trimming/KeptTypes.xml" />
     <ProjectReference Include="../../../src/Meitou.Game/Meitou.Game.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained"
                       UndefineProperties="RuntimeIdentifier;SelfContained" AdditionalProperties="UseAppHost=false" />

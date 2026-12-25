@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Meitou.Ios.Files;
 
 namespace Meitou.Ios.Checks;
 
@@ -28,7 +29,7 @@ internal static class CheckRun
     {
         try
         {
-            using CheckLog log = new(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+            using CheckLog log = new(PhoneFolders.Documents);
             Describe(log, metal);
             ZstdLibrary.Use();
 

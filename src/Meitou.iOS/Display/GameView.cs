@@ -68,11 +68,11 @@ public sealed class GameView : UIView
 
     /// <summary>
     /// Shows that there is no picture and why, on the screen in orange and in the system log. Main thread. The orange is a view of its own, since the
-    /// layer's last picture covers this view's background.
+    /// layer's last picture covers this view's background; the Kenshi files' panel stays above it.
     /// </summary>
     public void ShowFailure(string reason)
     {
-        AddSubview(new UIView(Bounds) { BackgroundColor = UIColor.Orange, AutoresizingMask = UIViewAutoresizing.FlexibleDimensions });
+        InsertSubview(new UIView(Bounds) { BackgroundColor = UIColor.Orange, AutoresizingMask = UIViewAutoresizing.FlexibleDimensions }, 0);
 
         using SystemLog log = new("com.tropicalhibi.meitou", "display");
         log.Log(OSLogLevel.Error, reason);

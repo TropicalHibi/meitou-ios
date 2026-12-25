@@ -19,6 +19,11 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
     private GameView? _view;
 
     /// <summary>
+    /// The panel about the player's Kenshi files, over the view.
+    /// </summary>
+    private FilesPanel? _files;
+
+    /// <summary>
     /// The scene's window, which UIKit reads through this property.
     /// </summary>
     [Export("window")]
@@ -37,6 +42,9 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
         Window.MakeKeyAndVisible();
         _view.BecomeFirstResponder();
 
+        _files = new FilesPanel(_view.Input);
+        _files.Place(_view);
+
         Start(_view);
     }
 
@@ -53,10 +61,14 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
     public void DidEnterBackground(UIScene scene) => _view?.Screen?.Leave();
 
     /// <summary>
-    /// The app is in front and nothing covers it.
+    /// The app is in front and nothing covers it: the player may have copied the Kenshi files meanwhile.
     /// </summary>
     [Export("sceneDidBecomeActive:")]
-    public void DidBecomeActive(UIScene scene) => _view?.Input.ChangeFocus(true);
+    public void DidBecomeActive(UIScene scene)
+    {
+        _view?.Input.ChangeFocus(true);
+        _files?.AppInFront();
+    }
 
     /// <summary>
     /// Something covers the app, or it is about to leave.
