@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using Meitou.Data.Ui;
 using Meitou.Game.Ui;
+using Meitou.Game.Ui.Hud;
 using Meitou.Simulation;
 using Meitou.Simulation.Bodies;
 using Meitou.Simulation.Movement;
@@ -20,6 +21,11 @@ sealed class TutorialPanel(PlayerInterface player)
     /// The list panel's share of the screen and a line's height in 1080p pixels (<c>Kenshi_TutorialPanel.layout</c>, <c>arrangeList</c>).
     /// </summary>
     const float TutorialListWidth = 0.130208f, TutorialListHeight = 0.462963f, TutorialLineHeight = 25;
+
+    /// <summary>
+    /// A line's width in the phone layout, in the same pixels: the list panel's at 1920 x 1080.
+    /// </summary>
+    const float TutorialLineWidth = 250;
 
     /// <summary>
     /// The advance timer of the camera, map, signs, first aid and lockpicking pages (real seconds).
@@ -141,7 +147,7 @@ sealed class TutorialPanel(PlayerInterface player)
     /// layers it is arranged with, and the language its captions are translated into.
     /// </summary>
     readonly record struct TutorialLineKey(int Id, string Title, float Width, float Height, float Y, float Scale, MyGuiLayout Layout,
-        IReadOnlyList<string> Layers, GameLanguage Language);
+        IReadOnlyList<string> Layers, GameLanguage Language, float X);
 
     /// <summary>
     /// The host's tutorial manager (null: no tutorials).
@@ -364,26 +370,30 @@ sealed class TutorialPanel(PlayerInterface player)
     }
 
     /// <summary>
-    /// The list's lines, the newest at the bottom, each with its flash while it flashes; lines made from the same things as last time are reused.
+    /// The list's lines, the newest at the bottom, each with its flash while it flashes; none under the phone layout's open panel. Lines made from the same things as last time are reused.
     /// </summary>
     void AddTutorialLines(List<UiControl> controls, IReadOnlyList<int> active)
     {
-        float scale = player.UiScale, lineHeight = MathF.Round(TutorialLineHeight * scale);
-        float width = MathF.Round(player.Width * TutorialListWidth);
-        float y = player.Height * TutorialListHeight;
+        if (player.HudComposer?.LeftPanelOpen == true) return;
+
+        var (x, y, scale) = player.MobileHud
+            ? MobileHud.NotesPlace(player, TutorialLineHeight)
+            : (0f, player.Height * TutorialListHeight, player.UiScale);
+        float lineHeight = MathF.Round(TutorialLineHeight * scale);
+        float width = MathF.Round(player.MobileHud ? TutorialLineWidth * scale : player.Width * TutorialListWidth);
         for (int k = active.Count - 1; k >= 0; k--)
         {
             int id = active[k];
             y -= lineHeight;
             var key = new TutorialLineKey(id, TutorialTexts.Title(id), width, lineHeight, y, scale, TutorialLineLayout!, player.UiResources.Layers,
-                Loc.Language);
+                Loc.Language, x);
             if (!_tutorialLines.TryGetValue(key, out var line)) line = TutorialLine(key);
 
             _tutorialLinesNext[key] = line;
             controls.AddRange(line);
             if (TutorialFlashes.TryGetValue(id, out float alpha))
             {
-                var flashBounds = new UiRect(0, y, width, lineHeight);
+                var flashBounds = new UiRect(x, y, width, lineHeight);
                 controls.Add(new($"tutorial-{id}-flash", "Widget", flashBounds, "", "", "", true, new Dictionary<string, string>(),
                     new Vector4(1, 1, 1, alpha), Pickable: false));
             }
@@ -398,7 +408,7 @@ sealed class TutorialPanel(PlayerInterface player)
     /// </summary>
     List<UiControl> TutorialLine(TutorialLineKey key)
     {
-        var (id, width, lineHeight, y) = (key.Id, key.Width, key.Height, key.Y);
+        var (id, width, lineHeight, x, y) = (key.Id, key.Width, key.Height, key.X, key.Y);
         var b = new UiBindings { TemplateScale = key.Scale };
         // The layout's root is 250 x 25 in pixels; the list sizes it to the panel's width and the scaled line height (arrangeList).
         // Its children keep their pixel margins: NameButton stretches, CloseButton (Right VStretch) stays 27 px at the right end.
@@ -414,8 +424,8 @@ sealed class TutorialPanel(PlayerInterface player)
             var control = c with
             {
                 Name = c.Name.Length > 0 ? prefix + c.Name : c.Name,
-                Bounds = c.Bounds with { Y = c.Bounds.Y + y },
-                Clip = c.Clip is { } clip ? clip with { Y = clip.Y + y } : null,
+                Bounds = c.Bounds with { X = c.Bounds.X + x, Y = c.Bounds.Y + y },
+                Clip = c.Clip is { } clip ? clip with { X = clip.X + x, Y = clip.Y + y } : null,
             };
             if (c.Name == "NameButton") control = control with { Action = "meitou:tutorial", Argument = $"open:{id}" };
             else if (c.Name == "CloseButton") control = control with { Action = "meitou:tutorial", Argument = $"close:{id}" };

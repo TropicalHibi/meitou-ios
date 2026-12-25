@@ -170,6 +170,18 @@ rule for every device. Without the option nothing changes.
   The check "Menu sizes" repeats the arithmetic.
 - The Feedback button is away while a dialog is open: it would cover the close button.
 
+### The phone layout
+
+With `--phone-screen` and Meitou's own HUD (`PlayerInterface.MobileHud`) two rails take the place of the docks, after the phone HUD of
+[udarmolota's fork](https://github.com/udarmolota/MeitouClient) (GPL-3.0). The HUD's scale is at least what makes a unit of the rails one point.
+
+- **Left** (`MobileInspector`): Esc, Shift, Save, Alt, Ctrl and X, held while a finger is on them (`MobileKeys`); Body and Stats open a panel over the
+  small card at the bottom. In build mode the last two turn the building.
+- **Right** (`MobileHud`): Menus, Orders and Ownership open a panel; Build; zoom. The floor stepper, speeds and clock are along the top.
+- One panel is open at a time, and Esc closes it. Everything keeps to `PhoneScreen.Room`. Tutorial notes stand right of the left rail.
+- With a building held, a tap elsewhere brings it there and a tap on it builds it (`BuildMode`).
+- **Verified** by drawing it on Linux with stand-in textures as on the three devices above; the PC's docks are unchanged.
+
 ## Copy
 
 Nouns for labels, verbs for buttons, title case in source (menu styles uppercase it). Numbers in

@@ -289,22 +289,28 @@ sealed class ModsPage(SettingsMenu menu)
     void DrawToolbar(int matched, int total)
     {
         DrawFilterBox();
-        menu.Canvas.Button("All", menu.Canvas.C(248, ToolbarTop, 50, 22), () => SetFilterMode(ModListFilter.All),
+        menu.Canvas.Button("All", menu.Canvas.C(FilterWidth + 8, ToolbarTop, 50, 22), () => SetFilterMode(ModListFilter.All),
             selected: _filterMode == ModListFilter.All);
-        menu.Canvas.Button("Settings", menu.Canvas.C(302, ToolbarTop, 76, 22), () => SetFilterMode(ModListFilter.WithSettings),
+        menu.Canvas.Button("Settings", menu.Canvas.C(FilterWidth + 62, ToolbarTop, 76, 22), () => SetFilterMode(ModListFilter.WithSettings),
             selected: _filterMode == ModListFilter.WithSettings);
-        menu.Canvas.Button("Issues", menu.Canvas.C(382, ToolbarTop, 64, 22), () => SetFilterMode(ModListFilter.WithIssues),
+        menu.Canvas.Button("Issues", menu.Canvas.C(FilterWidth + 142, ToolbarTop, 64, 22), () => SetFilterMode(ModListFilter.WithIssues),
             selected: _filterMode == ModListFilter.WithIssues);
 
         string sortLabel = _sort == ModListSort.LoadOrder ? "Load order" : "Name A-Z";
-        menu.Canvas.Button(sortLabel, menu.Canvas.C(454, ToolbarTop, 98, 22), ToggleSort);
+        menu.Canvas.Button(sortLabel, menu.Canvas.C(FilterWidth + 214, ToolbarTop, 98, 22), ToggleSort);
 
         string count = matched == total
             ? Loc.Plural("{1} mod", "{1} mods", total, total)
             : Loc.Tr("{1} of {2}", matched, total);
-        menu.Canvas.Text(count, menu.Canvas.C(560, ToolbarTop, menu.ContentWidth - 560 - SettingsCanvas.CardPadX, 22), 13, SettingsCanvas.MutedInk,
+        menu.Canvas.Text(count, menu.Canvas.C(FilterWidth + 320, ToolbarTop, menu.ContentWidth - FilterWidth - 320 - SettingsCanvas.CardPadX, 22), 13,
+            SettingsCanvas.MutedInk,
             "Right VCenter", translate: false);
     }
+
+    /// <summary>
+    /// The filter box's width: 240, or less where a phone's narrow window would leave the mod count no room.
+    /// </summary>
+    float FilterWidth => menu.Small ? Math.Clamp(menu.ContentWidth - 420, 120, 240) : 240;
 
     /// <summary>
     /// The mod filter text box at the toolbar's left.
@@ -312,7 +318,7 @@ sealed class ModsPage(SettingsMenu menu)
     void DrawFilterBox()
     {
         var canvas = menu.Canvas;
-        var box = _filterBounds = canvas.C(0, ToolbarTop, 240, 22);
+        var box = _filterBounds = canvas.C(0, ToolbarTop, FilterWidth, 22);
         canvas.FilterBox("mods-filter", "Filter mods", box, _filter, FilterFocused, () => PressFilter(menu.Pointer));
     }
 

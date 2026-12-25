@@ -121,6 +121,11 @@ internal sealed class MobileHud
     internal const float PanelHeader = 26f;
 
     /// <summary>
+    /// How far down the screen the tutorial notes reach, as a part of its height, and a note's height in points.
+    /// </summary>
+    const float NotesBottom = 0.36f, NoteLine = 20f;
+
+    /// <summary>
     /// The most of the screen's height build mode's plates take, so that the keys fit above them.
     /// </summary>
     const float BuildWindowShare = 0.45f;
@@ -180,6 +185,18 @@ internal sealed class MobileHud
     /// Where what sits under the top strip begins, in pixels.
     /// </summary>
     internal static float UnderStrip(PlayerInterface player, float s) => TopLine(player) + (StripHeight + Margin) * s;
+
+    /// <summary>
+    /// Where the list of tutorial notes stands, in pixels: right of the left rail and above the camera stick, its lines <see cref="NoteLine"/> points
+    /// high. It grows up from its bottom edge.
+    /// </summary>
+    internal static (float X, float Bottom, float Scale) NotesPlace(PlayerInterface player, float lineHeight)
+    {
+        var room = Room(player);
+        float rail = RailWidth * Enlarge * HudComposer.ComputeBaseScale(player, player.Width, player.Height);
+        float point = player.PhoneScreen!.Point(player.Width, player.Height);
+        return (room.X + rail + Margin * 2f * point, player.Height * NotesBottom, MathF.Max(player.UiScale, NoteLine * point / lineHeight));
+    }
 
     /// <summary>
     /// A rail's rectangle at <paramref name="x"/>, <paramref name="top"/> and its buttons' height, in pixels: <paramref name="buttons"/> of them and

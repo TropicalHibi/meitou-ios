@@ -1256,7 +1256,8 @@ sealed partial class PlayerInterface
     /// What a base was arranged from: when it changes, the base is arranged again.
     /// </summary>
     readonly record struct UiBaseKey(WorldSnapshot Snapshot, Vector2 Mouse, int Width, int Height, UiMode Mode, GameLanguage Language,
-        int Input, int Town, int? Tutorial, double Speed, bool Paused, bool Hud, bool Ctrl, bool Alt, bool ShotWithoutMenus);
+        int Input, int Town, int? Tutorial, double Speed, bool Paused, bool Hud, bool Ctrl, bool Alt, bool ShotWithoutMenus,
+        bool LeftPanel);
 
     /// <summary>
     /// Whether the pointer lay over a <see cref="UiOverlayLayer.Popup"/> mod overlay control in the last <see cref="ArrangeUi"/> frame.
@@ -1568,7 +1569,8 @@ sealed partial class PlayerInterface
     /// This frame's base key.
     /// </summary>
     UiBaseKey BaseKey(bool hud) => new(Session.CurrentSnapshot, Mouse, Width, Height, UiMode, Loc.Language, UiInput, TownPanel.ShownTown,
-        TutorialWindow.TutorialShown, Session.Simulation.Speed, Session.Simulation.IsPaused, hud, CtrlHeld, AltHeld, FeedbackPanel.ShotWithoutMenus);
+        TutorialWindow.TutorialShown, Session.Simulation.Speed, Session.Simulation.IsPaused, hud, CtrlHeld, AltHeld, FeedbackPanel.ShotWithoutMenus,
+        HudComposer?.LeftPanelOpen == true);
 
     /// <summary>
     /// The base shows something that moves on real time or with the camera: it is arranged every frame.

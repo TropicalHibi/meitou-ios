@@ -18,7 +18,7 @@ internal readonly record struct InterfaceNeeds(bool MenuOpen, bool Typing, UiRec
     public bool RightTaken { get; init; }
 
     /// <summary>
-    /// The keys drawn in the picture, which are held while a finger is on them; null for none. The same object as long as nothing changes.
+    /// The keys drawn in the picture, which are held while a finger is on them; null in a layout without such keys. The same object as long as nothing changes.
     /// </summary>
     public IReadOnlyList<ScreenKey>? Keys { get; init; }
 

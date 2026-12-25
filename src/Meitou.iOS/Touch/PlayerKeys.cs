@@ -26,6 +26,11 @@ internal sealed class PlayerKeys(PhoneInput input)
     private readonly Dictionary<InputAction, (SilkKey[] Keys, SilkButton? Button)> _held = [];
 
     /// <summary>
+    /// The modifiers held by themselves.
+    /// </summary>
+    private readonly HashSet<KeyModifiers> _modifiers = [];
+
+    /// <summary>
     /// The bindings as last read; the game's defaults until then.
     /// </summary>
     private InputBindings _bindings = new();
@@ -106,7 +111,7 @@ internal sealed class PlayerKeys(PhoneInput input)
     }
 
     /// <summary>
-    /// Lets go of what <see cref="Press"/> holds for <paramref name="action"/>.
+    /// Lets go of what <see cref="Press(InputAction, bool)"/> holds for <paramref name="action"/>.
     /// </summary>
     public void Release(InputAction action)
     {
@@ -114,6 +119,26 @@ internal sealed class PlayerKeys(PhoneInput input)
 
         if (held.Button is { } button) input.ReleaseButton(button);
         foreach (SilkKey key in held.Keys.Reverse()) input.ReleaseKey(key);
+    }
+
+    /// <summary>
+    /// Holds a modifier's key by itself. Does nothing while it is held.
+    /// </summary>
+    public void Press(KeyModifiers modifier)
+    {
+        if (!_modifiers.Add(modifier)) return;
+
+        foreach (SilkKey key in Modifiers(modifier)) input.PressKey(key);
+    }
+
+    /// <summary>
+    /// Lets go of what <see cref="Press(KeyModifiers)"/> holds.
+    /// </summary>
+    public void Release(KeyModifiers modifier)
+    {
+        if (!_modifiers.Remove(modifier)) return;
+
+        foreach (SilkKey key in Modifiers(modifier)) input.ReleaseKey(key);
     }
 
     /// <summary>
@@ -131,6 +156,7 @@ internal sealed class PlayerKeys(PhoneInput input)
     public void ReleaseAll()
     {
         foreach (InputAction action in _held.Keys.ToArray()) Release(action);
+        foreach (KeyModifiers modifier in _modifiers.ToArray()) Release(modifier);
     }
 
     /// <summary>

@@ -166,19 +166,23 @@ the game's entry point. The rules each class follows are in the interfaces' comm
 | Two-finger pinch | One notch of the wheel per 12% |
 | Two-finger drag | Orbit's button held; magnified, it moves the picture instead |
 | Stick | The four camera keys, in eight directions |
+| Cursor pad, in the stick's place | Moves a drawn pointer by twice the finger's way; a tap clicks where it is |
+| A key in the picture | Held until the finger lifts, while other fingers do the rest |
 
 - **What the game needs** (**Verified** in its code, `KitInput`, `MetalGameLoop.OnMouseMove`, `ContextMenuWindow`): its interface looks at the pointer once a
   frame, so a drag presses where the finger came down and moves from the next frame on (`PhoneInput.NextFrame`). While the camera turns it puts the pointer
   back, so only the way counts (`MovePointer`). The order menu opens after 0.2 s, on a portrait 0.25 s, and a sooner release is the quick order:
   hence the 0.3 s, which `PhoneInput.Hold` times on the game's thread, with a frame drawn after it. Lists take the wheel's sign only: hence whole notches.
 - `PlayerKeys` presses what `controls.cfg` and the saved settings bind to each action, and reads the settings again after each change.
-- Menu and Load have to be held for 0.5 s: Esc on the title screen quits the game at once. The keyboard's return key is Enter and closes it.
+- The game's [phone layout](meitou-ui.md#the-phone-layout) draws the keys of play in rails and tells the app where they are (`InterfaceNeeds.Keys`);
+  `ScreenKeys` holds them. The app adds the stick, Stop, Cursor, Right click, Magnify, Keyboard and Hide between the rails, and takes them away where
+  a panel or window opens. In the original look, which has no such keys, two rows at the top have them; there Menu and Load are held for 0.5 s.
+- The keyboard's return key is Enter and closes it.
 - Magnify enlarges the picture twice on the screen; the game draws no more pixels.
-- `TouchSettings` writes Interface scale 150% and bars that are clear of the Dynamic Island, once: `meitou.user.json.touch` beside the settings marks it.
-  Choosing a HUD layout or resetting the settings puts the bars back to the edges. After a reset, which also sets 100%, deleting the
-  mark writes both again.
+- `TouchSettings` writes the Interface scale that makes a bar's unit 0.62 points (150% on an iPhone 18 Pro, 100% on an iPad), once:
+  `meitou.user.json.touch2` beside the settings marks it. After a reset of the settings, deleting the mark writes it again.
 - **Sizes on the phone** (**Verified**, screenshots of an iPhone 18 Pro, 100%): a bar's unit is 0.41 points, the bars' text is 4 to 5 points and the main
-  menu's rows are 13 points high. The tutorial notes take the left 13% of the screen, so the stick stands beside them.
+  menu's rows are 13 points high.
 - The app passes the screen's size as `--phone-screen`, which [sizes the menus](meitou-ui.md#on-a-phone). In a menu the touch controls are hidden, but for
   Magnify and Keyboard at the side. The keyboard opens when a finger taps into a text field, and the picture moves up as far as the field needs.
 - The gestures, the stick, the keys and the settings need no UIKit, and the check "Touch" runs them.

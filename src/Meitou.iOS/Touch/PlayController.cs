@@ -28,6 +28,11 @@ internal sealed class PlayController : UIViewController
     private readonly TouchGestures _gestures;
 
     /// <summary>
+    /// The keys that the game draws in its picture.
+    /// </summary>
+    private readonly ScreenKeys _screenKeys;
+
+    /// <summary>
     /// What the game's interface needs.
     /// </summary>
     private InterfaceNeeds _needs;
@@ -69,12 +74,14 @@ internal sealed class PlayController : UIViewController
     {
         _keys = new PlayerKeys(picture.Input);
         TouchGestures gestures = _gestures = new(picture.Input, _keys, _magnifier) { Tapped = OnTap };
-        _surface = new TouchSurface(picture, gestures, _magnifier);
+        CursorPad pad = new(picture.Input, _keys);
+        _screenKeys = new ScreenKeys(_keys);
+        _surface = new TouchSurface(picture, gestures, _screenKeys, _magnifier);
         _keyboard = new GameKeyboard(picture.Input) { Closed = () => picture.BecomeFirstResponder() };
-        _controls = new TouchControls(_keys)
+        _controls = new TouchControls(_keys, pad)
         {
             Hidden = true,
-            RightClick = held => gestures.RightClick = held,
+            RightClick = held => gestures.RightClick = pad.RightClick = held,
             Magnify = ToggleMagnifier,
             Keyboard = _keyboard.Toggle,
         };
@@ -156,7 +163,8 @@ internal sealed class PlayController : UIViewController
         bool typed = before.Typing;
         _needs = needs;
         _gestures.InMenu = needs.MenuOpen;
-        _controls.ShowMenu(needs.MenuOpen);
+        _screenKeys.Show(needs.Keys ?? []);
+        _controls.Show(needs);
 
         // Without room at the side the menu has no button that shows the picture whole again.
         if (needs.MenuOpen && _magnifier.On && !_controls.HasSideRoom) ToggleMagnifier();

@@ -1,13 +1,15 @@
+using System.Numerics;
 using CoreGraphics;
 using Meitou.Game.Host.Input;
+using Meitou.Game.Ui;
 using Meitou.Localisation;
 
 namespace Meitou.Ios.Touch;
 
 /// <summary>
 /// The stick and buttons over the game, inside the screen's safe area. Touches beside them go to the picture. The pictures on the buttons are iOS's own
-/// (SF Symbols). The game's order menu keeps clear of them by constants of its own (<c>ContextMenuWindow.TouchLeft</c>), which fit an iPhone 18 Pro.
-/// Main thread.
+/// (SF Symbols). The game's phone layout has the keys of play in rails at both sides, and these stand between them; the rows at the top are for a layout
+/// without rails (the original look). Main thread.
 /// </summary>
 internal sealed class TouchControls : UIView
 {
@@ -27,14 +29,19 @@ internal sealed class TouchControls : UIView
     private const float Space = 6;
 
     /// <summary>
-    /// The width of the game's tutorial notes at the left edge, as a part of the screen's: the stick stands beside them.
+    /// The width of a rail of the game's phone layout and some space, from the safe area's edge: 59 points on an iPhone 18 Pro, 69 on an iPad.
     /// </summary>
-    private const float NotesShare = 0.135f;
+    private const float RailRoom = 76;
 
     /// <summary>
-    /// How much of the screen's height below the controls belongs to the game's bars: 0.43 with the larger interface (<see cref="TouchSettings"/>).
+    /// The height of the game's strip, or of the rows here, at the top edge.
     /// </summary>
-    private const float BarsShare = 0.45f;
+    private const float TopRoom = 62;
+
+    /// <summary>
+    /// How much of the screen's height below the stick belongs to the game's card and portraits.
+    /// </summary>
+    private const float BarsShare = 0.35f;
 
     /// <summary>
     /// The room at a side of the screen that a menu leaves free and that is wide enough for a button: beside the Dynamic Island.
@@ -62,9 +69,24 @@ internal sealed class TouchControls : UIView
     private readonly StickView _stick = new();
 
     /// <summary>
-    /// The rows of controls that the Hide controls button hides.
+    /// The cursor pad, in the stick's place while it is on.
     /// </summary>
-    private readonly UIView[] _hideable;
+    private readonly PadView _padView;
+
+    /// <summary>
+    /// What the cursor pad does.
+    /// </summary>
+    private readonly CursorPad _pad;
+
+    /// <summary>
+    /// The rows at the top, and what the Hide controls button hides of the buttons at the right.
+    /// </summary>
+    private readonly UIView[] _rows, _buttons;
+
+    /// <summary>
+    /// The buttons at the right.
+    /// </summary>
+    private readonly UIView _grid;
 
     /// <summary>
     /// The button that hides the controls and brings them back.
@@ -72,12 +94,12 @@ internal sealed class TouchControls : UIView
     private readonly UIButton _hide;
 
     /// <summary>
-    /// The Magnify button.
+    /// The Magnify button, and the one that turns the stick into the cursor pad.
     /// </summary>
-    private readonly UIButton _magnify;
+    private readonly UIButton _magnify, _cursor;
 
     /// <summary>
-    /// The Magnify and Keyboard buttons beside a menu.
+    /// The Magnify and Keyboard buttons at the screen's side, for a menu or a window.
     /// </summary>
     private readonly UIButton _menuMagnify, _menuKeyboard;
 
@@ -87,20 +109,26 @@ internal sealed class TouchControls : UIView
     private bool _collapsed;
 
     /// <summary>
-    /// A menu is open.
+    /// The cursor pad is on.
     /// </summary>
-    private bool _inMenu;
+    private bool _cursorOn;
+
+    /// <summary>
+    /// What the game's interface needs.
+    /// </summary>
+    private InterfaceNeeds _needs;
 
     /// <summary>
     /// Builds the controls.
     /// </summary>
-    public TouchControls(PlayerKeys keys)
+    public TouchControls(PlayerKeys keys, CursorPad pad)
     {
-        _keys = keys;
+        (_keys, _pad, _padView) = (keys, pad, new PadView(pad));
         StickKeys stickKeys = new(keys);
         _stick.Pushed = stickKeys.Push;
         _hide = Button("eye.slash", Loc.Tr("Hide controls"), ToggleCollapsed);
         _magnify = Button("plus.magnifyingglass", Loc.Tr("Magnify"), () => Magnify?.Invoke());
+        _cursor = Button("cursorarrow.motionlines", Loc.Tr("Cursor"), ToggleCursor);
         _menuMagnify = Button("plus.magnifyingglass", Loc.Tr("Magnify"), () => Magnify?.Invoke());
         _menuKeyboard = Button("keyboard", Loc.Tr("Keyboard"), () => Keyboard?.Invoke());
 
@@ -109,14 +137,15 @@ internal sealed class TouchControls : UIView
             Key("1.circle", Loc.Tr("Speed 1"), InputAction.Speed1), Key("2.circle", Loc.Tr("Speed 2"), InputAction.Speed2),
             Key("3.circle", Loc.Tr("Speed 3"), InputAction.Speed3));
         UIView right = Stack(UILayoutConstraintAxis.Horizontal,
-            Key("bag", Loc.Tr("Inventory"), InputAction.ToggleInventory), Key("hand.raised", Loc.Tr("Stop"), InputAction.StopMovement),
-            Key("square.and.arrow.down", Loc.Tr("Save"), InputAction.QuickSave),
+            Key("bag", Loc.Tr("Inventory"), InputAction.ToggleInventory), Key("square.and.arrow.down", Loc.Tr("Save"), InputAction.QuickSave),
             HeldKey("square.and.arrow.up", Loc.Tr("Load"), InputAction.QuickLoad));
-        UIView column = Stack(UILayoutConstraintAxis.Vertical,
-            _magnify, Button("keyboard", Loc.Tr("Keyboard"), () => Keyboard?.Invoke()), RightClickButton());
+        UIView keyboard = Button("keyboard", Loc.Tr("Keyboard"), () => Keyboard?.Invoke());
+        UIView below = Stack(UILayoutConstraintAxis.Horizontal,
+            Key("hand.raised", Loc.Tr("Stop"), InputAction.StopMovement), _cursor, RightClickButton());
 
-        _hideable = [left, right, _stick, column];
-        Place(left, right, column);
+        (_rows, _buttons) = ([left, right], [keyboard, _magnify, below]);
+        _grid = Stack(UILayoutConstraintAxis.Vertical, Stack(UILayoutConstraintAxis.Horizontal, keyboard, _magnify, _hide), below);
+        Place(left, right);
         PlaceBesideMenu();
         ShowOrHide();
     }
@@ -147,14 +176,16 @@ internal sealed class TouchControls : UIView
     public bool HasSideRoom => SafeAreaInsets.Left >= SideRoom;
 
     /// <summary>
-    /// Takes the controls away while a menu is open, which they would cover, and brings them back after it.
+    /// Takes the controls away that would cover a menu, or a panel or window the player opened over the world, and brings them back after it.
     /// </summary>
-    public void ShowMenu(bool open)
+    public void Show(InterfaceNeeds needs)
     {
-        if (open == _inMenu) return;
+        bool menu = needs.MenuOpen != _needs.MenuOpen;
+        _needs = needs;
 
-        LetGo();
-        _inMenu = open;
+        if (menu) LetGo();
+        if (needs.LeftTaken) LetGoOfStick();
+        if (needs.RightTaken) RightClick?.Invoke(false);
         ShowOrHide();
     }
 
@@ -168,19 +199,37 @@ internal sealed class TouchControls : UIView
     }
 
     /// <summary>
+    /// The cursor pad's pointer stays on the screen.
+    /// </summary>
+    public override void LayoutSubviews()
+    {
+        base.LayoutSubviews();
+        _pad.Screen = new Vector2((float)Bounds.Width, (float)Bounds.Height);
+    }
+
+    /// <summary>
     /// Lets go of everything the controls hold.
     /// </summary>
     public void LetGo()
     {
-        _stick.LetGo();
+        LetGoOfStick();
         RightClick?.Invoke(false);
         _keys.ReleaseAll();
     }
 
     /// <summary>
+    /// Lets go of the stick, or of the pad in its place.
+    /// </summary>
+    private void LetGoOfStick()
+    {
+        _stick.LetGo();
+        _pad.Cancel();
+    }
+
+    /// <summary>
     /// Only the controls take touches: what is between them belongs to the picture.
     /// </summary>
-    public override UIView? HitTest(CGPoint point, UIEvent? uievent) => base.HitTest(point, uievent) is { } hit and (UIControl or StickView) ? hit : null;
+    public override UIView? HitTest(CGPoint point, UIEvent? uievent) => base.HitTest(point, uievent) is { } hit and (UIControl or StickView or PadView) ? hit : null;
 
     #region Building
 
@@ -270,20 +319,19 @@ internal sealed class TouchControls : UIView
     };
 
     /// <summary>
-    /// Puts the rows at the top, and the stick and the column at the sides above the game's bars.
+    /// Puts the rows at the top, the stick at the left above the game's card, and the other buttons at the right under its strip.
     /// </summary>
-    private void Place(UIView left, UIView right, UIView column)
+    private void Place(UIView left, UIView right)
     {
-        foreach (UIView view in (UIView[])[left, right, column, _stick, _hide])
+        foreach (UIView view in (UIView[])[left, right, _grid, _stick, _padView])
         {
             view.TranslatesAutoresizingMaskIntoConstraints = false;
             AddSubview(view);
         }
 
         UILayoutGuide safe = SafeAreaLayoutGuide;
-        UILayoutGuide bars = new(), notes = new();
+        UILayoutGuide bars = new();
         AddLayoutGuide(bars);
-        AddLayoutGuide(notes);
         NSLayoutConstraint.ActivateConstraints(
         [
             bars.BottomAnchor.ConstraintEqualTo(BottomAnchor),
@@ -291,19 +339,19 @@ internal sealed class TouchControls : UIView
 
             left.TopAnchor.ConstraintEqualTo(safe.TopAnchor, Space),
             left.LeadingAnchor.ConstraintEqualTo(safe.LeadingAnchor),
-            _hide.TopAnchor.ConstraintEqualTo(safe.TopAnchor, Space),
-            _hide.TrailingAnchor.ConstraintEqualTo(safe.TrailingAnchor),
             right.TopAnchor.ConstraintEqualTo(safe.TopAnchor, Space),
-            right.TrailingAnchor.ConstraintEqualTo(_hide.LeadingAnchor, -Space),
+            right.TrailingAnchor.ConstraintEqualTo(safe.TrailingAnchor),
 
             _stick.WidthAnchor.ConstraintEqualTo(StickView.Side),
             _stick.HeightAnchor.ConstraintEqualTo(StickView.Side),
-            notes.LeadingAnchor.ConstraintEqualTo(LeadingAnchor),
-            notes.WidthAnchor.ConstraintEqualTo(WidthAnchor, NotesShare),
-            _stick.LeadingAnchor.ConstraintEqualTo(notes.TrailingAnchor),
+            _stick.LeadingAnchor.ConstraintEqualTo(safe.LeadingAnchor, RailRoom),
             _stick.BottomAnchor.ConstraintEqualTo(bars.TopAnchor),
-            column.TrailingAnchor.ConstraintEqualTo(safe.TrailingAnchor),
-            column.BottomAnchor.ConstraintEqualTo(bars.TopAnchor),
+            _padView.LeadingAnchor.ConstraintEqualTo(_stick.LeadingAnchor),
+            _padView.TrailingAnchor.ConstraintEqualTo(_stick.TrailingAnchor),
+            _padView.TopAnchor.ConstraintEqualTo(_stick.TopAnchor),
+            _padView.BottomAnchor.ConstraintEqualTo(_stick.BottomAnchor),
+            _grid.TrailingAnchor.ConstraintEqualTo(safe.TrailingAnchor, -RailRoom),
+            _grid.TopAnchor.ConstraintEqualTo(safe.TopAnchor, TopRoom),
         ]);
     }
 
@@ -321,17 +369,36 @@ internal sealed class TouchControls : UIView
     }
 
     /// <summary>
-    /// Shows the controls for the world, or the two beside a menu where there is room.
+    /// Turns the stick into the cursor pad, or back.
     /// </summary>
-    private void ShowOrHide()
+    private void ToggleCursor()
     {
-        foreach (UIView view in _hideable) view.Hidden = _collapsed || _inMenu;
-        _hide.Hidden = _inMenu;
-        _menuMagnify.Hidden = _menuKeyboard.Hidden = !_inMenu || !HasSideRoom;
+        LetGoOfStick();
+        _cursorOn = !_cursorOn;
+        if (_cursorOn) _pad.Show();
+        else _pad.Hide();
+
+        _cursor.TintColor = _cursorOn ? UIColor.SystemYellow : UIColor.White;
+        ShowOrHide();
     }
 
     /// <summary>
-    /// Puts the two buttons beside a menu at the left edge, over and under the Dynamic Island.
+    /// Shows the controls that cover nothing the player opened, or the two at the screen's side where there is room.
+    /// </summary>
+    private void ShowOrHide()
+    {
+        bool menu = _needs.MenuOpen, noStick = _collapsed || menu || _needs.LeftTaken, noButtons = menu || _needs.RightTaken;
+        foreach (UIView view in _rows) view.Hidden = _collapsed || menu || _needs.Keys is not null;
+        foreach (UIView view in _buttons) view.Hidden = _collapsed;
+
+        _grid.Hidden = noButtons;
+        _stick.Hidden = noStick || _cursorOn;
+        _padView.Hidden = noStick || !_cursorOn;
+        _menuMagnify.Hidden = _menuKeyboard.Hidden = !noButtons || !HasSideRoom;
+    }
+
+    /// <summary>
+    /// Puts the two buttons for a menu or a window at the left edge, over and under the Dynamic Island.
     /// </summary>
     private void PlaceBesideMenu()
     {

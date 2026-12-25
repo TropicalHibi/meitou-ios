@@ -36,6 +36,8 @@ internal static class TouchChecks
 
         StickMovesTheCamera();
         ButtonsFollowThePlayersKeys(made, settings);
+        ScreenKeysAreHeld();
+        CursorPadMovesAndClicks();
         log.Write("  stick and keys");
 
         InterfaceIsMadeLargerOnce(settings);
@@ -349,6 +351,67 @@ internal static class TouchChecks
         File.Delete(settings);
     }
 
+    /// <summary>
+    /// A finger holds a key drawn in the picture until it lifts, the last finger lifts, or the key goes away.
+    /// </summary>
+    private static void ScreenKeysAreHeld()
+    {
+        (PhoneInput input, List<string> seen) = InputChecks.Recorded();
+        ScreenKey shift = new(new UiRect(0, 0, 0.1f, 0.1f), null, KeyModifiers.Shift), save = new(new UiRect(0, 0.1f, 0.1f, 0.1f), InputAction.QuickSave, 0);
+        ScreenKeys keys = new(new PlayerKeys(input));
+        keys.Show([shift, save]);
+
+        EngineChecks.Require(!keys.Begin(1, new Vector2(0.5f, 0.05f)) && !keys.End(1), "A finger beside the keys counts as one on a key.");
+        EngineChecks.Require(keys.Begin(1, new Vector2(0.05f, 0.05f)), "A finger on Shift does not count.");
+        keys.Begin(2, new Vector2(0.05f, 0.05f));
+        keys.Begin(3, new Vector2(0.05f, 0.15f));
+        keys.End(3);
+        keys.End(1);
+        input.RaiseEvents();
+        InputChecks.Expect(seen, "ShiftLeft down held, F5 down held, F5 up free");
+
+        // The key moved on the screen, and then went away.
+        keys.Show([shift with { Part = new UiRect(0.5f, 0, 0.1f, 0.1f) }]);
+        input.RaiseEvents();
+        InputChecks.Expect(seen, "");
+        keys.Show([]);
+        input.RaiseEvents();
+        InputChecks.Expect(seen, "ShiftLeft up free");
+    }
+
+    /// <summary>
+    /// The pad moves the pointer from the middle by twice the finger's way, inside the screen, and a tap on it clicks there. A finger on the picture takes
+    /// the drawn pointer away.
+    /// </summary>
+    private static void CursorPadMovesAndClicks()
+    {
+        (PhoneInput input, List<string> seen) = InputChecks.Recorded();
+        CursorPad pad = new(input, new PlayerKeys(input)) { Screen = new Vector2(800, 400) };
+        pad.Show();
+        pad.Begin(new Vector2(50, 50), 0);
+        pad.Move(new Vector2(60, 50));
+        pad.Move(new Vector2(70, 45));
+        pad.End(0.1);
+        pad.Begin(new Vector2(50, 50), 1);
+        pad.Move(new Vector2(53, 50));
+        pad.End(1.1);
+        input.RaiseEvents();
+        InputChecks.Expect(seen, "moved 400 200, moved 420 190, Left down 420 190, Left up 420 190");
+        EngineChecks.Require(input.PointerKind == PointerKind.Drawn, "The pad's pointer is not drawn.");
+
+        pad.RightClick = true;
+        pad.Begin(new Vector2(50, 50), 2);
+        pad.End(2.1);
+        pad.Begin(new Vector2(50, 50), 3);
+        pad.Move(new Vector2(100, 50));
+        pad.Move(new Vector2(900, 50));
+        pad.End(4);
+        input.PlacePointer(new Vector2(10, 20));
+        input.RaiseEvents();
+        InputChecks.Expect(seen, "Right down 420 190, Right up 420 190, moved 800 190, placed 10 20");
+        EngineChecks.Require(input.PointerKind == PointerKind.None, "The pointer is still drawn after a finger pointed.");
+    }
+
     #endregion
 
     /// <summary>
@@ -357,35 +420,22 @@ internal static class TouchChecks
     private static void InterfaceIsMadeLargerOnce(string settings)
     {
         HudRoom room = new(874, 402, 62, 21);
+        File.WriteAllText(settings + ".touch", "");
+        UserConfig first = UserConfig.LoadFrom(settings, []);
+        first.HudLayout = new HudLayoutConfig();
+        first.Save();
         EngineChecks.Require(TouchSettings.WriteOnce(settings, room), "The larger interface was not written.");
 
         UserConfig written = UserConfig.LoadFrom(settings, []);
-        HudDockPlacement inspector = written.HudLayout!.GetOrCreate(HudLayoutConfig.LeftInspectorId);
-        UiEdges edges = new(inspector, written.InterfaceScale);
         EngineChecks.Require(written.InterfaceScale == 1.5f, "The interface scale is " + written.InterfaceScale + ".");
-        EngineChecks.Require(edges is { Left: >= 62 and < 66, Bottom: >= 21 and < 25 }, "The left bar is at " + edges + " points from the edges.");
+        EngineChecks.Require(written.HudLayout is null, "The first version's places of the bars are still in the settings.");
 
         written.InterfaceScale = 1;
+        written.HudLayout = new HudLayoutConfig();
         written.Save();
         EngineChecks.Require(!TouchSettings.WriteOnce(settings, room), "The larger interface was written again.");
-        EngineChecks.Require(UserConfig.LoadFrom(settings, []).InterfaceScale == 1, "The player's interface scale was replaced.");
-    }
-
-    /// <summary>
-    /// How far a bar at the lower left is from the screen's edges, in points, on the iPhone 18 Pro's screen.
-    /// </summary>
-    private readonly record struct UiEdges(float Left, float Bottom)
-    {
-        /// <summary>
-        /// Asks the bar's own placement, at the scale that <c>HudComposer</c> works out for 2622 x 1206 pixels.
-        /// </summary>
-        public UiEdges(HudDockPlacement bar, float interfaceScale)
-            : this(0, 0)
-        {
-            const int width = 2622, height = 1206, pixelsPerPoint = 3;
-            var at = bar.ResolveRect(width, height, InspectorDock.LogicalWidth, InspectorDock.LogicalHeight, height / 1080f * 1.11f * interfaceScale);
-            (Left, Bottom) = (at.X / pixelsPerPoint, (height - at.Y - at.Height) / pixelsPerPoint);
-        }
+        written = UserConfig.LoadFrom(settings, []);
+        EngineChecks.Require(written is { InterfaceScale: 1, HudLayout: not null }, "What the player chose was replaced.");
     }
 
     /// <summary>

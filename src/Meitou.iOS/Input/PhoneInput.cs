@@ -95,9 +95,9 @@ internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> wri
     public Vector2? EdgePointer => null;
 
     /// <summary>
-    /// None: a finger points.
+    /// None while a finger points; the game draws the pointer once the cursor pad has moved it.
     /// </summary>
-    public PointerKind PointerKind => PointerKind.None;
+    public PointerKind PointerKind { get; private set; } = PointerKind.None;
 
     /// <inheritdoc/>
     public string? Clipboard
@@ -148,9 +148,25 @@ internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> wri
     /// </summary>
     public void MovePointerTo(Vector2 at) => _posted.Enqueue(() =>
     {
-        Pointer = at;
+        (Pointer, PointerKind) = (at, PointerKind.None);
         PointerMoved?.Invoke(at);
     });
+
+    /// <summary>
+    /// The cursor pad moves the pointer by a distance in points, from where it is by then or else from the middle, and as far as the edges of a
+    /// <paramref name="screen"/> of that size. It is drawn from then on, until a finger points.
+    /// </summary>
+    public void MoveCursor(Vector2 distance, Vector2 screen) => _posted.Enqueue(() =>
+    {
+        Vector2 at = Vector2.Clamp((Pointer ?? screen / 2) + distance, Vector2.Zero, screen);
+        (Pointer, PointerKind) = (at, PointerKind.Drawn);
+        PointerMoved?.Invoke(at);
+    });
+
+    /// <summary>
+    /// The pointer is no longer drawn, and stays where it is.
+    /// </summary>
+    public void HideCursor() => _posted.Enqueue(() => PointerKind = PointerKind.None);
 
     /// <summary>
     /// A finger points at a position in points, without the way from where the pointer was.
@@ -185,6 +201,15 @@ internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> wri
     public void Tap(Vector2 at, SilkButton button = SilkButton.Left) => _posted.Enqueue(() =>
     {
         RaisePlaced(at);
+        RaiseButtonDown(button);
+        RaiseButtonUp(button);
+    });
+
+    /// <summary>
+    /// A click where the pointer is.
+    /// </summary>
+    public void Click(SilkButton button) => _posted.Enqueue(() =>
+    {
         RaiseButtonDown(button);
         RaiseButtonUp(button);
     });
@@ -271,7 +296,7 @@ internal sealed class PhoneInput(Func<string?> readClipboard, Action<string> wri
     /// </summary>
     private void RaisePlaced(Vector2 at)
     {
-        Pointer = at;
+        (Pointer, PointerKind) = (at, PointerKind.None);
         PointerPlaced?.Invoke(at);
     }
 

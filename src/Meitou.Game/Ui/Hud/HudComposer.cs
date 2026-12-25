@@ -830,6 +830,11 @@ internal sealed class HudComposer : IDisposable
     bool PanelsShown => _lastPlayer is { MobileHud: true, ModalOpen: false } player && !DocksHidden(player);
 
     /// <summary>
+    /// Whether the phone layout's Body or Stats panel covers the left of the screen.
+    /// </summary>
+    internal bool LeftPanelOpen => PanelsShown && _mobileLeft.PanelOpen;
+
+    /// <summary>
     /// What <paramref name="player"/>'s interface needs from controls on the screen while the world is played: the keys drawn, and which half of the
     /// picture a panel, a window or the right-click menu takes.
     /// </summary>
@@ -839,9 +844,9 @@ internal sealed class HudComposer : IDisposable
             || player.Exchange.ActiveExchange is not null;
         return needs with
         {
-            LeftTaken = both || PanelsShown && _mobileLeft.PanelOpen,
+            LeftTaken = both || LeftPanelOpen,
             RightTaken = both || PanelsShown && _mobile.PanelOpen,
-            Keys = _keys.Shown,
+            Keys = !player.MobileHud ? null : HardHidden(player) ? [] : _keys.Shown,
         };
     }
 
@@ -1269,7 +1274,7 @@ internal sealed class HudComposer : IDisposable
     /// <see cref="ComputeBaseScale(int, int, float)"/> with the player's Interface scale; in the phone layout never smaller than
     /// <see cref="MobileHud.LeastScale"/>.
     /// </summary>
-    static float ComputeBaseScale(PlayerInterface player, int width, int height)
+    internal static float ComputeBaseScale(PlayerInterface player, int width, int height)
     {
         float scale = ComputeBaseScale(width, height, player.InterfaceScale);
         return player is { MobileHud: true, PhoneScreen: { } phone } ? MathF.Max(scale, MobileHud.LeastScale(phone.Point(width, height))) : scale;
