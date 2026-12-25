@@ -34,6 +34,11 @@ sealed record ChatEntry(ChatChannel? Channel, string Sender, string SenderTag, s
     public bool IsServer { get; init; }
 
     /// <summary>
+    /// Whether this line was sent by this player's own seat (not the server and matching the seat's name).
+    /// </summary>
+    public bool IsOwn { get; init; }
+
+    /// <summary>
     /// Whether the sender shouted the line (prefixed with <c>#</c>): drawn larger, bold and all caps in the Meitou UI.
     /// </summary>
     public bool IsShout { get; init; }
@@ -379,35 +384,47 @@ sealed class ChatLog(Action<string> announce)
             return;
         }
 
-        // The server's own line (its operator's announcement) has no tag, which no player's has: it is named here and cannot be ignored.
+        string? ownName = ChatPings.OwnName(connection);
+        bool own = line.SenderTag.Length > 0 && line.Sender == ownName;
+
+        // This player's quick command back as chat means the server keeps its quick pair off.
+        if (own && HubChat.IsQuickCommand(line.Text, out var command)) Unask(command);
+        if (line.SenderTag.Length > 0 && _ignored.ContainsKey(line.SenderTag)) return;
+
+        string[] names = [.. ChatPings.HeldSeats(connection).Select(static s => s.Name)];
+        var entry = Delivered(line, names, ownName, own);
+
+        Add(entry);
+        if (arrival.Epoch == _speechEpoch && entry.IsServer && line.IsAnnouncement) announce(entry.Text);
+
+        if (line.Speaker.IsNone || arrival.Epoch != _speechEpoch) return;
+
+        _speech.RemoveAll(item => item.Bubble.Speaker == line.Speaker);
+        _speech.Add((new SpeechBubble(line.Speaker, entry.Text, Large: entry.IsShout), entry));
+    }
+
+    /// <summary>
+    /// Interpret a delivered line for a player or the server dashboard, which has no seat of its own.
+    /// </summary>
+    internal static ChatEntry Delivered(ChatLine line, IReadOnlyCollection<string> names, string? ownName = null, bool own = false)
+    {
+        // Only the server's own announcements have no sender tag.
         bool server = line.SenderTag.Length == 0;
-
-        // This player's quick command back as chat text means the server keeps its quick pair off, so nothing answers it.
-        if (!server && HubChat.IsQuickCommand(line.Text, out var command) && line.Sender == ChatPings.OwnName(connection))
-            Unask(command);
-        if (!server && _ignored.ContainsKey(line.SenderTag)) return;
-
         string sender = server ? Loc.Tr("Server") : line.Sender;
         bool shout = TryShout(line.Text, out string shouted) && !server;
         string text = shout ? shouted : line.Text;
-        var mentions = MentionsOf(line, text, server, connection);
-        var entry = new ChatEntry(line.Channel, sender, line.SenderTag, text, Stopwatch.GetTimestamp())
+        var mentions = MentionsOf(text, ownName, own, names);
+        return new ChatEntry(line.Channel, sender, line.SenderTag, text, Stopwatch.GetTimestamp())
         {
             IsAdmin = line.IsAdmin,
             HasMeitou = line.HasMeitou,
             IsServer = server,
+            IsOwn = own,
             IsShout = shout,
             Mentions = mentions,
             CustomChannelId = line.CustomChannelId,
             CustomChannelName = line.CustomChannelName,
         };
-        Add(entry);
-        if (arrival.Epoch == _speechEpoch && server && line.IsAnnouncement) announce(text);
-
-        if (line.Speaker.IsNone || arrival.Epoch != _speechEpoch) return;
-
-        _speech.RemoveAll(item => item.Bubble.Speaker == line.Speaker);
-        _speech.Add((new SpeechBubble(line.Speaker, text, Large: shout), entry));
     }
 
     /// <summary>
@@ -431,15 +448,11 @@ sealed class ChatLog(Action<string> announce)
     }
 
     /// <summary>
-    /// The mentions of <paramref name="connection"/>'s held seats in <paramref name="text"/> of <paramref name="line"/>, one of this player's seat
-    /// its own unless the line is this player's (not the <paramref name="server"/>'s line and sent by that name), and the shared places in it, in
-    /// order.
+    /// Mentions of held seats and shared places in display order.
     /// </summary>
-    static IReadOnlyList<ChatMention> MentionsOf(ChatLine line, string text, bool server, ReplicaConnection connection)
+    static IReadOnlyList<ChatMention> MentionsOf(string text, string? ownName, bool ownLine, IReadOnlyCollection<string> names)
     {
-        string? ownName = ChatPings.OwnName(connection);
-        string[] names = [.. ChatPings.HeldSeats(connection).Select(static s => s.Name)];
-        var mentions = ChatPings.FindAll(text, names, ownName, ownLine: !server && line.Sender == ownName);
+        var mentions = ChatPings.FindAll(text, names, ownName, ownLine);
         return [.. mentions.Concat(ChatLocation.FindAll(text)).OrderBy(static m => m.Start)];
     }
 

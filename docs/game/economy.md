@@ -74,8 +74,8 @@ money-item branches are scoped in the expressions/field tables and undecoded que
 
 (**Observed**, `FUN_14070d290`; its five callers are the one-unit move `FUN_140713d20`, the trade window `FUN_140715560` and `FUN_140712250`, `FUN_140712490`, `FUN_1407139a0`.)
 An item may move between two inventories of different owners only within an X/Z distance of the owners' positions; a failure is result 1, "Out of trading range.",
-with the sound `gui_notrade` (`FUN_14070f7e0`). The limit is 1000 unless a flag is set: the caller's flag (the one-unit move sets it when the target is a building's
-inventory, `uses_building_category`), or an owner of type 1 whose +0x2f8 is 2, or of type 0x5b whose +0xc0 object has +0x2f8 = 2, or the source owner's +0x78 object passing
+with the sound `gui_notrade` (`FUN_14070f7e0`). The limit is 1000 unless a flag is set: the caller's flag (`FUN_140713d20` and `FUN_140715560` pass the stealing test
+`FUN_140711740`, **Verified**; [carry-loot](carry-loot.md#stolen-ownership)), or an owner of type 1 whose +0x2f8 is 2, or of type 0x5b whose +0xc0 object has +0x2f8 = 2, or the source owner's +0x78 object passing
 its slot +0x260 (the source's current town, Town slot 0x260 `FUN_140926fc0`, **Verified**: false when the town's faction is the player's or an ally,
 relation 50 or more (`FUN_1406b2630`); else, for a public town (slot 0x298, Town `+0x380`) not hostile (relation above -30, `FUN_1406b26d0`), true only
 for a prison (Town `+0xd8` 7); any other town true). Flagged: the owners must not be enemies (faction test) and must be on the same floor, and the limit is 60, or the source owner's bounds radius + 40
@@ -83,7 +83,8 @@ when the source is a building (class 0). The limits are stored squared (1e6, 360
 of the player's the limit is 1000 unless the character is imprisoned or the source stands in such a town. Meitou (`ProductionSystem.Near`, #1361): 1000
 X/Z then; flagged, 40 from the footprint or 60 from the position, an engine reading of the same place, floor and 60 / bounds radius + 40. Between two player
 characters' windows, by right click (`QuickMoves`) or drag (`HeldItems.Reached`), `ItemMoveReach.CharactersNear`: 1000 X/Z, 60 when either is imprisoned or the
-source stands in such a town (#1378). Same owner: always allowed. A carried, unconscious squad member trades through its own window (**Observed** in the original 1.0.68, plain game, 2026-11-13: Zepp carries the unconscious Beep into a
+source stands in such a town (#1378). Between an open loot and a character other than the one who opened it, by right click (`CarrySystem.LootNear`) or drag
+(`CarrySystem.DragNear`): the same, and 60 when the move is stealing, as for another faction's body (#3626). Same owner: always allowed. A carried, unconscious squad member trades through its own window (**Observed** in the original 1.0.68, plain game, 2026-11-13: Zepp carries the unconscious Beep into a
 bar and trades with the barman; Beep's portrait clicked during the trade shows Beep's window beside the trader's, an item dragged from it to the trader sells for 27 and
 dragged back buys for 27). Meitou: an open trade passes to a knocked-out player character within 1000 whose window is used and stays with them, so stock dragged
 or right-clicked into that window is bought and their goods sell (`TradeSystem.Trades`, `Parties`; `HeldItems.KeepHeld` keeps a stock lift for them); opening a trade
@@ -605,6 +606,12 @@ arrested, attacking them is still no crime, and the turn-in line is still offere
   (non-`+0x40` player faction), the prisoner says `EV_UNLOCK_MY_CAGE_OR_SHACKLES`. In those two cases the prisoner gets 133
   `GET_OUT_OF_CAGE_LEGIT` (queue cleared; **Verified**, disassembly of the call), which finds the hold cleared by the release that follows and does nothing ([locks](locks.md#cages-and-beds); so the release writes
   no escaped flag, **Verified**). Meitou `LockSystem.FreeBy` does the mark and both events for the Set Free walk and the goal-211 rounds alike (the mark is set for every prisoner, a kidnapped one included, **Verified** `FUN_1403570a0`: byte `+0xea` set with no test; the status update clears it outside towns). Always: the restraint is freed; "{1} has been released from prison." for a player-faction prisoner of status type 0 (not a slave, `FUN_1405c8aa0`; **Verified**). Only this task posts it: bail, trade, recruiting and liberators do not (Meitou `FixtureRegistry.Release` with `jailer`).
+  **Verified** (1.0.68, `FUN_1403570a0`, `FUN_140859680`, `FUN_140852350`): release grants no access pass. The trespass rules in 11.2
+  still apply to a freed character inside a locked home. **Observed** on a Meitou server in Heng after midnight: the same officer gave event 46
+  and then event 17 to the released player 29 ticks later.
+  Meitou **Release outside locked jails** (`FixJailExit`, on by default): on release by the jail's booking faction or bail,
+  a non-slave player character steps outside the first door of an NPC jail if the residents consider it locked or all doors block paths.
+  The ordinary cage exit applies if the door has no geometry or no landing is found. Locks and access rules are unchanged.
 - **Bail** (dialogue action 43 `CHOOSE_PRISONER_BAIL` opens `CharacterTrading_PrisonerBailout` `FUN_1406ab890`, "Pay Bounty", **Observed**): the list
   is the living occupants of `BF_CAGE` furniture in the speaker's home town's buildings that are player-faction, or not hostile to
   the speaker under further tests (`FUN_1405995d0`, `FUN_140599590`, `FUN_14059a920 < 36`; Meitou `ArrestSystem.BailOffers` matches the cage building's town site, no radius: Rebirth's police station is ~1300 from the town centre, #1966). Price `2 * bounty` with a zero faction,
@@ -920,6 +927,7 @@ Roll convention: a `rand()` draw in [0, 1) against the chance p; the thief gets 
   effective leader; **Verified** decompile), so the leader witnessing it takes the thief as its threat and its squad mates say event 8; no roll, thievery XP 20 (generic entry with amount 20) once the item is in the bag. Meitou: the steal roll (`CrimeSystem.Steal`) and `StolePickUp`; a building of no owner faction books nothing
   (the original sets the crime with a null faction, which no witness cares about). Meitou fix "Pick-up thefts from the owner" (on by default,
   `World.PickUpTheftFix`): the Theft is against the item's owner faction with its owner character (the stolen mark's) as the victim; off, as above.
+  **Meitou** (`PickUps`, either setting): picking up goods already marked stolen from that faction still incurs the theft but grants no further XP.
 - **Smuggling check** (`FUN_140794e80(trader, out, item)`, **Observed**; Meitou builds the refusal and event 8, `TradeSystem.Smuggling`, and the held item's prompt in `TradeWindows.AddFencePrompt`, not the smuggler's answer): for a trader of a non-player faction with a town, the item is illegal when the culture of the **town's faction**
   (`Faction+0x90`, not the town's own culture) lists it (Meitou: `TradeSystem.IsIllegal`, so never at a code mod's faction shop). A trader that does not buy illegal goods (`+0xed` clear) refuses an illegal item: result 0, shown as "Attempted smuggling!" (code 0xf), with event 8 when the squad
   does not buy stolen goods or the owner belongs to that squad (`FUN_140792830`). Neither sale path sets a pending crime on this refusal

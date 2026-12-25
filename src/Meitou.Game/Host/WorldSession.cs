@@ -114,7 +114,9 @@ public sealed class WorldSession : ClientSession
         next.FormationDrag = World.FormationDrag;
         next.SquadFormations = World.SquadFormations;
         WorldSwitch.CopyAll(World, next);
+        next.GroundItems.Limit = World.GroundItems.Limit;
         next.ActionLog = World.ActionLog;
+        next.Economy = World.Economy;
         next.Terrain.Ground = World.Terrain.Ground;   // the host's heightmap, which moves the characters standing on patched ground
         try
         {
@@ -324,6 +326,13 @@ public sealed class WorldSession : ClientSession
     {
         get => World.SquadFormations;
         set => World.SquadFormations = value;
+    }
+
+    /// <inheritdoc/>
+    public override bool VoiceMuted
+    {
+        get => World.Player.VoiceMuted;
+        set => World.Player.VoiceMuted = value;
     }
 
     // The next four are held by the session and handed to the world at each tick's start (TakeViewInputs).

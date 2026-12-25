@@ -369,8 +369,53 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
     /// </summary>
     public void Inputs(World world, IReadOnlyList<SimCommand> commands)
     {
-        foreach (var command in commands)
-            Apply(world, command);
+        foreach (var command in commands) Apply(world, command);
+    }
+
+    /// <summary>
+    /// Remove at most one abandoned ruin each second, children first. Wall removal also takes its pieces, so scan before mutating.
+    /// </summary>
+    internal void CheckExpiry(World world, long now)
+    {
+        List<BuildSite>? expired = null;
+        HashSet<string>? parents = null;
+        bool ruinSelected = false;
+        foreach (var site in world.Buildings.All)
+        {
+            long deadline = SiteLifetime.Deadline(world, site, now, out bool abandoned);
+            if (deadline != site.ExpiryUnixSeconds)
+            {
+                site.ExpiryUnixSeconds = deadline;
+                world.Buildings.Touch();
+            }
+
+            if (deadline <= 0 || deadline > now || abandoned && ruinSelected) continue;
+            if (Occupied(world, site) || RentalRefusal(world, site.Id) is not null) continue;
+            parents ??= world.Buildings.All
+                .Select(child => child.Container)
+                .OfType<string>()
+                .ToHashSet(StringComparer.Ordinal);
+            if (parents.Contains(site.Id)) continue;
+
+            (expired ??= []).Add(site);
+            ruinSelected |= abandoned;
+        }
+
+        if (expired is null) return;
+
+        foreach (var site in expired)
+            if (world.Buildings.Find(site.Id) == site) Remove(world, site);
+    }
+
+    /// <summary>
+    /// An expired bed waits for its last occupant to get up, including a sleeper held offline.
+    /// </summary>
+    static bool Occupied(World world, BuildSite site)
+    {
+        foreach (var fixture in world.Fixtures.OfBuilding(site.Id))
+            if (Locks.FixtureRegistry.HeldCount(world.Characters, fixture) > 0) return true;
+
+        return false;
     }
 
     /// <summary>
@@ -522,8 +567,7 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
     {
         if (!IsWall(site)) return;
         site.WallParent = null;
-        foreach (var c in reg.All)
-            if (c.WallParent == site.Id) c.WallParent = null;
+        foreach (var c in reg.PiecesOf(site.Id)) c.WallParent = null;
         AttachWalls(reg, Data, reg.All.ToList());
     }
 
@@ -707,14 +751,14 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
 
             if (reassessed is null)
             {
-                TownRefit.Reassess(world, town, this);
+                TownRefit.Reassess(world, town, town.Owner, this);
                 if (placed.Count == 1) break;
 
                 reassessed = [town.Number];
             }
             else if (reassessed.Add(town.Number))
             {
-                TownRefit.Reassess(world, town, this);
+                TownRefit.Reassess(world, town, town.Owner, this);
             }
         }
     }
@@ -990,7 +1034,7 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
 
         if (IsWallBuilding(site))
         {
-            foreach (var piece in world.Buildings.All.Where(c => c.WallParent == site.Id).ToList())
+            foreach (var piece in world.Buildings.PiecesOf(site.Id))
             {
                 if (UpgradeTarget(world, piece) is { } pieceTarget) Swap(world, piece, pieceTarget, UpgradeProgressCap, upgrade: true);
             }
@@ -1586,7 +1630,7 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
     /// Reassesses a player town the placement or dismantle touched (<c>FUN_14054d080</c>, <b>Observed</b>, <see cref="TownRefit"/>): refits it, then
     /// refits every other player-faction town (removing an empty one), then merges the first overlapping town into the larger one.
     /// </summary>
-    public static void ReassessTown(World world, PlayerTown town) => TownRefit.Reassess(world, town, world.SystemOf<ConstructionSystem>());
+    public static void ReassessTown(World world, PlayerTown town) => TownRefit.Reassess(world, town, town.Owner, world.SystemOf<ConstructionSystem>());
 
     /// <summary>
     /// The building function key of a BUILDING record as the original's constructors give it (<b>Verified</b>, <c>FUN_14055ca90</c>,
@@ -1640,9 +1684,19 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
     {
         var reg = world.Buildings;
         if (IsWall(site))
-            foreach (var child in reg.All.Where(s => s.WallParent == site.Id).ToList()) reg.Remove(child);
+        {
+            foreach (var child in reg.PiecesOf(site.Id))
+            {
+                world.Players.Reclaims.ForgetDeed(child.Id);
+                world.Players.Exchange.ForgetSite(child);
+                reg.Remove(child);
+            }
+        }
+
+        world.Players.Reclaims.ForgetDeed(site.Id);
+        world.Players.Exchange.ForgetSite(site);
         reg.Remove(site);
-        if (!site.TownBuilt) TownRefit.Reassess(world, TownLookup.PlayerTownOf(world, site), this);
+        if (!site.TownBuilt) TownRefit.Reassess(world, TownLookup.PlayerTownOf(world, site), site.Owner, this);
         _sweep = true;
     }
 
@@ -1742,9 +1796,8 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
     {
         if (!IsWall(parent)) return;
         var reg = world.Buildings;
-        foreach (var c in reg.All)
+        foreach (var c in reg.PiecesOf(parent.Id))
         {
-            if (c.WallParent != parent.Id) continue;
             c.Progress = Share(parent, c);
             if (c.Complete == parent.Complete) continue;
             c.Complete = parent.Complete;
@@ -2331,6 +2384,9 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
     /// </summary>
     void Finish(World world, BuildSite site)
     {
+        if (!site.Upgrading && !site.Ruined && !site.TownBuilt && !FreeBuild(world, site) && site.Target > 0)
+            world.Economy?.Built(world, site);
+
         site.Progress = site.Target;
         site.Complete = true;
         site.Destroyed = false;
@@ -2364,14 +2420,13 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
         site.Destroyed = false;
         if (site.LevelPlacement is not null) world.Fixtures.RestoreTownShell(world, site);
         SyncChildren(world, site);
-        foreach (var c in world.Buildings.All)
+        foreach (var c in world.Buildings.PiecesOf(site.Id))
         {
-            if (c.WallParent == site.Id && c.Destroyed)
-            {
-                c.Destroyed = c.Ruined = false;
-                c.Complete = site.Complete;
-                c.Progress = Share(site, c);
-            }
+            if (!c.Destroyed) continue;
+
+            c.Destroyed = c.Ruined = false;
+            c.Complete = site.Complete;
+            c.Progress = Share(site, c);
         }
     }
 
@@ -3075,8 +3130,7 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
         if (cold.Stats is { } stats && cold.Race is { } race) _xp.Engineering(stats, race, world.FrameSeconds(dt));
         if (site.Progress > 0) return;
         Refund(world, site);
-        foreach (var c in world.Buildings.All)
-            if (c.WallParent == site.Id) Refund(world, c);   // nothing unless a save from before the link gave it materials
+        foreach (var c in world.Buildings.PiecesOf(site.Id)) Refund(world, c);   // nothing unless a save from before the link gave it materials
         world.EmitSound(SoundKind.DismantleDone, slot, world.Characters.Next[slot].Position);
         DestroyMountedTurrets(world, site);
         Remove(world, site);
@@ -3182,8 +3236,7 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
         site.Dismantling = true;
         SetBroken(world, site, true);
         Refund(world, site);
-        foreach (var c in reg.All)
-            if (c.WallParent == site.Id) Refund(world, c);
+        foreach (var c in reg.PiecesOf(site.Id)) Refund(world, c);
         Remove(world, site);
         reg.Touch();
     }
@@ -3312,13 +3365,13 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
                 WeighSite(world, slot, cold, site, ref sources, ref search);
             }
 
-            WeighDoors(world, cold, site.Id, ref search);
+            WeighDoors(world, cold, world.Fixtures.DoorsOf(site), ref search);
         }
 
         // The town houses the faction owns are its buildings too; one that is a site was weighed above.
         foreach (var house in world.Fixtures.OwnedPropertyKeys(owner))
         {
-            if (reg.Find(house) is null) WeighDoors(world, cold, house, ref search);
+            if (reg.Find(house) is null) WeighDoors(world, cold, world.Fixtures.OfBuilding(house), ref search);
         }
 
         // In multiplayer, tactical allies (permanent treaty allies and coalition mates) may also repair each other's gates, doors and damaged
@@ -3337,12 +3390,12 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
                         || TownLookup.MemberTown(world, site) is { } allyTown && world.Players.MayBuildInTown(world, allyTown, owner);
                     if (canBuildSite && site.NeedsWork && EngineerCandidate(world, cold, site))
                         WeighSite(world, slot, cold, site, ref sources, ref search);
-                    WeighDoors(world, cold, site.Id, ref search);
+                    WeighDoors(world, cold, world.Fixtures.DoorsOf(site), ref search);
                 }
 
                 foreach (var house in world.Fixtures.OwnedPropertyKeys(other.Index))
                 {
-                    if (reg.Find(house) is null) WeighDoors(world, cold, house, ref search);
+                    if (reg.Find(house) is null) WeighDoors(world, cold, world.Fixtures.OfBuilding(house), ref search);
                 }
             }
         }
@@ -3374,15 +3427,16 @@ public sealed class ConstructionSystem : ITickSystem, ITaskOwner, ITaskHandler, 
     }
 
     /// <summary>
-    /// Weighs a building's doors that need work (<see cref="DoorNeedsWork"/>) and are not ignored as unreachable, each at its leaf. A door is a
+    /// Weighs the doors among a building's <paramref name="fixtures"/> that need work (<see cref="DoorNeedsWork"/>) and are not ignored as unreachable, each at its leaf. A door is a
     /// candidate of its own, whatever its building's state (complete or not, paused, being dismantled): the factory puts every door in its zone's
     /// building map, which the finder walks, and the door's owner, pause and dismantle state are its own (docs/game/buildings-production.md
     /// "Builders and dismantle").
     /// </summary>
-    static void WeighDoors(World world, CharacterCold cold, string building, ref EngineerSearch search)
+    static void WeighDoors(World world, CharacterCold cold, IReadOnlyList<Locks.Fixture> fixtures, ref EngineerSearch search)
     {
-        foreach (var door in world.Fixtures.OfBuilding(building))
+        for (int i = 0; i < fixtures.Count; i++)
         {
+            var door = fixtures[i];
             if (door.Kind != Locks.FixtureKind.Door || !DoorNeedsWork(door) || IsUnreachable(world, cold, door.Id)) continue;
 
             var at = world.Fixtures.DoorSpotOf(door)?.Centre ?? door.Position;

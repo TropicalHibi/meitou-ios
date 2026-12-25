@@ -565,7 +565,7 @@ sealed class BuildingSelection(PlayerInterface player)
         InnRentals.AddLines(focus.Instance, stats);
         var snapshot = player.Session.CurrentSnapshot;
 
-        // A counter trades between human factions (Exchange.Apply refuses with fewer than two): a host's seat 0 makes two seats even when alone.
+        // Opens the counter's management/trade menu (in singleplayer for townsfolk sales and custom prices, and in multiplayer for player trading).
         if (site is not null && player.Build.IsPlayerShopCounter(site))
             stats.Add(new("", Loc.Tr("Trade"), Action: "meitou:building-shop", ButtonWidth: 0.5f));
         if (playerSite && ShopSignPicker.SpotOf(snapshot, focus.Instance) is not null)
@@ -584,6 +584,14 @@ sealed class BuildingSelection(PlayerInterface player)
         List<PlayerInterface.HudLine> stats)
     {
         if (buildingType is { Length: > 0 } type) state.Add(new("Type:", type));
+
+        if (player.Chat.OnServer && site is { ExpiryUnixSeconds: > 0 })
+        {
+            long seconds = Math.Max(0, site.ExpiryUnixSeconds - DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            string left = string.Create(CultureInfo.InvariantCulture, $"{seconds / 3600:00}:{seconds / 60 % 60:00}:{seconds % 60:00}");
+            stats.Add(new(Loc.Tr("Expires in:"), left, PlayerInterface.BadBrightColour));
+        }
+
         var inspected = player.Session.CurrentSnapshot.InspectedRichness is { } ir && ir.Instance == focus.Instance
             ? ir : (Simulation.Production.RichnessView?)null;
 

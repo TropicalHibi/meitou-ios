@@ -286,6 +286,11 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     internal BiomeBanner BiomeBanner => field ??= new(this);
 
     /// <summary>
+    /// The top-center banner tracking whether the camera pivot is inside the server's PvP zone.
+    /// </summary>
+    internal PvpZoneBanner PvpZoneBanner => field ??= new(this);
+
+    /// <summary>
     /// The multiplayer banner of the player shops in the town the viewer's characters entered.
     /// </summary>
     internal TownShopsNotice TownShops => field ??= new(this);
@@ -686,6 +691,11 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     internal bool PlaysOnServer => HostMenu.Connection is not null;
 
     /// <summary>
+    /// The world settings of the server the game plays on; null in a run without servers.
+    /// </summary>
+    internal Multiplayer.ServerWorldSettings? ServerSettings { get; set; }
+
+    /// <summary>
     /// Whether the server this client plays on limits building moves whatever <see cref="LimitBuildMoveDistance"/> says
     /// (<see cref="Simulation.Session.WorldRules.LimitBuildingMoves"/>).
     /// </summary>
@@ -745,6 +755,12 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     /// Draws the world road network overlay over the terrain in normal view (<see cref="UserConfig.ShowWorldRoads"/>).
     /// </summary>
     public bool ShowWorldRoads { get; set; }
+
+    /// <summary>
+    /// Draws player town limits as a white ground circle with a fading vertical wall in build mode and when hovering the town panel
+    /// (<see cref="UserConfig.ShowTownLimits"/>).
+    /// </summary>
+    public bool ShowTownLimits { get; set; } = true;
 
     /// <summary>
     /// How far horizontally from the viewer's living characters another clan's overhead name tags show in multiplayer
@@ -967,7 +983,7 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
             o.Line(from.X, Mouse.Y, from.X, from.Y, 1, edge);
         }
 
-        if (LevelEditorPanel.LevelEditor) LevelEditorPanel.Transform.Draw(o, Mouse);
+        if (LevelEditorPanel.LevelEditor) LevelEditorPanel.Draw(o, Mouse);
         DrawGameUi(o, width, height, pass);
         _sleighPanel.Draw(this, o);
         Wardrobe.DrawFaithful(this, o);
@@ -985,6 +1001,7 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
         Width = width;
         Height = height;
         BiomeBanner.PollBiome();
+        PvpZoneBanner.Poll();
         TownShops.Poll();
         MessageRoller.PollNotice();
         Chat.Poll();
@@ -1558,7 +1575,98 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     /// <summary>
     /// Returns true when the click belonged to the HUD or the interface (the camera input should not see it).
     /// </summary>
-    public bool MouseDown(MouseButton button, Vector2 p, bool shift, bool ctrl = false, bool alt = false)
+    public bool MouseDown(MouseButton button, Vector2 p, bool shift, bool ctrl = false, bool alt = false) =>
+        MouseDownCore(button, p, shift, ctrl, alt, deferWorldRight: false);
+
+    /// <summary>
+    /// Runs the HUD and interface stages of a right-button press when Command and Orbit share a button. Returns true when consumed (never
+    /// orbits), or false when the press landed cleanly in the 3D world and should wait for drag vs click vs hold.
+    /// </summary>
+    internal bool TryConsumeSharedRightDown(Vector2 p, bool shift, bool ctrl, bool alt) =>
+        MouseDownCore(MouseButton.Right, p, shift, ctrl, alt, deferWorldRight: true);
+
+    /// <summary>
+    /// Opens the hold-to-open context menu for the world target at <paramref name="p"/> when a button shared by Command and Orbit has been held
+    /// still past <see cref="ContextMenuWindow.ContextHoldSeconds"/>. Returns true when a menu actually opened.
+    /// </summary>
+    internal bool TryOpenSharedContextMenu(Vector2 p, bool ctrl, bool alt)
+    {
+        if (alt || ctrl || SleighPanel.Contains(this, p)) return false;
+
+        var kind = Picking.PickAt(p).Kind;
+        if (kind == WorldPicking.Picked.Character)
+        {
+            if (!ContextMenuWindow.ContextPress(p, quick: null)) return false;
+
+            ContextMenuWindow.UpdateContextMenu(now: true);
+            return ContextMenuWindow.OpenMenu is not null;
+        }
+        if (kind == WorldPicking.Picked.Bed && Furniture.BedPress(p))
+        {
+            Furniture.UpdateBed(now: true);
+            return ContextMenuWindow.OpenMenu is not null;
+        }
+        if (kind == WorldPicking.Picked.Seat && Furniture.SeatPress(p))
+        {
+            Furniture.UpdateSeat(now: true);
+            return ContextMenuWindow.OpenMenu is not null;
+        }
+        if (kind == WorldPicking.Picked.Dummy && Furniture.DummyPress(p))
+        {
+            Furniture.UpdateDummy(now: true);
+            return ContextMenuWindow.OpenMenu is not null;
+        }
+        if (kind == WorldPicking.Picked.TownTurret && Furniture.TownTurretPress(p))
+        {
+            ContextMenuWindow.UpdateContextMenu(now: true);
+            return ContextMenuWindow.OpenMenu is not null;
+        }
+        if (kind == WorldPicking.Picked.TownMachine && TownMachines.Press(p))
+        {
+            ContextMenuWindow.UpdateContextMenu(now: true);
+            return ContextMenuWindow.OpenMenu is not null;
+        }
+        if (kind == WorldPicking.Picked.Rock && Furniture.RockPress(p))
+        {
+            Furniture.UpdateRock(now: true);
+            return ContextMenuWindow.OpenMenu is not null;
+        }
+        if (kind is WorldPicking.Picked.Site or WorldPicking.Picked.None && Build.SitePress(p))
+        {
+            Build.UpdateSite(now: true);
+            return ContextMenuWindow.OpenMenu is not null;
+        }
+        if (kind is WorldPicking.Picked.None or WorldPicking.Picked.Site or WorldPicking.Picked.Rock
+            && _uiHost.HasTargetMenuVerbs && Ray(p) is { } ray && Picking.MoveHit(ray.Origin, ray.Direction) is { } hit
+            && GroundMenuPress(p, hit, static () => { }))
+        {
+            ContextMenuWindow.UpdateContextMenu(now: true);
+            return ContextMenuWindow.OpenMenu is not null;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Executes a deferred world right-click command after a shared Command+Orbit button is released without dragging past
+    /// <see cref="DragThreshold"/>.
+    /// </summary>
+    internal void ExecuteSharedRightClick(Vector2 p, bool shift, bool ctrl, bool alt)
+    {
+        WorldRightDown(p, shift, ctrl, alt);
+        ContextMenuWindow.ContextRelease();
+        Build.SiteRelease();
+        Furniture.RockRelease();
+        Furniture.BedRelease();
+        Furniture.DummyRelease();
+        Furniture.SeatRelease();
+        Steering = false;
+    }
+
+    /// <summary>
+    /// Shared body of <see cref="MouseDown"/> and <see cref="TryConsumeSharedRightDown"/>.
+    /// </summary>
+    bool MouseDownCore(MouseButton button, Vector2 p, bool shift, bool ctrl, bool alt, bool deferWorldRight)
     {
         Mouse = p;
         UiInput++;
@@ -1597,10 +1705,11 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
         if (button == MouseButton.Right && InventoryWindows.CancelInventoryDrag()) return true;
         if (button == MouseButton.Right && ItemsWindow.CancelDrag()) return true;
         if (button == MouseButton.Right && !OverHud(p) && Build.WallCancel()) return true;
-        if (button == MouseButton.Right && !OverHud(p) && LevelEditorPanel.LevelClearAt(p)) return true;
+        if (button == MouseButton.Right && LevelEditorPanel.Records.GoTo(p)) return true;
+        if (button == MouseButton.Right && !OverHud(p) && (LevelEditorPanel.WorldRightPress(p) || LevelEditorPanel.Records.Drop() || LevelEditorPanel.LevelClearAt(p))) return true;
         if (button == MouseButton.Right && !OverHud(p) && Build.BuildDiscard()) return true;
         if (button == MouseButton.Right && !OverHud(p) && Build.BuildPickUp(p)) return true;
-        if (button == MouseButton.Left) return LeftDown(p, alt);
+        if (button == MouseButton.Left) return LeftDown(p, alt, ctrl, shift);
         if (!overPopup && button == MouseButton.Right && WorldMap.InventoryRightClick(p, shift)) return true;
         if (button == MouseButton.Right && ContextMenuWindow.CloseContextMenu()) return true;
         if (overPopup) return true;
@@ -1612,7 +1721,8 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
         if (button == MouseButton.Right && PortraitBar.PortraitMemberAt(p) is { } member) return PortraitRightDown(p, member, shift);
         if (button == MouseButton.Right && HudButtonRightDown(p)) return true;
         if (button == MouseButton.Middle && UiVisible && WorldMap.MapPointerDown(p, MouseButton.Middle)) return true;
-        if (button == MouseButton.Right && !OverHud(p)) return WorldRightDown(p, shift, ctrl, alt);
+        if (button == MouseButton.Right && !OverHud(p))
+            return !deferWorldRight && WorldRightDown(p, shift, ctrl, alt);
         if (bindable && !UiEditing && !ModalOpen && !TitleOpen && !CharacterEditor.EditorOpen)
         {
             var held = InputBindings.Modifiers(ctrl, shift, alt);
@@ -1628,7 +1738,7 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     /// A left press past the HUD's own handlers: the interface, the debug world click, a ground item's label, the build mode, else the start of
     /// a selection drag; always taken.
     /// </summary>
-    bool LeftDown(Vector2 p, bool alt)
+    bool LeftDown(Vector2 p, bool alt, bool ctrl, bool shift)
     {
         // An open menu takes no press: its rows act on the release, a press beside it does nothing (FUN_1407a7f10).
         if (ContextMenuWindow.OpenMenu is not null) return true;
@@ -1647,7 +1757,7 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
             GroundItemPicks.LabelPress = label;
             return true;
         }
-        if (LevelEditorPanel.LevelEditor && LevelEditorPanel.Transform.Press(p)) return true;
+        if (LevelEditorPanel.LevelEditor && LevelEditorPanel.WorldPress(p, ctrl, shift)) return true;
         if (Build.BuildClick()) return true;
 
         // Alt + Left-click drag in the 3D world opens the radial tactical ping menu in multiplayer.
@@ -1953,7 +2063,8 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
             return;
         }
         if (NativeMeitouHud) HudComposer!.MouseMove(p);
-        if (LevelEditorPanel.Transform.Drag(p)) return;
+        if (!NativeMeitouHud && ChatPanel.PointerMove(p)) return;
+        if (LevelEditorPanel.WorldMove(p, SlowModifier || (HeldModifiers & Host.Input.KeyModifiers.Shift) != 0)) return;
         Production.QueuePointerMove(p);
         if (CharacterEditor.EditorPointerMove(p)) return;
         if (ScrollBars.ScrollThumbMove(p)) return;
@@ -1979,6 +2090,7 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
             return;
         }
         if (NativeMeitouHud) HudComposer!.MouseUp(button, p, shift);
+        if (button == MouseButton.Left && !NativeMeitouHud && ChatPanel.PointerUp(p)) return;
         if (button == MouseButton.Left) FeedbackPanel.FeedbackButtonUp(p);
         CharacterEditor.EditorPointerUp(button);
         bool contextRelease = ContextMenuWindow.ContextMenuRelease(button, p);
@@ -1993,7 +2105,7 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
             if (GroundItemPicks.LabelAt(p) == labelled) GroundItemPicks.LabelPickUp(labelled);
             return;
         }
-        if (button == MouseButton.Left && LevelEditorPanel.Transform.Release()) return;
+        if (button == MouseButton.Left && LevelEditorPanel.WorldRelease(p)) return;
         if (button == MouseButton.Left && Build.BuildRelease()) return;
         if (button == MouseButton.Left)
         {

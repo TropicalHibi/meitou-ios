@@ -27,6 +27,17 @@ public sealed record QueuedGhost(
     internal Vector3? GizmoOriginPosition { get; init; }
 
     /// <summary>
+    /// Whether the gizmo's Y axis was used on this ghost in the current build session; while false, horizontal drags preserve its initial height
+    /// relative to the surface underneath.
+    /// </summary>
+    internal bool GizmoYAdjusted { get; init; }
+
+    /// <summary>
+    /// Initial height above the surface underneath recorded on this ghost's first gizmo drag in the current build session.
+    /// </summary>
+    internal float? GizmoSurfaceOffset { get; init; }
+
+    /// <summary>
     /// The signature before <c>Outside</c>, kept for code mods built against it (docs/modding.md "API compatibility").
     /// </summary>
     public QueuedGhost(BuildingBuildData building, Vector3 position, Quaternion rotation, int floor, Vector2[]? hull, string? parent)
@@ -323,6 +334,11 @@ public sealed record PlacementQuery(
     /// The ghost took its <c>snaps to</c> target's place and turn: like a wall piece, it is judged by its own pitch, not by the ground's margins.
     /// </summary>
     public bool Snapped { get; init; }
+    /// <summary>
+    /// The ghost stands joined to another building's snap socket (<see cref="SocketSnap"/>, engine extension): like a wall piece it is judged by its
+    /// own lean, and its height is the joint's, never settled on the ground.
+    /// </summary>
+    internal bool Joined { get; init; }
     /// <summary>
     /// The host building of the <c>is node</c> snap point this ghost snapped onto; null when not snapped to a building's node.
     /// </summary>
@@ -879,6 +895,14 @@ public static class PlacementCheck
             bool steep = b.MaxSlope > 0 && q.On?.Normal is { } floorNormal && AngleFromUp(floorNormal) > b.MaxSlope;
             return steep || LeansOffObject(q) ? PlacementFailure.NotLevel : PlacementFailure.None;
         }
+        // A ghost joined to a snap socket must fit at the joint's exact height and leans with the joint (skipping SteepestNormalY like a wall piece
+        // or snapped ghost, so bridges and walkways can span steep ground while their vertical margins pass; engine extension).
+        if (q.Joined)
+        {
+            bool leans = b.MaxSlope > 0 && AngleFromUp(Vector3.Transform(Vector3.UnitY, Normalised(q.Rotation))) > b.MaxSlope;
+            return leans || Margins(q) is { Down: < -MarginEpsilon } or { Up: < -MarginEpsilon } ? PlacementFailure.NotLevel : PlacementFailure.None;
+        }
+
         // The vertical margins, after the nudge the original gives the ghost each frame (Settle); a margin left below 0 fails.
         if (Settle(q) is { After: { Down: < -MarginEpsilon } or { Up: < -MarginEpsilon } }) return PlacementFailure.NotLevel;
         var bounds = q.Services.Footprint(b.Id)?.Bounds ?? (new Vector2(-4), new Vector2(4));
@@ -1207,7 +1231,7 @@ public static class PlacementCheck
     /// <summary>
     /// The quaternion at unit length; the identity for a near-zero one.
     /// </summary>
-    static Quaternion Normalised(Quaternion q) => q.LengthSquared() < 1e-12f ? Quaternion.Identity : Quaternion.Normalize(q);
+    internal static Quaternion Normalised(Quaternion q) => q.LengthSquared() < 1e-12f ? Quaternion.Identity : Quaternion.Normalize(q);
 
     /// <summary>
     /// The turn about +Y of a rotation (the angle <c>Quaternion.CreateFromAxisAngle(UnitY, a)</c> would give for its effect on a point's X and Z).

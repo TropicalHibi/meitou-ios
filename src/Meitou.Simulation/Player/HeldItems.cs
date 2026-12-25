@@ -9,7 +9,7 @@ namespace Meitou.Simulation.Player;
 /// <summary>
 /// The item on the mouse (docs/game/ui-screens.md section 6 "Holding an item"; the original's <c>MouseInventory</c>, <b>Observed</b> by decompile):
 /// one item at a time is lifted out of a window (<see cref="LiftItem"/>), then placed in a window's section (<see cref="PlaceHeld"/>: moved, merged
-/// onto the one stack under it, or swapped with the one item under it, which takes its place on the mouse), given to a character in the world
+/// onto the one stack under it, or swapped with the one item under it, which takes its place on the mouse), given to a squad member
 /// (<see cref="GiveHeld"/>), dropped on the ground (<see cref="DropHeld"/>) or put back (<see cref="ReturnHeld"/>). Lifting from the trader's stock
 /// buys nothing: the purchase happens when it is placed in the customer's window, priced then; a sale when the customer's item is placed on the
 /// stock. The item is world state (<see cref="PlayerState.Held"/>); it goes back when its window closes or its holder goes down
@@ -573,22 +573,24 @@ sealed class HeldItems(PopulationData? data)
         if (buy && into != ItemOwner.Of(customer) || sell && held.From != ItemOwner.Of(customer)
                 || Resolve(world, seat, held, place) is not { } target)
             return null;
-        if (!CharactersNear(world, held.From, into)) return null;
+        if (!CharactersNear(world, seat, held.From, into)) return null;
 
         return target;
     }
 
     /// <summary>
-    /// Whether a placement from one player character's window into another's is within the item move's reach (<c>FUN_140715560</c>,
-    /// <see cref="ItemMoveReach.CharactersNear"/>, "Out of trading range."); true for any other placement, which keeps its own rules (the loot,
+    /// Whether a placement from one player character's window into another's, or between the open loot and a character other than its looter
+    /// (<see cref="Carrying.CarrySystem.DragNear"/>), is within the item move's reach (<c>FUN_140715560</c>,
+    /// <see cref="ItemMoveReach.CharactersNear"/>, "Out of trading range."); true for any other placement, which keeps its own rules (the looter's,
     /// containers, machines and the stock).
     /// </summary>
-    bool CharactersNear(World world, ItemOwner from, ItemOwner into)
+    bool CharactersNear(World world, PlayerSeat seat, ItemOwner from, ItemOwner into)
     {
         if (from.Holder != ItemHolder.Character || into.Holder != ItemHolder.Character || from.Character == into.Character) return true;
 
         var table = world.Characters;
         if (!table.TryResolveNext(from.Character, out int s) || !table.TryResolveNext(into.Character, out int t)) return true;
+        if (world.SystemOf<Carrying.CarrySystem>()?.DragNear(world, seat, s, t) is { } near) return near;
         if (table.Cold(s) is not { IsPlayer: true } || table.Cold(t) is not { IsPlayer: true }) return true;
 
         return ItemMoveReach.CharactersNear(data, world, s, t);
@@ -977,7 +979,7 @@ sealed class HeldItems(PopulationData? data)
     #region Give and drop
 
     /// <summary>
-    /// Gives the held item to a character in the world (<c>FUN_1407136a0</c>): someone other than its window's owner, within <see cref="GiveRange"/>
+    /// Gives the held item to a character (<c>FUN_1407136a0</c>): someone other than its window's owner, within <see cref="GiveRange"/>
     /// (<see cref="StealRange"/> for a non-player window's item; "Out of trading range."), added where it fits in its inventory
     /// (<see cref="Inventory.Add"/>; a live animal's worn bag only, <see cref="InventoryCommands.MainClosed"/>), else in a free slot that takes it.
     /// Nothing fits: "No room for that item." and it goes back; what does not fit stays on the mouse. Stock is not given away.
@@ -1070,7 +1072,7 @@ sealed class HeldItems(PopulationData? data)
         }
 
         seat.Held = null;
-        Ground(world, held.Item, at, slot);
+        Ground(world, held.Item, at, slot, discarded: true);
     }
 
     /// <summary>
@@ -1090,7 +1092,7 @@ sealed class HeldItems(PopulationData? data)
         int units = item.Quantity;
         (item.Death, item.Mark) = (false, HeldItemTheft.MarkForDrop(world, held));
         seat.Held = null;
-        Ground(world, item, at, slot);
+        Ground(world, item, at, slot, discarded: true);
 
         HeldItemTheft.LeftLoot(world, seat, held, death);
         HeldItemTheft.ReportTake(world, seat, held, units, caught: false);
@@ -1175,10 +1177,11 @@ sealed class HeldItems(PopulationData? data)
     /// <summary>
     /// An item on the ground, turned at random (the original's physics tumbles it) by a roll of the character and the tick.
     /// </summary>
-    static void Ground(World world, ItemInstance item, Vector3 at, int slot)
+    static void Ground(World world, ItemInstance item, Vector3 at, int slot, bool discarded = false)
     {
         item.Section = "main";
-        world.GroundItems.Drop(item, at, Rng.Float(Rng.Hash(world.Seed, (ulong)slot, RngPurpose.Loot, (ulong)world.Tick)) * MathF.Tau);
+        float yaw = Rng.Float(Rng.Hash(world.Seed, (ulong)slot, RngPurpose.Loot, (ulong)world.Tick)) * MathF.Tau;
+        world.GroundItems.Drop(item, at, yaw, null, discarded);
     }
 
     #endregion

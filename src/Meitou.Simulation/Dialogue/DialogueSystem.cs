@@ -143,6 +143,11 @@ public interface IDialogueSource
     /// The character trading window open for <paramref name="seat"/> (seat 0's only by default).
     /// </summary>
     CharacterTradeView? PublishCharacterTrade(PlayerSeat seat) => seat.Id == 0 ? PublishCharacterTrade() : null;
+
+    /// <summary>
+    /// The last camera cut to an announcing character for <paramref name="faction"/> (the first faction's only by default).
+    /// </summary>
+    CameraCut? PublishCut(PlayerFaction faction) => faction.Ordinal == 0 ? PublishCut() : null;
 }
 
 /// <summary>
@@ -245,6 +250,16 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
     /// The current dialogue-state version for <see cref="Publishing.TalkViews"/> cache invalidation.
     /// </summary>
     internal int TalkVersion => _talkVersion;
+
+    /// <summary>
+    /// Last observed <see cref="SquadRegistry.Removals"/> for pruning gone squads.
+    /// </summary>
+    int _prunedSquadRemovals = -1;
+
+    /// <summary>
+    /// Last observed <see cref="CharacterTable.Removals"/> for pruning gone characters.
+    /// </summary>
+    long _prunedCharRemovals = -1;
 
     /// <summary>
     /// The NPCs on order 102, walking up to a player character to talk (<c>DA_TALK_TO_LEADER</c>).
@@ -549,6 +564,7 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
     {
         ExpireSpeech(world);
         _characterTrading.KeepCharacterTrade(world);
+        PruneGone(world);
         Memory.Age(world);
         if (_bubbles.Count > 0) StepBubbles(world);
         if (Settings.AmbientEvents) SeeGettingUp(world);
@@ -556,6 +572,64 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
         _starters.DropGone(world);
         _orders.Step(world);
         RefreshView(world);
+    }
+
+    /// <summary>
+    /// Prunes squad memories for removed squads and per-character dialogue state for removed characters whenever removals occur.
+    /// </summary>
+    void PruneGone(World world)
+    {
+        if (world.Squads.Removals != _prunedSquadRemovals)
+        {
+            _prunedSquadRemovals = world.Squads.Removals;
+            Memory.PruneRemovedSquads(world);
+        }
+
+        if (world.Characters.Removals == _prunedCharRemovals) return;
+
+        _prunedCharRemovals = world.Characters.Removals;
+        var table = world.Characters;
+        if (_permanent.Count > 0)
+        {
+            List<(CharacterId, string)>? gone = null;
+            foreach (var key in _permanent.Keys)
+            {
+                if (!table.TryResolveNext(key.Item1, out _)) (gone ??= []).Add(key);
+            }
+
+            if (gone is not null)
+            {
+                foreach (var key in gone) _permanent.Remove(key);
+            }
+        }
+
+        if (_counters.Count > 0)
+        {
+            List<(CharacterId, int)>? gone = null;
+            foreach (var key in _counters.Keys)
+            {
+                if (!table.TryResolveNext(key.Item1, out _)) (gone ??= []).Add(key);
+            }
+
+            if (gone is not null)
+            {
+                foreach (var key in gone) _counters.Remove(key);
+            }
+        }
+
+        if (_interrupts.Count > 0)
+        {
+            List<CharacterId>? gone = null;
+            foreach (var id in _interrupts.Keys)
+            {
+                if (!table.TryResolveNext(id, out _)) (gone ??= []).Add(id);
+            }
+
+            if (gone is not null)
+            {
+                foreach (var id in gone) _interrupts.Remove(id);
+            }
+        }
     }
 
     /// <summary>
@@ -838,7 +912,7 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
         if (picked is not { } p)
         {
             world.DialogueLines.Line(world, "talk", $"{pair}: nothing to say (from {from})");
-            if (!quiet) world.PostAbout(Cold(world, player), $"{world.ShownName(nc, ShownPlace.Notice)} has nothing to say.");
+            if (!quiet) world.PostAbout(Cold(world, player), NothingToSay(world, nc));
             return;
         }
 
@@ -944,6 +1018,15 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
     internal bool WouldTrade(string recordId, string templateId, bool leader) =>
         _data.Db.Find(recordId)?.GetBool("is trader") == true || _dialogue.SetFor(recordId, templateId, leader, false, false).Trades;
 
+    /// <summary>
+    /// Whether this resident post offers bounty payments or prisoner bail.
+    /// </summary>
+    internal bool BountyDesk(string recordId, string templateId, bool leader)
+    {
+        var set = _dialogue.SetFor(recordId, templateId, leader, false, false);
+        return set.HasEffect(DialogueActions.PayBounty) || set.HasEffect(ChoosePrisonerBail);
+    }
+
     /// <inheritdoc/>
     public bool CanTalk(World world, int slot, CharacterId? talker = null)
     {
@@ -1041,15 +1124,20 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
         var roots = set.For(DialogueEvents.PlayerTalkToMe);
         var picked = TrialPick(world, npc, talker, roots);
 
-        return picked is { } p ? LeadsToTrade(p.Line, []) : world.Characters.Cold(slot) is { IsPlayer: true };
+        return picked is { } p ? LeadsToTrade(p.Line) : world.Characters.Cold(slot) is { IsPlayer: true };
     }
 
     /// <summary>
-    /// Whether <paramref name="node"/> or a line under it has the Trade effect (conditions of the lines below not checked, as
-    /// <see cref="DialogueSet.Trades"/>).
+    /// Whether <paramref name="node"/> or a line under it has the Trade effect (<see cref="LeadsTo"/>).
     /// </summary>
-    static bool LeadsToTrade(DialogueNode node, HashSet<DialogueNode> seen) =>
-        seen.Add(node) && (node.Effects.Any(e => e.Action == DialogueActions.Trade) || node.Children.Any(n => LeadsToTrade(n, seen)));
+    static bool LeadsToTrade(DialogueNode node) => LeadsTo(node, static n => n.Effects.Any(e => e.Action == DialogueActions.Trade), []);
+
+    /// <summary>
+    /// The one way to ask whether <paramref name="node"/> or any line under it passes <paramref name="test"/> (conditions of the lines below not
+    /// checked, as <see cref="DialogueSet.Trades"/>); never walk <see cref="DialogueNode.Children"/> by hand, whose lines can lead back up.
+    /// </summary>
+    static bool LeadsTo(DialogueNode node, Func<DialogueNode, bool> test, HashSet<DialogueNode> seen) =>
+        seen.Add(node) && (test(node) || node.Children.Any(n => LeadsTo(n, test, seen)));
 
     /// <summary>
     /// Whether <paramref name="t"/> is a speaker on the NPC's side (itself, an interjector or its whole squad).
@@ -1136,6 +1224,8 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
             return;
         }
         var (reply, text, chosen) = c.Choices[index];
+        if (reply is not null && !StillOffered(world, c, reply)) return;
+
         bool leave = reply is null && text == LeaveChoice;
         if (world.DialogueChoiceObservers.Picked(world, c.Player, c.Npc, reply?.Record.StringId ?? "", text, index, leave))
         {
@@ -1371,7 +1461,9 @@ public sealed partial class DialogueSystem : ITickSystem, IStateHashed, IDialogu
     /// <inheritdoc/>
     public CharacterTradeView? PublishCharacterTrade(PlayerSeat seat) => _characterTrading.ViewOf(seat.Id);
     /// <inheritdoc/>
-    public CameraCut? PublishCut() => _cuts.Published;
+    public CameraCut? PublishCut() => _cuts.PublishedFor(0);
+    /// <inheritdoc/>
+    public CameraCut? PublishCut(PlayerFaction faction) => _cuts.PublishedFor(faction.Ordinal);
 
     /// <summary>
     /// EV_BOUGHT_ME_FROM_SLAVERY.
