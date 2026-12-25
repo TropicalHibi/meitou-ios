@@ -13,7 +13,7 @@ namespace Meitou.Ios.Touch;
 /// Presses the keys and buttons the player has bound to the game's actions: those of Kenshi's <c>controls.cfg</c> and of the saved settings, which are read
 /// again after each change. Main thread.
 /// </summary>
-internal sealed class PlayerKeys(PhoneInput input, string settingsFile)
+internal sealed class PlayerKeys(PhoneInput input)
 {
     /// <summary>
     /// The keyboard's name for each key of the game.
@@ -36,6 +36,11 @@ internal sealed class PlayerKeys(PhoneInput input, string settingsFile)
     private GameInstall? _kenshi;
 
     /// <summary>
+    /// The settings file.
+    /// </summary>
+    private string _settings = "";
+
+    /// <summary>
     /// When the settings read last were written.
     /// </summary>
     private DateTime _settingsWritten;
@@ -43,12 +48,12 @@ internal sealed class PlayerKeys(PhoneInput input, string settingsFile)
     #region Reading the bindings
 
     /// <summary>
-    /// Takes the bindings of the Kenshi files in <paramref name="kenshi"/> and of the settings.
+    /// Takes the bindings of the Kenshi files in <paramref name="kenshi"/> and of the file <paramref name="settings"/>, which may not be there yet.
     /// </summary>
-    public void Use(string kenshi)
+    public void Use(string kenshi, string settings)
     {
-        _kenshi = GameInstall.Open(kenshi);
-        Read(File.GetLastWriteTimeUtc(settingsFile));
+        (_kenshi, _settings) = (GameInstall.Open(kenshi), settings);
+        Read(File.GetLastWriteTimeUtc(settings));
     }
 
     /// <summary>
@@ -58,7 +63,7 @@ internal sealed class PlayerKeys(PhoneInput input, string settingsFile)
     {
         if (_kenshi is null) return;
 
-        DateTime written = File.GetLastWriteTimeUtc(settingsFile);
+        DateTime written = File.GetLastWriteTimeUtc(_settings);
         if (written != _settingsWritten) Read(written);
     }
 
@@ -69,7 +74,7 @@ internal sealed class PlayerKeys(PhoneInput input, string settingsFile)
     {
         _settingsWritten = written;
         _bindings = new InputBindings();
-        GameBoot.UseSavedBindings(_bindings, _kenshi!, UserConfig.LoadFrom(settingsFile, [], readOnly: true), []);
+        GameBoot.UseSavedBindings(_bindings, _kenshi!, UserConfig.LoadFrom(_settings, [], readOnly: true), []);
     }
 
     #endregion

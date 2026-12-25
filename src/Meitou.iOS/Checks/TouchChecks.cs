@@ -20,15 +20,15 @@ internal static class TouchChecks
         using MadeUpKenshi made = new();
         string settings = Path.Combine(made.Documents, UserConfig.FileName);
 
-        OneFingerClicksAndDrags(settings);
-        LongPressIsTheRightButton(settings);
-        RightClickButtonClicksAtOnce(settings);
-        TwoFingersNeverClick(settings);
-        NothingStaysHeld(settings);
-        MagnifiedTouchesLand(settings);
+        OneFingerClicksAndDrags();
+        LongPressIsTheRightButton();
+        RightClickButtonClicksAtOnce();
+        TwoFingersNeverClick();
+        NothingStaysHeld();
+        MagnifiedTouchesLand();
         log.Write("  gestures");
 
-        StickMovesTheCamera(settings);
+        StickMovesTheCamera();
         ButtonsFollowThePlayersKeys(made, settings);
         log.Write("  stick and keys");
 
@@ -41,9 +41,9 @@ internal static class TouchChecks
     /// <summary>
     /// A tap clicks where the finger came down, also when it slipped a little. A drag presses there too, and moves from the next frame on.
     /// </summary>
-    private static void OneFingerClicksAndDrags(string settings)
+    private static void OneFingerClicksAndDrags()
     {
-        Fingers fingers = new(settings);
+        Fingers fingers = new();
         fingers.Gestures.Begin(1, new Vector2(100, 100), 0);
         fingers.Gestures.Move(1, new Vector2(105, 100), 0.05);
         fingers.Gestures.End(1, 0.1);
@@ -65,9 +65,9 @@ internal static class TouchChecks
     /// <summary>
     /// A resting finger holds the right button until it lifts, and at least until the game's order menu has opened.
     /// </summary>
-    private static void LongPressIsTheRightButton(string settings)
+    private static void LongPressIsTheRightButton()
     {
-        Fingers fingers = new(settings);
+        Fingers fingers = new();
         fingers.Gestures.Begin(1, new Vector2(50, 60), 0);
         EngineChecks.Require(fingers.Gestures.NextTime == 0.35, "The long press waits until " + fingers.Gestures.NextTime + ".");
         fingers.Gestures.Elapsed(0.34);
@@ -92,9 +92,9 @@ internal static class TouchChecks
     /// <summary>
     /// With Right click held a tap is a right click, let go in the same frame, before a menu can open.
     /// </summary>
-    private static void RightClickButtonClicksAtOnce(string settings)
+    private static void RightClickButtonClicksAtOnce()
     {
-        Fingers fingers = new(settings);
+        Fingers fingers = new();
         fingers.Gestures.RightClick = true;
         fingers.Gestures.Begin(1, new Vector2(10, 20), 0);
         fingers.Gestures.RightClick = false;
@@ -105,9 +105,9 @@ internal static class TouchChecks
     /// <summary>
     /// A pinch gives whole notches at the fingers, a drag turns with the middle button from one place, and neither clicks.
     /// </summary>
-    private static void TwoFingersNeverClick(string settings)
+    private static void TwoFingersNeverClick()
     {
-        Fingers fingers = new(settings);
+        Fingers fingers = new();
         fingers.Two(0);
         fingers.Gestures.End(1, 0.1);
         fingers.Gestures.End(2, 0.2);
@@ -116,8 +116,8 @@ internal static class TouchChecks
         fingers.Two(1);
         fingers.Gestures.Move(2, new Vector2(230, 100), 1.1);
         fingers.Expect("placed 165 100, wheel 1, wheel 1");
-        fingers.Gestures.Move(2, new Vector2(200, 100), 1.2);
-        fingers.Expect("placed 150 100, wheel -1, wheel -1");
+        fingers.Gestures.Move(2, new Vector2(198, 100), 1.2);
+        fingers.Expect("placed 149 100, wheel -1, wheel -1");
         fingers.Gestures.End(1, 1.3);
         fingers.Gestures.Move(2, new Vector2(400, 100), 1.4);
         fingers.Gestures.End(2, 5);
@@ -135,9 +135,9 @@ internal static class TouchChecks
     /// <summary>
     /// When the touches are taken away, a held button is let go and nothing is clicked.
     /// </summary>
-    private static void NothingStaysHeld(string settings)
+    private static void NothingStaysHeld()
     {
-        Fingers fingers = new(settings);
+        Fingers fingers = new();
         fingers.Gestures.Begin(1, new Vector2(1, 1), 0);
         fingers.Gestures.Cancel();
         fingers.Gestures.End(1, 0.1);
@@ -159,9 +159,9 @@ internal static class TouchChecks
     /// <summary>
     /// Magnified, a tap lands on what is under the finger, and two fingers move the picture, not past its edge.
     /// </summary>
-    private static void MagnifiedTouchesLand(string settings)
+    private static void MagnifiedTouchesLand()
     {
-        Fingers fingers = new(settings);
+        Fingers fingers = new();
         fingers.Magnifier.Resize(new Vector2(800, 400));
         fingers.Magnifier.Toggle();
         fingers.Gestures.Begin(1, new Vector2(400, 200), 0);
@@ -189,10 +189,10 @@ internal static class TouchChecks
     /// <summary>
     /// The stick holds one key or two next to each other, and none in the middle.
     /// </summary>
-    private static void StickMovesTheCamera(string settings)
+    private static void StickMovesTheCamera()
     {
         (PhoneInput input, List<string> seen) = InputChecks.Recorded();
-        StickKeys stick = new(new PlayerKeys(input, settings));
+        StickKeys stick = new(new PlayerKeys(input));
         stick.Push(new Vector2(0.1f, 0));
         stick.Push(new Vector2(0, -1));
         stick.Push(new Vector2(0.7f, -0.7f));
@@ -213,9 +213,9 @@ internal static class TouchChecks
         File.WriteAllText(Path.Combine(kenshi, "controls.cfg"), "1\npause=P\nmouse_rotate=Mouse4\n");
         (PhoneInput input, List<string> seen) = InputChecks.Recorded();
         input.Pointer = Vector2.Zero;
-        PlayerKeys keys = new(input, settings);
+        PlayerKeys keys = new(input);
         keys.Click(InputAction.Pause);
-        keys.Use(kenshi);
+        keys.Use(kenshi, settings);
         keys.Click(InputAction.Pause);
         keys.Press(InputAction.Orbit, mouseFirst: true);
         keys.ReleaseAll();
@@ -292,10 +292,10 @@ internal static class TouchChecks
         /// <summary>
         /// Makes them, with the game's default keys.
         /// </summary>
-        public Fingers(string settings)
+        public Fingers()
         {
             (_input, _seen) = InputChecks.Recorded();
-            Gestures = new TouchGestures(_input, new PlayerKeys(_input, settings), Magnifier);
+            Gestures = new TouchGestures(_input, new PlayerKeys(_input), Magnifier);
         }
 
         /// <summary>

@@ -101,12 +101,38 @@ the game's entry point. The rules each class follows are in the interfaces' comm
   scheduled when the app goes to the background. Every command buffer goes through `IMetalDisplay.Commit`, where `BackgroundGate` holds it, from any
   thread, until the app is back; the main thread waits until those sent before are scheduled. Between two frames the gate holds the game thread itself.
 - **Frame rate:** iOS keeps the app at 60 without `CADisableMinimumFrameDurationOnPhone` in `Info.plist`.
-- **Input:** a Bluetooth keyboard, and a tap as a left click. On-screen controls can post to the same `PhoneInput`.
+- **Input:** a Bluetooth keyboard and [touch](#touch), which post to the same `PhoneInput`.
 - **Sound:** an Apple audio queue, without OpenAL. The ring switch mutes it. The voice chat microphone is off: it uses OpenAL directly.
 - **Files:** .NET's per-user data folder is the app's Documents, so settings and saves are in `Documents/Meitou`, seen in the Files app and backed up.
   Logs go to `Documents/Logs`, screenshots to `Documents/Screenshots`. `--cache-root` is to be `Library/Caches/Meitou`, which is not backed up.
   **Verified** in .NET 11.0.1's iOS library (`Environment.GetFolderPath`).
 - SharpMetal marks its types as macOS only, so the files in `Display` that use it [silence CA1416](ios-silenced-warnings.md). Its calls go to the Objective-C runtime, as on a Mac.
+
+### Touch
+
+`src/Meitou.iOS/Touch` makes fingers the mouse and keys that the game knows. The gestures follow
+[KenshiDroid](https://github.com/udarmolota/KenshiDroid) by udarmolota (GPL-3.0).
+
+| Fingers | Game |
+| --- | --- |
+| Tap | Select button (left click) |
+| Drag | Select button held |
+| Long press, 0.35 s | Command button (right) held until the finger lifts, at least 0.4 s |
+| Tap with Right click held | Command button, pressed and let go in one frame |
+| Two-finger pinch | One notch of the wheel per 12% |
+| Two-finger drag | Orbit's button held; magnified, it moves the picture instead |
+| Stick | The four camera keys, in eight directions |
+
+- **What the game needs** (**Verified** in its code, `KitInput`, `MetalGameLoop.OnMouseMove`, `ContextMenuWindow`): its interface looks at the pointer once a
+  frame, so a drag presses where the finger came down and moves from the next frame on (`PhoneInput.NextFrame`). While the camera turns it puts the pointer
+  back, so only the way counts (`MovePointer`). The order menu opens after 0.2 s, on a portrait 0.25 s, and a sooner release is the quick order: hence the 0.4 s.
+  Lists take the wheel's sign only: hence whole notches.
+- `PlayerKeys` presses what `controls.cfg` and the saved settings bind to each action, and reads the settings again after each change.
+- Load has to be held for 0.6 s. The keyboard's return key is Enter and closes it.
+- Magnify enlarges the picture twice on the screen; the game draws no more pixels.
+- `TouchSettings` writes Interface scale 150% and bars that are clear of the Dynamic Island, once: `meitou.user.json.touch` beside the settings marks it.
+  Choosing a HUD layout in the settings puts the bars back to the edges.
+- The gestures, the stick, the keys and the settings need no UIKit, and the check "Touch" runs them.
 
 The Mac window has [not been tested](metal-backend.md#the-window-on-macos) since it went behind these interfaces.
 

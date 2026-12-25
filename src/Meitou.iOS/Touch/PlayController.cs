@@ -9,11 +9,6 @@ namespace Meitou.Ios.Touch;
 internal sealed class PlayController : UIViewController
 {
     /// <summary>
-    /// The game's picture.
-    /// </summary>
-    private readonly GameView _picture;
-
-    /// <summary>
     /// How the picture is enlarged.
     /// </summary>
     private readonly Magnifier _magnifier = new();
@@ -43,8 +38,7 @@ internal sealed class PlayController : UIViewController
     /// </summary>
     public PlayController(GameView picture)
     {
-        _picture = picture;
-        _keys = new PlayerKeys(picture.Input, UserConfig.DefaultPath);
+        _keys = new PlayerKeys(picture.Input);
         TouchGestures gestures = new(picture.Input, _keys, _magnifier);
         _surface = new TouchSurface(picture, gestures, _magnifier);
         _keyboard = new GameKeyboard(picture.Input) { Closed = () => picture.BecomeFirstResponder() };
@@ -89,7 +83,7 @@ internal sealed class PlayController : UIViewController
     /// </summary>
     public void ShowControls(string kenshi)
     {
-        _keys.Use(kenshi);
+        _keys.Use(kenshi, UserConfig.DefaultPath);
         _controls.Hidden = false;
     }
 
