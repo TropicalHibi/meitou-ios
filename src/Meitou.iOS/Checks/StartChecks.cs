@@ -51,6 +51,12 @@ internal static class StartChecks
         EngineChecks.Require(menu.Sandbox == 0, "The menu starts a sandbox.");
         EngineChecks.Require(menu.MetalGpuBudgetMb == 900, "The added option did not win.");
         EngineChecks.Require(!world.Gi, "Ray-traced light is on.");
+
+        // The phone test script's pictures of water and grass.
+        (GameOptions water, WorldOptions swamp) = Parse(StartStep.Menu, folder, ["--no-population", "--view", "swamp-low"]);
+        EngineChecks.Require(water.NoPopulation && swamp.Town == "Shark", "The water picture is elsewhere.");
+        (_, WorldOptions grass) = Parse(StartStep.Menu, folder, ["--no-population", "--at", "-48153,-25640", "--distance", "300", "--pitch", "20", "--time", "12"]);
+        EngineChecks.Require(grass is { X: -48153, Z: -25640, Distance: 300 }, "The grass picture is elsewhere.");
     }
 
     /// <summary>

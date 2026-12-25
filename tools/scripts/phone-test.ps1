@@ -5,6 +5,7 @@
 # Steps of its own, beside the app's: "leave" opens the phone's Settings over the game that the step before started, which has to save then, so that
 # "newgame,leave,continue" plays, saves and loads. "trymenu", "tryworld" and "trygame" are for a build without the app's own memory settings and New game
 # button: they give .NET the settings at the launch, and the game its options through launch-options.txt, which gets its old text back.
+# "water" and "grass" take a picture of the swamp round Shark and of Okran's Pride, without people or interface, with any build that has the main menu.
 #   powershell -ExecutionPolicy Bypass -File tools/scripts/phone-test.ps1 [-Steps picture,menu] [-Output <folder>]
 # Needs uv (winget install --id=astral-sh.uv -e), the iPhone connected and unlocked, Developer Mode on, and the Kenshi files on the phone.
 # Only Meitou's files are read. Your team's ID and the phone's identifiers are taken out of the texts. The results belong outside the repo.
@@ -27,7 +28,7 @@ $appId = "com.tropicalhibi.meitou"
 
 # -File hands "picture,menu" over as one word.
 $Steps = @($Steps | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
-$known = @("shaders", "picture", "floor", "menu", "newgame", "leave", "continue", "benchmark", "trymenu", "tryworld", "trygame")
+$known = @("shaders", "picture", "floor", "menu", "newgame", "leave", "continue", "benchmark", "trymenu", "tryworld", "trygame", "water", "grass")
 $unknown = @($Steps | Where-Object { $_ -notin $known })
 if ($unknown.Count -gt 0) { Write-Host "Unknown step: $($unknown -join ', '). There are $($known -join ', ')."; exit 2 }
 if (-not (Get-Command uvx -ErrorAction SilentlyContinue)) { Write-Host "uv is missing: winget install --id=astral-sh.uv -e, then a new window."; exit 2 }
@@ -140,12 +141,14 @@ function Test-Step([string] $Step, [string] $Name = $Step, [string] $Expected = 
     Write-Host "$Name ..."
     # The tool ends a running copy of the app first.
     $launch = @("developer", "dvt", "launch", "$app --start $Step")
-    if ($Name -like "try*") { $launch += $memorySettings }
+    if ($Name -ne $Step) { $launch += $memorySettings }
     $lines = Invoke-Phone $launch
     Assert-Phone "Starting Meitou" $lines
 
     $result = Wait-Step $Step
     if ($result -eq "done" -and $Name -in "newgame", "continue", "trymenu", "trygame") { $result = Wait-Play $Step }
+    # The plants near the camera come a little after the first picture.
+    if ($result -eq "done" -and $Name -in "water", "grass") { Start-Sleep -Seconds (3 * $pause) }
     Save-Results $Name
 
     $good = $result -eq $Expected
@@ -222,6 +225,8 @@ function Invoke-Step([string] $Step, [string] $Before) {
         "trymenu" { Test-Step "menu" $Step }
         "tryworld" { Test-WithOptions $Step "--no-gpu --new-game Wanderer --quit-after 300" "ended" }
         "trygame" { Test-WithOptions $Step "--new-game Wanderer" "done" }
+        "water" { Test-WithOptions $Step "--no-population --view swamp-low" "done" }
+        "grass" { Test-WithOptions $Step "--no-population --at -48153,-25640 --distance 300 --pitch 20 --time 12" "done" }
         default { Test-Step $Step }
     }
 }
@@ -241,7 +246,7 @@ function Copy-CrashReports {
 # The lines with memory, battery and frame numbers of every step, in one file.
 function Export-Numbers {
     $lines = foreach ($step in $Steps | Where-Object { $_ -ne "leave" }) {
-        $started = if ($step -like "try*") { "menu" } else { $step }
+        $started = if ($step -like "try*" -or $step -in "water", "grass") { "menu" } else { $step }
         "== $step"
         Get-LastRun $step $started | Where-Object { $_ -match "^phone .*(memory|battery|frames:)" }
     }
