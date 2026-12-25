@@ -51,6 +51,11 @@ internal sealed class GameLauncher
     private StartStep? _started;
 
     /// <summary>
+    /// The game thread is gone, since the test screen failed: nothing can start any more.
+    /// </summary>
+    private bool _failed;
+
+    /// <summary>
     /// The game has the screen.
     /// </summary>
     private bool _playing;
@@ -85,16 +90,36 @@ internal sealed class GameLauncher
     public void InFront(bool inFront) => UIApplication.SharedApplication.IdleTimerDisabled = inFront && _playing;
 
     /// <summary>
+    /// The test screen failed, and the game thread with it, perhaps right after the player started a step.
+    /// </summary>
+    public void Failed(Exception error)
+    {
+        _failed = true;
+        Stopped(_started ?? _options.Start);
+        Update();
+        _panel.Hidden = false;
+        _view.ShowFailure(error.ToString());
+    }
+
+    /// <summary>
     /// The game thread ended.
     /// </summary>
     public void Ended(int code, Exception? error)
     {
-        _playing = false;
-        InFront(false);
-        TestStatus.Write(_started, TestStatus.Ended);
+        Stopped(_started);
 
         string what = error is null ? Loc.Tr("The game has ended (code {1}).", code) : Loc.Tr("The game stopped on an error: {1}", error.Message);
         _view.ShowMessage(what + "\n" + Loc.Tr("Close the app and open it again. The details are in Logs/log.txt."));
+    }
+
+    /// <summary>
+    /// The game has the screen no more: the phone may lock again, and the test script need not wait for <paramref name="step"/>.
+    /// </summary>
+    private void Stopped(StartStep? step)
+    {
+        _playing = false;
+        InFront(false);
+        TestStatus.Write(step, TestStatus.Ended);
     }
 
     /// <summary>
@@ -102,7 +127,7 @@ internal sealed class GameLauncher
     /// </summary>
     private void Update()
     {
-        bool ready = _thread is not null && _kenshi is not null && _checked && !_busy && !_playing;
+        bool ready = _thread is not null && !_failed && _kenshi is not null && _checked && !_busy && !_playing;
         _panel.AllowStart(ready);
         if (ready && _started is null && _options.Start is { } step) Begin(step);
     }

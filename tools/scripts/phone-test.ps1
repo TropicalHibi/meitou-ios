@@ -4,6 +4,8 @@
 #   powershell -ExecutionPolicy Bypass -File tools/scripts/phone-test.ps1 [-Steps picture,menu] [-Output <folder>]
 # Needs uv (winget install --id=astral-sh.uv -e), the iPhone connected and unlocked, Developer Mode on, and the Kenshi files on the phone.
 # Only Meitou's files are read. Your team's ID and the phone's identifiers are taken out of the texts. The results belong outside the repo.
+# Look at the pictures before you share them: when Meitou ended or closed by itself, they show whatever was on the phone's screen, such as notifications.
+# If Meitou closes by itself, a step waits its full time: -TimeoutMinutes sets it (15).
 # (Runs on PowerShell 7 and Windows PowerShell 5.1.)
 param(
     [string[]] $Steps = @("shaders", "picture", "floor", "menu"),
@@ -147,7 +149,7 @@ try {
 
     $summary | Set-Content (Join-Path $folder "summary.txt")
     $summary | ForEach-Object { Write-Host $_ }
-    Write-Host "Everything is in $folder"
+    Write-Host "Everything is in $folder. Look at the pictures before you share them."
 }
 finally {
     Remove-Item -Recurse -Force $scratch
