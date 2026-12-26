@@ -15857,3 +15857,6 @@ msgstr "게임을 하려면 앱을 닫았다가 다시 여세요."
 
 msgid "Share result"
 msgstr "결과 공유"
+
+msgid "The phone was plugged in during the run. Charging makes it warmer, which can slow it down."
+msgstr "측정 중에 iPhone이 전원에 연결되어 있었습니다. 충전하면 더 따뜻해져 느려질 수 있습니다."

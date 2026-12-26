@@ -11,10 +11,11 @@ namespace Meitou.Ios.Bench;
 /// <param name="Memory">The highest memory use so far, in bytes, loading included.</param>
 /// <param name="MemoryLimit">The memory in bytes at which iOS ends the app; null when unknown.</param>
 /// <param name="Changed">The player's launch-options.txt changed what ran.</param>
+/// <param name="PluggedIn">The phone was on the cable at some time in the run, as it is with the phone test script: charging warms it.</param>
 /// <param name="Left">The app went to the background during the run, which stops the game and so spoils its times.</param>
 /// <param name="Result">What the game measured; null until it is done.</param>
 internal sealed record BenchmarkRun(BenchmarkPreset Preset, string App, string System, HeatLevel HeatBefore, HeatLevel Heat, long Memory,
-    long? MemoryLimit, bool Changed, bool Left = false, FlightResult? Result = null)
+    long? MemoryLimit, bool Changed, bool PluggedIn = false, bool Left = false, FlightResult? Result = null)
 {
     /// <summary>
     /// The growth of the memory use in bytes that is worth writing the run to disk again.
@@ -27,14 +28,16 @@ internal sealed record BenchmarkRun(BenchmarkPreset Preset, string App, string S
     public bool Comparable => !Changed && !Left;
 
     /// <summary>
-    /// The run with a new reading of the heat and the memory use.
+    /// The run with a new reading of the heat, the memory use and the cable.
     /// </summary>
-    public BenchmarkRun With(HeatLevel heat, long memory) => this with { Heat = heat > Heat ? heat : Heat, Memory = Math.Max(memory, Memory) };
+    public BenchmarkRun With(HeatLevel heat, long memory, bool pluggedIn) =>
+        this with { Heat = heat > Heat ? heat : Heat, Memory = Math.Max(memory, Memory), PluggedIn = PluggedIn || pluggedIn };
 
     /// <summary>
     /// Whether this run tells enough more than <paramref name="saved"/>, the one on disk, to be written.
     /// </summary>
-    public bool IsNews(BenchmarkRun saved) => Heat != saved.Heat || Memory - saved.Memory >= MemoryStep;
+    public bool IsNews(BenchmarkRun saved) =>
+        Heat != saved.Heat || PluggedIn != saved.PluggedIn || Memory - saved.Memory >= MemoryStep;
 }
 
 /// <summary>

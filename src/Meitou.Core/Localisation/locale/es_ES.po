@@ -15865,3 +15865,6 @@ msgstr "Para jugar, cierra la app y vuelve a abrirla."
 
 msgid "Share result"
 msgstr "Compartir resultado"
+
+msgid "The phone was plugged in during the run. Charging makes it warmer, which can slow it down."
+msgstr "El iPhone estuvo enchufado durante la prueba. Al cargarse se calienta más, y eso puede hacerlo más lento."

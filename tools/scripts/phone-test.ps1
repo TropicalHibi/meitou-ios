@@ -14,6 +14,7 @@
 # without packing the heap, with 64 instead of 16 MB of new objects between two cleanups, and both. Each benchmark waits until the battery is cool.
 # "benchlow" and "benchmedium" are the benchmark on the presets Low and Medium, "benchmark" is always Potato. Low and Medium need more memory: when iOS
 # closes the app, the summary says so with the highest memory use, and the next step follows. Put these last.
+# "benchmark", "benchlow" and "benchmedium" are the runs of the app's own Benchmark button, but the phone is on the cable, which warms it.
 # "water" and "grass" take a picture of the swamp round Shark and of Okran's Pride, without people or interface, with any build that has the main menu.
 # "waterturned" is the swamp from another side, and "thickgrass" has ten times the grass of the lowest preset (from the shared build of Issues 11 and 14 on).
 #   powershell -ExecutionPolicy Bypass -File tools/scripts/phone-test.ps1 [-Steps picture,menu] [-Output <folder>]
@@ -265,7 +266,9 @@ function Get-BenchmarkText([string] $Name, [string] $Result) {
 
     $culture = [Globalization.CultureInfo]::InvariantCulture
     $memory = "$($run.preset), memory $(($run.memory / 1GB).ToString("0.0", $culture)) GB at most, heat $($run.heat) at most"
-    if ($null -eq $run.result) { return ", $memory until then" }
+    if ($run.pluggedIn) { $memory += ", on the cable" }
+    if ($run.changed) { $memory += ", CHANGED by launch-options.txt" }
+    if ($null -eq $run.result) { return ", until then $memory" }
     ", $($run.result.fps.ToString("0.0", $culture)) frames a second, longest stop $(($run.result.longestMilliseconds / 1000).ToString("0.00", $culture)) s, $memory"
 }
 

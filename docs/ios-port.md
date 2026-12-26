@@ -94,6 +94,8 @@ reads the heat level and the memory use once a second and shows the result when 
   Meitou's launcher shows the same group. The app adds its own highest memory use, loading included, and the heat level at the start and at most.
 - The scene is always 1920x1080 without a frame limit ([bench](bench.md)); play draws at the player's Render resolution.
 - The game neither reads nor writes the player's settings in a benchmark (`UserConfig.ForBenchmark`), so the preset is never kept, however the run ends.
+- The phone test script starts the same run as the button: the same command line, no other memory settings (**Verified** by the check "Benchmark" and in
+  the script), and `launch-options.txt` counts for both. The script's phone is on the cable, and charging warms it: the result says so.
 - An app gets no temperature from iOS ([Apple](https://developer.apple.com/forums/thread/696700)), only four
   [levels](https://developer.apple.com/documentation/foundation/processinfo/thermalstate-swift.enum).
 - **Share result** opens the form `.github/ISSUE_TEMPLATE/benchmark.yml` in the browser with the phone's model, the versions of iOS and the app, and the

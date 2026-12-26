@@ -15862,3 +15862,6 @@ msgstr "Щоб грати, закрийте застосунок і відкри
 
 msgid "Share result"
 msgstr "Поділитися результатом"
+
+msgid "The phone was plugged in during the run. Charging makes it warmer, which can slow it down."
+msgstr "Під час тесту iPhone був під'єднаний до живлення. Від заряджання він дужче гріється й може працювати повільніше."

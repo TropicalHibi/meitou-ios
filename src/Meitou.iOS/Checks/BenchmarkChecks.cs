@@ -27,6 +27,7 @@ internal static class BenchmarkChecks
         try
         {
             GameTakesThePresets();
+            ScriptRunsWhatTheButtonRuns(folder);
             RunSurvivesTheApp(folder);
             ResultIsRead(folder);
             FormGetsTheNumbersOnly();
@@ -56,15 +57,34 @@ internal static class BenchmarkChecks
     }
 
     /// <summary>
+    /// A benchmark that the phone test script starts gets the same command line as one from the button with the same preset.
+    /// </summary>
+    private static void ScriptRunsWhatTheButtonRuns(string folder)
+    {
+        HudRoom room = new(874, 402, 62, 21);
+        foreach (BenchmarkPreset preset in Enum.GetValues<BenchmarkPreset>())
+        {
+            LaunchOptions tapped = LaunchOptions.Read(["Meitou"], folder);
+            LaunchOptions asked = LaunchOptions.Read(["Meitou", "--start", "benchmark", "--preset", preset.ToString().ToLowerInvariant()], folder);
+
+            string[] button = GameArguments.For(StartStep.Benchmark, preset, "caches", null, "results", 6L << 30, room, tapped.Game);
+            string[] script = GameArguments.For(asked.Start!.Value, asked.Preset, "caches", null, "results", 6L << 30, room, asked.Game);
+            EngineChecks.Require(script.SequenceEqual(button) && asked.Variables.Count == 0, "The script runs another benchmark on " + preset + ".");
+        }
+    }
+
+    /// <summary>
     /// The run on disk is the one written last, only news is worth writing, and a damaged file counts as none.
     /// </summary>
     private static void RunSurvivesTheApp(string folder)
     {
         EngineChecks.Require(BenchmarkFiles.Read(folder) is null, "There is a run before the first.");
 
-        BenchmarkRun hotter = Running.With(HeatLevel.Serious, 1L << 30);
+        BenchmarkRun hotter = Running.With(HeatLevel.Serious, 1L << 30, pluggedIn: false);
         EngineChecks.Require(hotter is { Heat: HeatLevel.Serious, HeatBefore: HeatLevel.Nominal } && hotter.Memory == 2L << 30, "The highest is lost.");
-        EngineChecks.Require(hotter.IsNews(Running) && !Running.With(HeatLevel.Nominal, (2L << 30) + 1).IsNews(Running), "The wrong readings are news.");
+        BenchmarkRun unplugged = Running.With(HeatLevel.Nominal, 0, pluggedIn: true).With(HeatLevel.Nominal, 0, pluggedIn: false);
+        EngineChecks.Require(unplugged.PluggedIn && unplugged.IsNews(Running), "The cable is forgotten.");
+        EngineChecks.Require(hotter.IsNews(Running) && !Running.With(HeatLevel.Nominal, (2L << 30) + 1, pluggedIn: false).IsNews(Running), "The wrong readings are news.");
 
         BenchmarkFiles.Write(folder, Running);
         BenchmarkFiles.Write(folder, hotter);

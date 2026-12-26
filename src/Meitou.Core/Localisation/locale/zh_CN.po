@@ -16655,3 +16655,6 @@ msgstr "要开始游戏，请关闭应用再重新打开。"
 
 msgid "Share result"
 msgstr "分享结果"
+
+msgid "The phone was plugged in during the run. Charging makes it warmer, which can slow it down."
+msgstr "测试期间 iPhone 接通了电源。充电会让它更热，可能因此变慢。"

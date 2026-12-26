@@ -32,6 +32,11 @@ internal sealed class BenchmarkScreen(BenchmarkPanel panel, UIView files, bool c
     /// </summary>
     private static HeatLevel HeatNow => (HeatLevel)(int)NSProcessInfo.ProcessInfo.ThermalState;
 
+    /// <summary>
+    /// Whether the phone is on the cable; the system tells once battery monitoring is on.
+    /// </summary>
+    private static bool PluggedInNow => UIDevice.CurrentDevice.BatteryState is UIDeviceBatteryState.Charging or UIDeviceBatteryState.Full;
+
     #region Before the run
 
     /// <summary>
@@ -52,8 +57,7 @@ internal sealed class BenchmarkScreen(BenchmarkPanel panel, UIView files, bool c
     /// <summary>
     /// The hint for the phone as it is now.
     /// </summary>
-    private string HintNow() => BenchmarkText.Hint(NSProcessInfo.ProcessInfo.LowPowerModeEnabled,
-        UIDevice.CurrentDevice.BatteryState is UIDeviceBatteryState.Charging or UIDeviceBatteryState.Full, HeatNow, changed);
+    private string HintNow() => BenchmarkText.Hint(NSProcessInfo.ProcessInfo.LowPowerModeEnabled, PluggedInNow, HeatNow, changed);
 
     /// <summary>
     /// Back to the start screen.
@@ -74,9 +78,10 @@ internal sealed class BenchmarkScreen(BenchmarkPanel panel, UIView files, bool c
     /// </summary>
     public void Started(BenchmarkPreset preset)
     {
+        UIDevice.CurrentDevice.BatteryMonitoringEnabled = true;
         panel.Hidden = true;
         BenchmarkRun run = new(preset, ProblemReport.AppVersion(ProblemReport.InformationalVersion), Environment.OSVersion.Version.ToString(), HeatNow,
-            HeatNow, MemoryUse.Used() ?? 0, MemoryUse.Limit(), changed);
+            HeatNow, MemoryUse.Used() ?? 0, MemoryUse.Limit(), changed, PluggedInNow);
         Save(run);
         Repeat(Sample);
     }
@@ -123,13 +128,13 @@ internal sealed class BenchmarkScreen(BenchmarkPanel panel, UIView files, bool c
     }
 
     /// <summary>
-    /// Reads the heat and the memory use.
+    /// Reads the heat, the memory use and whether the phone is on the cable.
     /// </summary>
     private void Sample()
     {
         if (_run is not { } run) return;
 
-        BenchmarkRun now = run.Now.With(HeatNow, MemoryUse.Used() ?? 0);
+        BenchmarkRun now = run.Now.With(HeatNow, MemoryUse.Used() ?? 0, PluggedInNow);
         if (now.IsNews(run.Saved)) Save(now);
         else _run = (now, run.Saved);
     }

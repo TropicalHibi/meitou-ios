@@ -41,6 +41,7 @@ internal static class BenchmarkText
             Loc.Tr("The benchmark always draws {1} pixels, so your own game can run faster or slower.", result.Resolution),
         ];
 
+        if (run.PluggedIn) lines.Add(Loc.Tr("The phone was plugged in during the run. Charging makes it warmer, which can slow it down."));
         if (run.Left) lines.Add(Loc.Tr("You left the app during the run, so this result can't be compared. Please run it again."));
         if (run.Changed) lines.Add(ChangedText());
         if (run.Comparable) lines.Add(ShareText());
