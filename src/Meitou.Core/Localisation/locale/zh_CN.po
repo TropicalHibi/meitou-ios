@@ -16645,7 +16645,7 @@ msgid "iOS gives Meitou only {1} GB of memory. The game needs about {2} GB, so i
 msgstr "iOS 只给 Meitou 分配了 {1} GB 内存。游戏大约需要 {2} GB，因此很可能会自行关闭。"
 
 msgid "Install Meitou again with the newest version of iloader. Don't delete the app first, or your saves and Kenshi files are gone. If this text stays, your iPhone probably has too little memory."
-msgstr "请用最新版 iloader 重新安装 Meitou。不要先删除应用，否则存档和 Kenshi 文件会丢失。如果这段文字仍然出现，很可能是您的 iPhone 内存不足。"
+msgstr "请用最新版 iloader 重新安装 Meitou。不要先删除应用，否则存档和 Kenshi 文件会丢失。如果这段文字仍然出现，很可能是你的 iPhone 内存不足。"
 
 msgid "Which iPhones work"
 msgstr "哪些 iPhone 可用"

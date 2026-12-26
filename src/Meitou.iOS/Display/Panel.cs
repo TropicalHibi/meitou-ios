@@ -81,6 +81,12 @@ internal abstract class Panel : UIView
     };
 
     /// <summary>
+    /// Lets <paramref name="label"/> be cut before the panel's buttons and other texts are, such as with a large text size in iOS's settings.
+    /// </summary>
+    protected static void CutFirst(UILabel label) =>
+        label.SetContentCompressionResistancePriority((float)UILayoutPriority.DefaultLow, UILayoutConstraintAxis.Vertical);
+
+    /// <summary>
     /// A button that runs <paramref name="pressed"/> on the main thread.
     /// </summary>
     protected static UIButton Button(string title, Action pressed)

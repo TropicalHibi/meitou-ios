@@ -16262,7 +16262,7 @@ msgid "iOS gives Meitou only {1} GB of memory. The game needs about {2} GB, so i
 msgstr "O iOS dá ao Meitou só {1} GB de memória. O jogo precisa de cerca de {2} GB, então provavelmente vai fechar sozinho."
 
 msgid "Install Meitou again with the newest version of iloader. Don't delete the app first, or your saves and Kenshi files are gone. If this text stays, your iPhone probably has too little memory."
-msgstr "Instale o Meitou de novo com a versão mais recente do iloader. Não apague o app antes, ou você perderá seus jogos salvos e os arquivos do Kenshi. Se este texto continuar, seu iPhone provavelmente tem pouca memória."
+msgstr "Instale o Meitou de novo com a versão mais recente do iloader. Não apague o app antes, ou você perderá seus jogos salvos e os arquivos do Kenshi. Se este texto continuar, seu iPhone provavelmente não tem memória suficiente."
 
 msgid "Which iPhones work"
 msgstr "Quais iPhones funcionam"

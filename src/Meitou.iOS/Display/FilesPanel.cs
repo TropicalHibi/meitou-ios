@@ -8,8 +8,8 @@ using Meitou.Localisation;
 namespace Meitou.Ios.Display;
 
 /// <summary>
-/// The panel over the test screen: a warning when there is too little memory, what the app found of the player's Kenshi files, a button to check again,
-/// a try of copy and paste, and the buttons that start the game.
+/// The panel over the test screen: a warning when there is too little memory, what the app found of the player's Kenshi files, a button to check
+/// again, a try of copy and paste, and the buttons that start the game.
 /// </summary>
 internal sealed class FilesPanel : Panel
 {
@@ -68,6 +68,7 @@ internal sealed class FilesPanel : Panel
         ];
         _starts = [.. play, .. tests];
         AllowStart(false, hasSave: false);
+        CutFirst(_files);
         Fill(Stack(UILayoutConstraintAxis.Vertical, WarningLabel(warning), _files, buttons, Stack(UILayoutConstraintAxis.Horizontal, play),
             Stack(UILayoutConstraintAxis.Horizontal, tests), _note));
     }

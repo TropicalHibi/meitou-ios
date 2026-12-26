@@ -39,8 +39,7 @@ internal sealed class BenchmarkPanel : Panel
         _title.Font = UIFont.PreferredHeadline!;
         Hidden = true;
 
-        // With a large text size in iOS's settings, the text is cut before the buttons are.
-        _text.SetContentCompressionResistancePriority((float)UILayoutPriority.DefaultLow, UILayoutConstraintAxis.Vertical);
+        CutFirst(_text);
         Fill(Stack(UILayoutConstraintAxis.Vertical, _title, _text, _presets, _buttons));
     }
 

@@ -25,10 +25,18 @@ internal static class MemoryWarningCheck
         EngineChecks.Require(MemoryWarning.For(null) is null, "It warns without knowing the memory.");
         EngineChecks.Require(MemoryWarning.For(Higher) is null, "It warns with the higher limit.");
         EngineChecks.Require(MemoryWarning.For(MemoryWarning.Needed) is null, "It warns with just enough.");
-        EngineChecks.Require(MemoryWarning.For(MemoryWarning.Needed - 1) is not null, "It does not warn with a little too little.");
 
-        string? warning = MemoryWarning.For(Usual);
-        EngineChecks.Require(warning?.Contains("3.2", StringComparison.Ordinal) == true, "It does not name the memory: " + warning);
+        RequireAmount(MemoryWarning.Needed - 1, "4.9");
+        RequireAmount(Usual, "3.2");
         log.Write("  warns under " + (MemoryWarning.Needed >> 20) + " MB");
+    }
+
+    /// <summary>
+    /// The warning for <paramref name="limit"/> names <paramref name="amount"/>.
+    /// </summary>
+    private static void RequireAmount(long limit, string amount)
+    {
+        string? warning = MemoryWarning.For(limit);
+        EngineChecks.Require(warning?.Contains(amount, StringComparison.Ordinal) == true, "It does not warn of " + amount + " GB: " + warning);
     }
 }

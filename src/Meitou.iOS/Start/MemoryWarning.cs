@@ -27,8 +27,11 @@ internal static class MemoryWarning
     {
         if (limit is not { } bytes || bytes >= Needed) return null;
 
+        // Rounded down, so that it never reads as the memory the game needs.
+        long tenths = bytes * 10 >> 30;
+
         return Loc.Tr("iOS gives Meitou only {1} GB of memory. The game needs about {2} GB, so it will probably close by itself.",
-                BenchmarkReport.Gigabytes(bytes), Needed >> 30)
+                BenchmarkReport.Gigabytes((tenths << 30) / 10), Needed >> 30)
             + "\n"
             + Loc.Tr("Install Meitou again with the newest version of iloader. Don't delete the app first, or your saves and Kenshi files are gone. "
                 + "If this text stays, your iPhone probably has too little memory.");
