@@ -11,6 +11,7 @@
 # "menuopen" leaves the main menu open for -PlayMinutes, and "paused" does so with a new playthrough that pauses itself: the summary's frame times must
 # stay the same.
 # "water" and "grass" take a picture of the swamp round Shark and of Okran's Pride, without people or interface, with any build that has the main menu.
+# "waterturned" is the swamp from another side, and "thickgrass" has ten times the grass of the lowest preset (from the shared build of Issues 11 and 14 on).
 #   powershell -ExecutionPolicy Bypass -File tools/scripts/phone-test.ps1 [-Steps picture,menu] [-Output <folder>]
 # Needs uv (winget install --id=astral-sh.uv -e), the iPhone connected and unlocked, Developer Mode on, and the Kenshi files on the phone.
 # The battery's temperature is read over the cable once a minute.
@@ -35,7 +36,7 @@ $appId = "com.tropicalhibi.meitou"
 # -File hands "picture,menu" over as one word.
 $Steps = @($Steps | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
 $known = @("shaders", "picture", "floor", "menu", "newgame", "leave", "continue", "benchmark", "trymenu", "trynoparticles", "tryashlands", "tryworld",
-    "trygame", "menuopen", "paused", "water", "grass")
+    "trygame", "menuopen", "paused", "water", "waterturned", "grass", "thickgrass")
 $unknown = @($Steps | Where-Object { $_ -notin $known })
 if ($unknown.Count -gt 0) { Write-Host "Unknown step: $($unknown -join ', '). There are $($known -join ', ')."; exit 2 }
 if (-not (Get-Command uvx -ErrorAction SilentlyContinue)) { Write-Host "uv is missing: winget install --id=astral-sh.uv -e, then a new window."; exit 2 }
@@ -44,6 +45,8 @@ if (-not (Get-Command uvx -ErrorAction SilentlyContinue)) { Write-Host "uv is mi
 $memorySettings = @("--env", "DOTNET_GCConserveMemory=5", "--env", "DOTNET_GCGen0MaxBudget=0x1000000")
 # The view of the Christmas menu (TitleSpots, "Ashlands").
 $ashlands = "01008BD247000082448062DC479A9999BF713D0A3E00E01245"
+# The view of the grass in Okran's Pride.
+$grass = "--no-population --at -48153,-25640 --distance 300 --pitch 20 --time 12"
 # Seconds between two looks at the phone.
 $pause = 5
 $folder = Join-Path $Output (Get-Date -Format "yyyy-MM-dd_HH-mm-ss")
@@ -177,8 +180,9 @@ function Format-Result([string] $Name, [bool] $Good, [string] $Text) {
     "$(if ($Good) { "OK  " } else { "FAIL" }) ${Name}: $Text, $picture, $(Get-TemperatureText $Name)"
 }
 
-# Starts the app with one of its steps and waits for it; the real game then goes on for a while. "$Name" is the step's name in the results.
-function Test-Step([string] $Step, [string] $Name = $Step, [string] $Expected = "done") {
+# Starts the app with one of its steps and waits for it; the real game then goes on for a while. "$Name" is the step's name in the results, "$Proof" a text
+# that the log must have.
+function Test-Step([string] $Step, [string] $Name = $Step, [string] $Expected = "done", [string] $Proof = "") {
     Write-Host "$Name ..."
     Add-Temperature $Name -Now
     # The tool ends a running copy of the app first.
@@ -192,14 +196,15 @@ function Test-Step([string] $Step, [string] $Name = $Step, [string] $Expected = 
         $result = Wait-Play $Step $Name
     }
     # The plants near the camera come a little after the first picture.
-    if ($result -eq "done" -and $Name -in "water", "grass") { Start-Sleep -Seconds (3 * $pause) }
+    if ($result -eq "done" -and $Name -in "water", "waterturned", "grass", "thickgrass") { Start-Sleep -Seconds (3 * $pause) }
     Add-Temperature $Name -Now
     Save-Results $Name
 
     $good = $result -eq $Expected
     if ($good -and $Expected -eq "ended") { $good = Test-LastRun $Name $Step "the game ended with code 0" }
-    if ($Name -eq "paused" -and (Test-LastRun $Name $Step "setup failed")) { $good = $false }
-    Format-Result $Name $good "$result$(Get-FrameText $Name $Step)"
+    $doubt = ""
+    if ($Proof -and -not (Test-LastRun $Name $Step $Proof)) { $good, $doubt = $false, ", but the log lacks '$Proof'" }
+    Format-Result $Name $good "$result$doubt$(Get-FrameText $Name $Step)"
 }
 
 # The first and the last frame time in the log of a step, for the summary; empty with fewer than two.
@@ -246,13 +251,13 @@ function Test-Leave([string] $Before) {
 }
 
 # Runs the main menu step with options for the game, in place of the ones on the phone, which come back afterwards.
-function Test-WithOptions([string] $Name, [string] $Options, [string] $Expected) {
+function Test-WithOptions([string] $Name, [string] $Options, [string] $Expected, [string] $Proof = "") {
     $kept = Join-Path $folder "launch-options-before.txt"
     Save-Options $kept
 
     try {
         Send-Options "$Options`n"
-        Test-Step "menu" $Name $Expected
+        Test-Step "menu" $Name $Expected $Proof
     }
     finally {
         Send-Options ([IO.File]::ReadAllText($kept)) "The phone's own launch-options.txt is not back: it is in $kept. Copy it to On My iPhone > Meitou."
@@ -295,9 +300,11 @@ function Invoke-Step([string] $Step, [string] $Before) {
         "tryworld" { Test-WithOptions $Step "--no-gpu --new-game Wanderer --quit-after 300" "ended" }
         "trygame" { Test-WithOptions $Step "--new-game Wanderer" "done" }
         "menuopen" { Test-Step "menu" $Step }
-        "paused" { Test-WithOptions $Step "--new-game Wanderer --exec pause" "done" }
+        "paused" { Test-WithOptions $Step "--new-game Wanderer --exec pause" "done" "console  paused" }
         "water" { Test-WithOptions $Step "--no-population --view swamp-low" "done" }
-        "grass" { Test-WithOptions $Step "--no-population --at -48153,-25640 --distance 300 --pitch 20 --time 12" "done" }
+        "grass" { Test-WithOptions $Step $grass "done" }
+        "waterturned" { Test-WithOptions $Step "--no-population --view swamp-low --yaw 240" "done" }
+        "thickgrass" { Test-WithOptions $Step "$grass --exec 'gfx `"Grass density x`" 1'" "done" "console  Grass density x: 1" }
         default { Test-Step $Step }
     }
 }
@@ -317,10 +324,10 @@ function Copy-CrashReports {
 # The lines with memory, battery, temperature and frame numbers of every step, in one file.
 function Export-Numbers {
     $lines = foreach ($step in $Steps | Where-Object { $_ -ne "leave" }) {
-        $started = if ($step -like "try*" -or $step -in "menuopen", "paused", "water", "grass") { "menu" } else { $step }
+        $started = if ($step -like "try*" -or $step -in "menuopen", "paused", "water", "waterturned", "grass", "thickgrass") { "menu" } else { $step }
         "== $step"
         Get-TemperatureLines $step
-        Get-LastRun $step $started | Where-Object { $_ -match "^phone .*(memory|battery|frames:)" }
+        Get-LastRun $step $started | Where-Object { $_ -match "^phone .*(memory|collecting|battery|frames:)" }
     }
     $lines | Set-Content (Join-Path $folder "numbers.txt")
 }
