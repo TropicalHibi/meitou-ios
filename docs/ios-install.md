@@ -106,6 +106,8 @@ To build, choose a building, tap where it goes, turn it with the two arrows at t
 
 ## If something goes wrong
 
+What is known not to work yet is in [known problems](ios-known-problems.md).
+
 | What you see | What to do |
 | --- | --- |
 | "not here yet" or "wrong place" | The folder must be On My iPhone > Meitou > Kenshi, with `data` in it |

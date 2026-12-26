@@ -15,7 +15,6 @@ This is an early test version of Meitou for the iPhone, based on Meitou v0.52.0.
 ## Doesn't work
 
 - **Multiplayer and voice chat.** Neither is supported yet. An iPhone can't host a game, and joining one was never tried.
-- **Web links in the menus** do nothing. Only the Feedback button opens Safari, with a report for this project.
 
 ## Never tried
 
