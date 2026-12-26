@@ -142,6 +142,9 @@ The verified model (the MSL that spirv-cross makes, the pipeline reflection, and
   textures, once per encoder and table version (the residency stays for the encoder's life); `ReleaseTexture` drops the residency of every entry
     naming the released images (`MetalBindlessTable.Forget`), since an owner may free its index late (the motion meshes' depth is freed only when it
     next draws, which a Disabled upscaler never does): without it a resize left a freed texture in the resident list;
+- a released texture's views keep their handles until its Metal objects go (`ReleaseTextureNow`), as on Vulkan: a pass recorded later in the frame may
+  still draw with one. The interface's queued glyphs do when their atlas grows. **Verified** on Linux (Vulkan, the phone's New game screen): choosing a
+  fourth start grows the 512² atlas while two queued runs still use the old one;
 - **every** descriptor set of a program translated with argument buffers becomes one (spirv-cross's
   `MslArgumentBuffers` is global). A set's buffer members are `constant T*` pointers, so the
   runtime fills them with the buffers' **GPU addresses** (`MTLBuffer.gpuAddress` + offset; the CPU
