@@ -85,6 +85,24 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
   before the game opens `log.txt` anew (`Start/AppLog`): with both, two writers would write over each other (**Verified** on Linux). Don't set
   `MEITOU_LOG_TIMES` there.
 
+### The long run
+
+`phone-test.ps1 -Steps stress` plays by itself for an hour (`-StressMinutes`). It needs nothing in the app:
+
+- The game's [control channel](agent-playtest.md#4-the-control-channel) listens on the phone's own 127.0.0.1 (`MEITOU_CONTROL_PORT`, set at the launch), and
+  `pymobiledevice3 usbmux forward` carries the port over the cable.
+- `MEITOU_DATA_DIR` points at `Documents/MeitouStress`, which each run makes anew: Potato and the first settings, and all of the run's saves. The player's
+  settings and saves in `Documents/Meitou` are never opened, also when the run is cut off. The path comes from the phone (`apps query`), since it changes
+  with an installation. The script ends the app afterwards.
+- A new Wanderer game is moved to Mongrel and gets four more characters, all with every stat at 100. The game's `state` lists a building while a character
+  of the player is inside: they go back to the street then, since a shop at night is trespassing. Their way is made of straight legs without a building's floor
+  (`ground-at`, `path-check`), and they hold their ground instead of running after enemies.
+- For a third of the time two bandits come every two minutes. Then the game's Squad size and Global population multipliers go to 3 and 4, for squads made from
+  then on, and eight come. The squad is healed every minute, and dead members are replaced.
+- `summary.txt` has the frames a second, longest frame, memory and heat of every ten minutes, `stress-minutes.csv` the characters and the battery of every
+  minute, `stress-notes.txt` what went wrong.
+- Listing all characters once a minute costs a frame some time, and the cable charges the phone, which may warm it. The run says nothing about touch.
+
 ### Saves
 
 - **Leaving the app saves the game** into the slot `autosave-left`, at most once a minute (`Start/LeaveSave`). The app asks as soon as something covers it,

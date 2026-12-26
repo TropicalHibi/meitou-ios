@@ -14,6 +14,9 @@
 # without packing the heap, with 64 instead of 16 MB of new objects between two cleanups, and both. Each benchmark waits until the battery is cool.
 # "water" and "grass" take a picture of the swamp round Shark and of Okran's Pride, without people or interface, with any build that has the main menu.
 # "waterturned" is the swamp from another side, and "thickgrass" has ten times the grass of the lowest preset (from the shared build of Issues 11 and 14 on).
+# "stress" plays by itself for -StressMinutes (docs/ios-port.md "The long run"): five characters walk the streets of Mongrel, a third of the time with the
+# usual enemies, then with the largest enemy squads and four times as many. Its settings and saves are in Documents/MeitouStress on the phone, which each
+# run makes anew, so that it touches none of the player's. It ends Meitou when it is over.
 #   powershell -ExecutionPolicy Bypass -File tools/scripts/phone-test.ps1 [-Steps picture,menu] [-Output <folder>]
 # Needs uv (winget install --id=astral-sh.uv -e), the iPhone connected and unlocked, Developer Mode on, and the Kenshi files on the phone.
 # The battery's temperature is read over the cable once a minute.
@@ -26,7 +29,9 @@ param(
     [string] $Output = (Join-Path ([Environment]::GetFolderPath("MyDocuments")) "MeitouPhoneTest"),
     [int] $TimeoutMinutes = 15,
     # How long the real game, or a menu that is left open, goes on after its picture came.
-    [int] $PlayMinutes = 5
+    [int] $PlayMinutes = 5,
+    # How long "stress" plays, after its start of a few minutes.
+    [int] $StressMinutes = 60
 )
 # Not "Stop": Windows PowerShell would take the tool's progress lines for errors. Exit codes are checked instead.
 $ErrorActionPreference = "Continue"
@@ -38,7 +43,7 @@ $appId = "com.tropicalhibi.meitou"
 # -File hands "picture,menu" over as one word.
 $Steps = @($Steps | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
 $known = @("shaders", "picture", "floor", "menu", "newgame", "leave", "continue", "benchmark", "trymenu", "trynoparticles", "tryashlands", "tryworld",
-    "trygame", "menuopen", "paused", "water", "waterturned", "grass", "thickgrass", "benchloose", "benchnew", "benchboth")
+    "trygame", "menuopen", "paused", "water", "waterturned", "grass", "thickgrass", "benchloose", "benchnew", "benchboth", "stress")
 $unknown = @($Steps | Where-Object { $_ -notin $known })
 if ($unknown.Count -gt 0) { Write-Host "Unknown step: $($unknown -join ', '). There are $($known -join ', ')."; exit 2 }
 if (-not (Get-Command uvx -ErrorAction SilentlyContinue)) { Write-Host "uv is missing: winget install --id=astral-sh.uv -e, then a new window."; exit 2 }
@@ -346,9 +351,441 @@ function Invoke-Step([string] $Step, [string] $Before) {
         "grass" { Test-WithOptions $Step $grass "done" }
         "waterturned" { Test-WithOptions $Step "--no-population --view swamp-low --yaw 240" "done" }
         "thickgrass" { Test-WithOptions $Step "$grass --exec 'gfx `"Grass density x`" 1'" "done" "console  Grass density x: 1" }
+        "stress" {
+            Wait-Cool $Step
+            Test-Stress
+        }
         default { Test-Step $Step }
     }
 }
+
+#region The long run
+
+# The town, its characters, and the port the game listens on, on the phone only. The cable carries it to the PC.
+$stressTown = "Mongrel"
+$stressMembers = 5
+$gamePort = 48100
+# The run's own settings and saves, in the app's Documents folder.
+$stressFolder = "MeitouStress"
+# Enemies that come every two minutes, with the usual squads and with the large ones, and the most that stand at once.
+$waveUsual = 2
+$waveLarge = 8
+$waveMost = 30
+# The line to the game: the client, its reader and writer, and the number of the last command.
+$line = @{ Client = $null; Reader = $null; Writer = $null; Id = 0; Port = 0; Forward = $null }
+# What the run notes down: a row a minute, and what went wrong.
+$stressRows = [Collections.Generic.List[object]]::new()
+$stressNotes = [Collections.Generic.List[string]]::new()
+
+# Plays the long run; its lines for the summary.
+function Test-Stress {
+    Write-Host "stress: $StressMinutes minutes in $stressTown. Leave the phone alone, connected and unlocked, and this PC on ..."
+    $container = Find-DataFolder
+    if (-not $container) { return "FAIL stress: the phone does not tell the app's folder, so nothing was started" }
+
+    # Settings of an earlier run would still have the large squads. The folder is this step's own; without one the tool fails.
+    Invoke-Phone @("apps", "rm", "--documents", $app, "/Documents/$stressFolder") | Out-Null
+    Add-Temperature "stress" -Now
+    $result = "not started"
+    try {
+        $variables = @("--env", "MEITOU_DATA_DIR=$container/Documents/$stressFolder", "--env", "MEITOU_CONTROL_PORT=$gamePort")
+        $lines = Invoke-Phone (@("developer", "dvt", "launch", "$app --start newgame") + $variables)
+        Assert-Phone "Starting Meitou" $lines
+        $result = Wait-Step "newgame" "stress"
+        if ($result -eq "done") { $result = Invoke-Stress }
+    }
+    finally {
+        Close-Game
+        Set-Awake $false
+        Add-Temperature "stress" -Now
+        Save-Results "stress"
+        # Not left running: a game played on from here would be saved in the run's own folder.
+        Stop-App
+        $stressRows | Export-Csv -NoTypeInformation (Join-Path $folder "stress-minutes.csv")
+        $stressNotes | Set-Content (Join-Path $folder "stress-notes.txt")
+    }
+
+    Format-Result "stress" ($result -eq "done") "$result after $($stressRows.Count) of $StressMinutes minutes"
+    Get-StressTable
+}
+
+# The app's folder on the phone, which changes with an installation; nothing when the phone does not tell it.
+function Find-DataFolder {
+    $answer = (Invoke-Phone @("apps", "query", $app)) -join "`n"
+    if ($answer -match '"Container":\s*"([^"]+)"') { $Matches[1] }
+}
+
+# Keeps Windows from going to sleep, which would end the run.
+function Set-Awake([bool] $Awake) {
+    if ($env:OS -ne "Windows_NT") { return }
+
+    if (-not ("PhoneTest.Power" -as [type])) {
+        Add-Type -Namespace PhoneTest -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);'
+    }
+    # ES_CONTINUOUS, with ES_SYSTEM_REQUIRED while it runs.
+    $flags = if ($Awake) { [uint32] 2147483649 } else { [uint32] 2147483648 }
+    [PhoneTest.Power]::SetThreadExecutionState($flags) | Out-Null
+}
+
+# Notes something for the results, with the time.
+function Add-Note([string] $Text) {
+    $stressNotes.Add(("{0:HH:mm:ss} {1}" -f (Get-Date), $Text))
+}
+
+# Carries the game's port over the cable to a free one of this PC.
+function Start-Forward {
+    $free = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    $free.Start()
+    $line.Port = $free.LocalEndpoint.Port
+    $free.Stop()
+
+    $words = @("--managed-python", $tool, "usbmux", "forward", "$($line.Port)", "$gamePort")
+    $line.Forward = Start-Process uvx -ArgumentList $words -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $scratch "forward.txt") `
+        -RedirectStandardError (Join-Path $scratch "forward-errors.txt")
+}
+
+# Connects to the game; false when it does not answer within a minute.
+function Connect-Game {
+    foreach ($try in 1..12) {
+        Disconnect-Game
+        try {
+            $line.Client = [Net.Sockets.TcpClient]::new("127.0.0.1", $line.Port)
+            $line.Client.ReceiveTimeout = 15000
+            $stream = $line.Client.GetStream()
+            $line.Reader = [IO.StreamReader]::new($stream)
+            $line.Writer = [IO.StreamWriter]::new($stream)
+            $line.Writer.NewLine = "`n"
+            $line.Writer.AutoFlush = $true
+            if ((Send-Game "events off").ok) { return $true }
+        }
+        catch { Add-Note "no connection yet: $($_.Exception.Message)" }
+        Start-Sleep -Seconds $pause
+    }
+    $false
+}
+
+# Drops the connection.
+function Disconnect-Game {
+    if ($line.Client) { $line.Client.Dispose() }
+    $line.Client = $null
+}
+
+# Ends the connection and what carries it. The tool runs in processes of its own below uvx.
+function Close-Game {
+    Disconnect-Game
+    if (-not $line.Forward) { return }
+
+    if ($env:OS -eq "Windows_NT") { & taskkill /T /F /PID $line.Forward.Id 2>&1 | Out-Null }
+    else { Stop-Process -Id $line.Forward.Id -ErrorAction SilentlyContinue }
+    $line.Forward.WaitForExit(5000) | Out-Null
+    $line.Forward = $null
+}
+
+# Sends one of the game's console commands (docs/agent-playtest.md); its reply, with "ok" and "data" or "error". Throws when the connection is lost.
+# "$NoReply" does not wait for one that comes much later.
+function Send-Game([string] $Command, [switch] $NoReply) {
+    if (-not $line.Client) { throw "not connected" }
+
+    $line.Id++
+    $line.Writer.WriteLine("$($line.Id) $Command")
+    if ($NoReply) { return }
+
+    while ($true) {
+        $text = $line.Reader.ReadLine()
+        if ($null -eq $text) { throw "the game closed the connection" }
+        $reply = $text | ConvertFrom-Json
+        if ($reply.id -ne $line.Id) { continue }
+
+        if (-not $reply.ok) { Add-Note "${Command}: $($reply.error)" }
+        return $reply
+    }
+}
+
+# Sets the run up and plays it; "done", or how it stopped before that.
+function Invoke-Stress {
+    Set-Awake $true
+    Start-Forward
+    if (-not (Connect-Game)) { return "the game does not answer over the cable" }
+
+    try {
+        $route = @(Enter-Town)
+        if ($route.Count -lt 3) { return "no way through the streets of $stressTown was found" }
+        Add-Members $route[0] 1
+    }
+    catch { return "stopped while it was set up ($($_.Exception.Message))" }
+
+    Invoke-Minutes $route
+}
+
+# Puts the first character into the town and finds the squad's way through it. The game is paused meanwhile: the town's middle may be inside a building,
+# where standing at night is a crime.
+function Enter-Town {
+    $first = @(Get-Characters | Where-Object { $_.player })[0]
+    Send-Game "select $($first.id)" | Out-Null
+    $moved = Send-Game "tp $stressTown"
+    if (-not $moved.ok) { return }
+
+    Start-Sleep -Seconds 2
+    Send-Game "pause" | Out-Null
+    $town = (Send-Game "town $stressTown").data
+    foreach ($try in 1..8) {
+        # The town's buildings and ways are still loading at first.
+        Start-Sleep -Seconds (3 * $pause)
+        $route = @(Find-Route $town)
+        if ($route.Count -ge 3) { break }
+        # In case they load only while the game runs.
+        if ($try -eq 4) { Send-Game "resume" | Out-Null }
+    }
+    if ($route.Count -lt 3) { return }
+
+    Add-Note "the way: $(($route | ForEach-Object { "$($_.X) $($_.Z)" }) -join ', ')"
+    Move-Squad @($first.id) $route[0]
+    Send-Game "resume" | Out-Null
+    $route
+}
+
+# Three to five places outdoors, each a straight walk from the one before, on which there is no building: so nobody walks into a shop.
+function Find-Route($Town) {
+    $spots = foreach ($reach in 0, 100, 200, 300, 400) {
+        foreach ($turn in 0..7) {
+            if ($reach -eq 0 -and $turn -gt 0) { continue }
+            $angle = $turn * [Math]::PI / 4
+            [PSCustomObject]@{ X = [int] ($Town.x + $reach * [Math]::Cos($angle)); Z = [int] ($Town.z + $reach * [Math]::Sin($angle)) }
+        }
+    }
+    $free = @($spots | Where-Object { Test-Outdoors $_.X $_.Z })
+    $best = @()
+    foreach ($start in $free | Select-Object -First 8) {
+        $route = @($start)
+        while ($route.Count -lt 5) {
+            $last = $route[-1]
+            $next = $free | Where-Object { $_ -notin $route -and (Get-Distance $_ $last) -ge 90 } | Sort-Object { Get-Distance $_ $last } |
+                Select-Object -First 6 | Where-Object { Test-Way $last $_ } | Select-Object -First 1
+            if (-not $next) { break }
+            $route += $next
+        }
+        if ($route.Count -gt $best.Count) { $best = $route }
+        if ($best.Count -ge 5) { break }
+    }
+    $best
+}
+
+# The distance between two places, in the game's units (10 are a metre).
+function Get-Distance($From, $To) {
+    [Math]::Sqrt([Math]::Pow($From.X - $To.X, 2) + [Math]::Pow($From.Z - $To.Z, 2))
+}
+
+# Whether a place is on open ground, not on a building's floor.
+function Test-Outdoors([int] $X, [int] $Z) {
+    $answer = Send-Game "ground-at $X $Z"
+    $answer.ok -and $answer.data.text -match " floor -1 "
+}
+
+# Whether the way between two places is a straight one over open ground.
+function Test-Way($From, $To) {
+    $path = Send-Game "path-check $($From.X) $($From.Z) $($To.X) $($To.Z)"
+    if (-not $path.ok -or -not $path.data.reachable -or $path.data.length -gt 1.1 * $path.data.straight) { return $false }
+
+    $parts = [Math]::Ceiling((Get-Distance $From $To) / 20)
+    foreach ($part in 1..$parts) {
+        $x = [int] ($From.X + ($To.X - $From.X) * $part / $parts)
+        $z = [int] ($From.Z + ($To.Z - $From.Z) * $part / $parts)
+        if (-not (Test-Outdoors $x $z)) { return $false }
+    }
+    $true
+}
+
+# The characters round the camera, the squad's too, as the game lists them.
+function Get-Characters {
+    $answer = Send-Game "world --kind character --radius 5000 --limit 1500"
+    if ($answer.ok) { $answer.data }
+}
+
+# Fills the squad up from "$Living" characters and makes it strong enough for an hour. It holds its ground, so that nobody runs after an enemy into a
+# building.
+function Add-Members($At, [int] $Living) {
+    for ($number = $Living; $number -lt $stressMembers; $number++) {
+        Send-Game "spawn-at $($At.X) $($At.Z) `"Dust Bandit`" --faction player" | Out-Null
+    }
+    $squad = @(Get-Squad (Get-Characters))
+    if ($squad.Count -lt $stressMembers) { Add-Note "only $($squad.Count) characters in the squad" }
+    Send-Game "select $(($squad | ForEach-Object { $_.id }) -join ' ')" | Out-Null
+    Send-Game "maxstats" | Out-Null
+    Send-Game "stance hold on" | Out-Null
+}
+
+# The living characters of the player among some.
+function Get-Squad([object[]] $Characters) {
+    $Characters | Where-Object { $_.player -and $_.state -ne "dead" }
+}
+
+# Teleports characters to a place, the camera with them.
+function Move-Squad([string[]] $Ids, $To) {
+    Send-Game "select $($Ids -join ' ')" | Out-Null
+    Send-Game "tp $($To.X) $($To.Z)" | Out-Null
+}
+
+# Plays until the time is over; "done", or how it stopped before that.
+function Invoke-Minutes($Route) {
+    # The summary counts the time from this command on, which the log shows.
+    Send-Game "speed 1" | Out-Null
+    $began = Get-Date
+    $large = $false
+    $minute = 0
+    $state = @{ Ids = @(); Enemies = @(); Looked = $false }
+
+    while ($minute -lt $StressMinutes) {
+        try {
+            if (-not $large -and $minute -ge $StressMinutes / 3) {
+                Invoke-Phone @("developer", "dvt", "screenshot", (Join-Path $folder "stress-usual.png")) | Out-Null
+                Set-LargeSquads
+                $large = $true
+            }
+            Invoke-Minute $Route $state $minute $large
+            while ((Get-Date) -lt $began.AddMinutes($minute + 1)) {
+                Start-Sleep -Seconds (2 * $pause)
+                Watch-Squad $Route $state
+            }
+        }
+        catch {
+            Add-Note "minute ${minute}: $($_.Exception.Message)"
+            if (-not (Test-Running)) { return "closed" }
+            if (-not (Connect-Game)) { return $(if (Test-Running) { "the game stopped answering" } else { "closed" }) }
+            while ((Get-Date) -lt $began.AddMinutes($minute + 1)) { Start-Sleep -Seconds $pause }
+        }
+        $minute = [Math]::Max($minute, [int] [Math]::Floor(((Get-Date) - $began).TotalMinutes))
+    }
+    "done"
+}
+
+# What happens once a minute: the squad is healed and counted, and every second minute it starts its way again, with new
+# characters for dead ones, and meets enemies.
+function Invoke-Minute($Route, $State, [int] $Minute, [bool] $Large) {
+    Set-Awake $true
+    Add-Temperature "stress" -Now
+    $all = @(Get-Characters)
+    $squad = @(Get-Squad $all)
+    $State.Ids = @($squad | ForEach-Object { $_.id })
+    $State.Looked = $false
+    $standing = @($all | Where-Object { $_.id -in $State.Enemies -and $_.state -eq "alive" })
+    $State.Enemies = @($standing | ForEach-Object { $_.id })
+
+    $stressRows.Add([PSCustomObject]@{
+        Time = Get-Date -Format "HH:mm:ss"
+        Minute = $Minute
+        LargeSquads = $Large
+        Battery = if ($temperatures.Count -gt 0) { $temperatures[-1].Degrees.ToString([Globalization.CultureInfo]::InvariantCulture) } else { "" }
+        Characters = $all.Count
+        Alive = @($all | Where-Object { $_.state -eq "alive" }).Count
+        Fighting = @($all | Where-Object { $_.inCombat }).Count
+        Hostile = @($all | Where-Object { $_.hostile -and $_.state -eq "alive" }).Count
+        Squad = "$(@($squad | Where-Object { $_.state -eq "alive" }).Count)/$($squad.Count)"
+    })
+
+    foreach ($member in $squad) {
+        Send-Game "select $($member.id)" | Out-Null
+        Send-Game "heal" | Out-Null
+    }
+    if ($Minute % 2 -eq 0) {
+        if ($squad.Count -lt $stressMembers) {
+            Add-Note "$($stressMembers - $squad.Count) of the squad are dead: new ones come"
+            Add-Members $Route[0] $squad.Count
+            $State.Ids = @(Get-Squad (Get-Characters) | ForEach-Object { $_.id })
+        }
+        Start-Walk $Route $State
+        Add-Enemies $Route $State $Large
+    }
+    if ($State.Ids.Count -gt 0) {
+        Send-Game "camera focus $($State.Ids[0])" | Out-Null
+        Send-Game "camera orbit $($State.Ids[0]) 120 --over 50" -NoReply
+    }
+}
+
+# Puts the squad on the start of its way and sends it along and back.
+function Start-Walk($Route, $State) {
+    if ($State.Ids.Count -eq 0) { return }
+
+    Move-Squad $State.Ids $Route[0]
+    $places = @($Route[1..($Route.Count - 1)]) + @($Route[($Route.Count - 2)..0])
+    $queue = ""
+    foreach ($round in 1..4) {
+        foreach ($place in $places) {
+            Send-Game "order move $($place.X) $($place.Z)$queue" | Out-Null
+            $queue = " --queue"
+        }
+    }
+}
+
+# Brings enemies who attack the squad onto its way.
+function Add-Enemies($Route, $State, [bool] $Large) {
+    $wanted = if ($Large) { $waveLarge } else { $waveUsual }
+    foreach ($number in 1..$wanted) {
+        if ($State.Enemies.Count -ge $waveMost) { return }
+        $place = $Route[$number % $Route.Count]
+        $enemy = Send-Game "spawn-at $($place.X) $($place.Z) `"Dust Bandit`" --faction hostile --aggro"
+        if ($enemy.ok) { $State.Enemies += $enemy.data.id }
+    }
+}
+
+# Looks after the squad between the minutes: the clock runs, no conversation is open, and nobody is inside a building.
+function Watch-Squad($Route, $State) {
+    $now = (Send-Game "state").data
+    if ($now.paused) {
+        Add-Note "the game was paused"
+        Send-Game "resume" | Out-Null
+    }
+    if ((Send-Game "dialogue").data.open) { Send-Game "dialogue end" | Out-Null }
+    # The game opens a building while a character of the player is inside. Once a minute at most, so that the squad gets somewhere.
+    if (@($now.interior.views).Count -gt 0 -and -not $State.Looked) {
+        $State.Looked = $true
+        Add-Note "somebody was inside a building: the squad starts its way again"
+        Start-Walk $Route $State
+    }
+}
+
+# Sets the game's own sliders for the size and the number of enemy squads to their most, 3 and 4 times. They act on squads that are made from now on.
+function Set-LargeSquads {
+    Send-Game "ui-open settings:gameplay" | Out-Null
+    Start-Sleep -Seconds 2
+    foreach ($name in "Squad size multiplier", "Global population multiplier") {
+        $set = Send-Game "ui-set `"$name`" 1"
+        if ($set.ok) { Add-Note $set.data.text }
+    }
+    Send-Game "ui-click Close" | Out-Null
+    if ((Send-Game "state").data.screen -eq "settings") { Add-Note "the settings window did not close" }
+}
+
+# The run in parts of ten minutes, from the app's log: frames a second, the longest frame, the most memory and the heat level.
+function Get-StressTable {
+    $parts = [ordered] @{}
+    $seconds = -1.0
+    $memory = 0
+    foreach ($text in Get-LastRun "stress" "newgame") {
+        if ($text -match "^phone .*memory (\d+)[.\d]* MB") { $memory = [int] $Matches[1] }
+        elseif ($text -match "console  > speed 1$") { $seconds = 0.0 }
+        elseif ($seconds -ge 0 -and $text -match "^phone .*frames: ([\d.]+) ms each, ([\d.]+) ms at most.*heat (\w+)") {
+            $each = [double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture)
+            $most = [double]::Parse($Matches[2], [Globalization.CultureInfo]::InvariantCulture)
+            $key = [string] [Math]::Floor($seconds / 600)
+            if (-not $parts.Contains($key)) { $parts[$key] = @{ Lines = 0; Sum = 0.0; Most = 0.0; Memory = 0; Heat = "" } }
+            $part = $parts[$key]
+            $part.Lines++
+            $part.Sum += $each
+            $part.Most = [Math]::Max($part.Most, $most)
+            $part.Heat = $Matches[3]
+            $seconds += 0.6 * $each
+        }
+        if ($seconds -ge 0 -and $parts.Count -gt 0) { $parts[$parts.Count - 1].Memory = [Math]::Max($parts[$parts.Count - 1].Memory, $memory) }
+    }
+
+    foreach ($key in $parts.Keys) {
+        $part = $parts[$key]
+        [string]::Format([Globalization.CultureInfo]::InvariantCulture, "     from minute {0}: {1:0.0} frames a second, longest frame {2:0} ms, memory {3} MB at most, heat {4}",
+            10 * [int] $key, 1000 * $part.Lines / $part.Sum, $part.Most, $part.Memory, $part.Heat)
+    }
+}
+
+#endregion
 
 # Meitou's crash reports only. Apple's memory reports (JetsamEvent) name other apps, so they stay on the phone.
 function Copy-CrashReports {
@@ -366,7 +803,7 @@ function Copy-CrashReports {
 function Export-Numbers {
     $lines = foreach ($step in $Steps | Where-Object { $_ -ne "leave" }) {
         $inMenu = $step -like "try*" -or $step -in "menuopen", "paused", "water", "waterturned", "grass", "thickgrass"
-        $started = if ($inMenu) { "menu" } elseif ($step -like "bench*") { "benchmark" } else { $step }
+        $started = if ($inMenu) { "menu" } elseif ($step -eq "stress") { "newgame" } elseif ($step -like "bench*") { "benchmark" } else { $step }
         "== $step"
         Get-TemperatureLines $step
         Get-LastRun $step $started | Where-Object { $_ -match "^phone .*(memory|collecting|battery|frames:)" }
