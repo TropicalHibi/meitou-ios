@@ -358,8 +358,7 @@ internal static class TouchChecks
     {
         (PhoneInput input, List<string> seen) = InputChecks.Recorded();
         ScreenKey shift = new(new UiRect(0, 0, 0.1f, 0.1f), null, KeyModifiers.Shift), save = new(new UiRect(0, 0.1f, 0.1f, 0.1f), InputAction.QuickSave, 0);
-        KeyHolds holds = new(new PlayerKeys(input));
-        ScreenKeys keys = new(holds);
+        ScreenKeys keys = new(new PlayerKeys(input));
         keys.Show([shift, save]);
 
         EngineChecks.Require(!keys.Begin(1, new Vector2(0.5f, 0.05f)) && !keys.End(1), "A finger beside the keys counts as one on a key.");
@@ -371,14 +370,6 @@ internal static class TouchChecks
         input.RaiseEvents();
         InputChecks.Expect(seen, "ShiftLeft down held, F5 down held, F5 up free");
         seen.Clear();
-
-        // A button of the player's holds the same key, and goes on holding it.
-        holds.Hold(100, null, KeyModifiers.Shift);
-        keys.End(2);
-        input.RaiseEvents();
-        InputChecks.Expect(seen, "");
-        keys.Begin(2, new Vector2(0.05f, 0.05f));
-        holds.Release(100);
 
         // The key moved on the screen, and then went away.
         keys.Show([shift with { Part = new UiRect(0.5f, 0, 0.1f, 0.1f) }]);

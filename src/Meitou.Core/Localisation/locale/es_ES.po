@@ -15734,9 +15734,6 @@ msgctxt "admin"
 msgid "{1} lines, {2} characters"
 msgstr "{1} líneas, {2} caracteres"
 
-msgid "Camera stick"
-msgstr "Palanca de cámara"
-
 msgid "Cursor"
 msgstr "Cursor"
 
@@ -15766,21 +15763,6 @@ msgstr "Velocidad 2"
 
 msgid "Speed 3"
 msgstr "Velocidad 3"
-
-msgid "Turn the camera left"
-msgstr "Girar la cámara a la izquierda"
-
-msgid "Turn the camera right"
-msgstr "Girar la cámara a la derecha"
-
-msgid "Pause the game first: the world goes on. Drag a control to move it."
-msgstr "Pausa primero el juego: el mundo sigue en marcha. Arrastra un control para moverlo."
-
-msgid "There is no room here. Move a control, or make one smaller."
-msgstr "Aquí no hay sitio. Mueve un control o haz uno más pequeño."
-
-msgid "The layout could not be saved. The log says why."
-msgstr "No se ha podido guardar el diseño. El registro indica el motivo."
 
 msgid "Does nothing on iPhone yet"
 msgstr "Aún sin efecto"

@@ -23,9 +23,10 @@ internal readonly record struct InterfaceNeeds(bool MenuOpen, bool Typing, UiRec
     public bool Building { get; init; }
 
     /// <summary>
-    /// What the phone layout draws over the world; null in another layout. The same object as long as nothing changes.
+    /// How far down the picture (0 to 1) what stands at the bottom left begins: the phone layout's card, a building's panel or build mode's plates; 0
+    /// when nothing does.
     /// </summary>
-    public IReadOnlyList<DrawnPart>? Parts { get; init; }
+    public float LeftTop { get; init; }
 
     /// <summary>
     /// The keys drawn in the picture, which are held while a finger is on them; null in a layout without such keys. The same object as long as nothing changes.
@@ -42,32 +43,6 @@ internal readonly record struct InterfaceNeeds(bool MenuOpen, bool Typing, UiRec
             : null;
         return new(menuOpen, typing, part);
     }
-}
-
-/// <summary>
-/// Something the phone layout draws at <paramref name="Part"/> of the picture (0 to 1).
-/// </summary>
-internal readonly record struct DrawnPart(UiRect Part, PartKind Kind);
-
-/// <summary>
-/// How long a part of the phone layout stays.
-/// </summary>
-internal enum PartKind
-{
-    /// <summary>
-    /// All through play: the rails, the row along the top, the character's card and the portraits.
-    /// </summary>
-    Bar,
-
-    /// <summary>
-    /// For as long as a building is selected or build mode is on: its panel or plates.
-    /// </summary>
-    Plate,
-
-    /// <summary>
-    /// Until the player closes it: a panel that a rail's button opened.
-    /// </summary>
-    Panel,
 }
 
 /// <summary>

@@ -26,7 +26,6 @@ internal static class EngineChecks
         ("Shaders", ShaderCheck.Compile),
         ("Input", InputChecks.Run),
         ("Touch", TouchChecks.Run),
-        ("Control layout", ControlLayoutChecks.Run),
         ("Menu sizes", MenuSizeChecks.Run),
         ("Background", BackgroundChecks.Run),
         ("Kenshi folder", KenshiFolderChecks.Run),

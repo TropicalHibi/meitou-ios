@@ -80,11 +80,10 @@ internal sealed class PlayController : UIViewController
         _keys = new PlayerKeys(picture.Input);
         TouchGestures gestures = _gestures = new(picture.Input, _keys, _magnifier) { Tapped = OnTap };
         CursorPad pad = _pad = new(picture.Input, _keys);
-        KeyHolds holds = new(_keys);
-        _screenKeys = new ScreenKeys(holds);
+        _screenKeys = new ScreenKeys(_keys);
         _surface = new TouchSurface(picture, gestures, _screenKeys, _magnifier);
         _keyboard = new GameKeyboard(picture.Input) { Closed = () => picture.BecomeFirstResponder() };
-        _controls = new TouchControls(_keys, holds, pad)
+        _controls = new TouchControls(_keys, pad)
         {
             Hidden = true,
             RightClick = held => gestures.RightClick = pad.RightClick = held,
@@ -130,7 +129,6 @@ internal sealed class PlayController : UIViewController
     public void ShowControls(string kenshi)
     {
         _keys.Use(kenshi, UserConfig.DefaultPath);
-        _controls.Use(Path.Combine(Path.GetDirectoryName(UserConfig.DefaultPath)!, ControlLayoutFile.Name));
         _controls.Hidden = false;
     }
 
@@ -141,7 +139,6 @@ internal sealed class PlayController : UIViewController
     {
         LetGo();
         _keyboard.Close();
-        _controls.CloseEditor();
         _controls.Hidden = true;
         if (_magnifier.On) ToggleMagnifier();
     }

@@ -83,10 +83,6 @@ To turn the camera, slide two fingers together over the world.
 | Cursor (at the right), then slide on the pad | Move a pointer to something small; tap the pad to click |
 | Rest a finger on a button | Its description |
 
-**Your own places for the dark buttons and the stick:** pause, then hold Hide (the eye) for half a second. Drag a button to move it. Tap one to change its
-size or remove it. Add has more buttons, such as Pause, Inventory or Map. Done keeps the layout, Cancel leaves it as it was, Reset brings the first one back.
-It is in the file `touch-layout.json` in On My iPhone > Meitou > Meitou.
-
 In a menu, Keyboard and Magnify move to the left edge and the other dark buttons are away.
 
 For smoother motion, raise Settings > Display > Frame limit: 60 frames a second at first, 120 at most. Lower it, down to 30, if the phone gets hot.

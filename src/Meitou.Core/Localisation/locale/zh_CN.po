@@ -16533,9 +16533,6 @@ msgctxt "admin"
 msgid "{1} lines, {2} characters"
 msgstr "{1} 条，{2} 个字符"
 
-msgid "Camera stick"
-msgstr "镜头摇杆"
-
 msgid "Cursor"
 msgstr "光标"
 
@@ -16556,21 +16553,6 @@ msgstr "右键点击"
 
 msgid "Stop"
 msgstr "停止"
-
-msgid "Turn the camera left"
-msgstr "向左转动镜头"
-
-msgid "Turn the camera right"
-msgstr "向右转动镜头"
-
-msgid "Pause the game first: the world goes on. Drag a control to move it."
-msgstr "请先暂停游戏：世界仍在运行。拖动控件即可移动它。"
-
-msgid "There is no room here. Move a control, or make one smaller."
-msgstr "这里没有空位。请移动某个控件，或将其缩小。"
-
-msgid "The layout could not be saved. The log says why."
-msgstr "无法保存布局。原因见日志。"
 
 msgid "Does nothing on iPhone yet"
 msgstr "在 iPhone 上暂无效果"

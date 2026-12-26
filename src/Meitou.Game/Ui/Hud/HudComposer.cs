@@ -88,11 +88,6 @@ internal sealed class HudComposer : IDisposable
     /// The phone layout's left half: the character card and the rail of keys and the Body and Stats buttons.
     /// </summary>
     readonly MobileInspector _mobileLeft;
-
-    /// <summary>
-    /// Where the phone layout's parts are, for the controls on the screen.
-    /// </summary>
-    readonly MobileParts _parts = new();
     readonly HudBanners _banners = new();
 
     /// <summary>
@@ -879,32 +874,20 @@ internal sealed class HudComposer : IDisposable
             LeftTaken = both || PanelsShown && _mobileLeft.PanelOpen,
             RightTaken = both || PanelsShown && _mobile.PanelOpen,
             Building = BuildRailShown(player),
-            Parts = player.MobileHud ? Parts(player) : null,
+            LeftTop = LeftTop(player),
             Keys = !player.MobileHud ? null : HardHidden(player) ? [] : _keys.Shown,
         };
     }
 
     /// <summary>
-    /// Where the phone layout's parts are (<see cref="InterfaceNeeds.Parts"/>). The card's place counts as taken also while a building's panel is there.
+    /// Where the phone layout's card, building panel or build mode's plates begin at the left (<see cref="InterfaceNeeds.LeftTop"/>).
     /// </summary>
-    IReadOnlyList<DrawnPart> Parts(PlayerInterface player)
+    float LeftTop(PlayerInterface player)
     {
-        _parts.Begin(player.Width, player.Height);
-        if (BuildRailShown(player))
-        {
-            _parts.Add(PartKind.Bar, _mobileLeft.RailBounds, player.FeedbackPanel.ButtonBounds);
-            _parts.Add(PartKind.Plate, _buildWindow.LastSelectorBounds, _buildWindow.LastDetailsBounds, _buildWindow.LastActionsBounds);
-        }
-        else if (!HardHidden(player))
-        {
-            _parts.Add(PartKind.Bar, _mobileLeft.RailBounds, _mobile.RailBounds, _mobile.TopRow, player.FeedbackPanel.ButtonBounds,
-                _mobileLeft.CardPlace, _squad.LastBounds);
-            if (player.BuildingSelection.BuildingFocus() is not null) _parts.Add(PartKind.Plate, _mobileLeft.CardBounds);
-            if (_mobileLeft.PanelOpen) _parts.Add(PartKind.Panel, _mobileLeft.PanelBounds);
-            if (_mobile.PanelOpen) _parts.Add(PartKind.Panel, _mobile.PanelBounds);
-        }
+        if (!player.MobileHud || player.Height <= 0) return 0f;
 
-        return _parts.End();
+        var part = BuildRailShown(player) ? _buildWindow.LastSelectorBounds : _mobileLeft.CardBounds;
+        return part.Height > 0f ? part.Y / player.Height : 0f;
     }
 
     /// <summary>

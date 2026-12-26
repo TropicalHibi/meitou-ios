@@ -61,7 +61,7 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
 | New game | `newgame` | `--new-game Wanderer` |
 | Continue | `continue` | `--load` with the newest whole save, Meitou's or one in the Kenshi folder; off without one |
 | Benchmark | `benchmark` | `--benchmark potato` with `shark-flyby`; results in `Documents/Benchmark`, then the game ends |
-| None | `defaults` | The main menu in an empty data folder in the caches (`Start/DefaultsTest`), as after a first install, then changed settings and Restore defaults. `log.txt` has a line `defaults  the same ...`, or one `FAILED` for each setting that differs |
+| None | `defaults` | The main menu in an empty data folder in the caches (`Start/DefaultsTest`), as after a first install, then changed settings and Restore defaults. `log.txt` has a line `defaults  the same ...`, or one `FAILED` for each setting that differs; then the game ends |
 
 - `--start <step>` among the app's launch arguments starts a step by itself. `Logs/test-status.txt` says how far it is: `waiting`, then `Floor: done` or
   `Floor: ended`. `tools/scripts/phone-test.ps1` uses both to go through the steps from a Windows PC; its `leave` step
@@ -70,7 +70,7 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
   `MEITOU_...=value` is an environment variable, single quotes keep double ones inside (`--exec 'gfx "Grass density x" 1'`), and a line that starts
   with # is left out. It is read when the app starts.
 - A first start writes the settings file with the Potato preset, the frame limit 60, the larger interface and without Discord (`Start/FirstSettings`);
-  without a file the game takes High. Restore defaults brings the same back (`GamePlatform.FirstSettings`). The harness's check "Restore defaults"
+  without a file the game takes High. Restore defaults brings these back too (`GamePlatform.FirstSettings`), besides what it resets on a PC. The harness's check "Restore defaults"
   compares the two over stand-ins for the graphics settings, also after a restart; the step `defaults` does so with the real ones.
 - `--fps-limit <n>` in that file is the [frame limit](#the-platforms-parts) at the start, 0 for none; the game saves it like one chosen
   in its settings. The benchmark always runs without one.
@@ -229,14 +229,8 @@ the game's entry point. The rules each class follows are in the interfaces' comm
   hence the 0.3 s, which `PhoneInput.Hold` times on the game's thread, with a frame drawn after it. Lists take the wheel's sign only: hence whole notches.
 - `PlayerKeys` presses what `controls.cfg` and the saved settings bind to each action, and reads the settings again after each change.
 - The game's [phone layout](meitou-ui.md#the-phone-layout) draws the keys of play in rails and tells the app where they are (`InterfaceNeeds.Keys`);
-  `ScreenKeys` holds them. `Parts` tells where all it draws is: bars that stay, plates that come with a building, and panels
-  the player opened. The app adds the stick, Stop, Cursor, Right click, Magnify, Keyboard and Hide between the rails, and takes them away where
+  `ScreenKeys` holds them. The app adds the stick, Stop, Cursor, Right click, Magnify, Keyboard and Hide between the rails, and takes them away where
   a panel or window opens; in build mode they move up, clear of its plates. In the original look, which has no such keys, two rows at the top have them; there Menu and Load are held for 0.5 s.
-- **The player's own layout:** holding Hide for 0.5 s in play opens the editor (`ControlEditor`, rules in `LayoutEditing` and `ControlRoom`). Done writes
-  `touch-layout.json` beside the settings (`ControlLayoutFile`): per control its side in points and its distances from the safe area's nearest edges. Without
-  the file, or with a damaged one, `UsualLayout` counts. No control can stand on a bar. One under a plate moves to the nearest free place for that time, and one
-  under a panel is away. The original look keeps its fixed rows.
-- A key can be on the screen twice, in the game's rail and among the player's buttons: `KeyHolds` lets go of it with the last finger.
 - The keyboard's return key is Enter and closes it.
 - Magnify enlarges the picture twice on the screen; the game draws no more pixels.
 - `TouchSettings` writes the Interface scale that makes a bar's unit 0.62 points (150% on an iPhone 18 Pro, 100% on an iPad), once:
@@ -245,7 +239,7 @@ the game's entry point. The rules each class follows are in the interfaces' comm
   menu's rows are 13 points high.
 - The app passes the screen's size as `--phone-screen`, which [sizes the menus](meitou-ui.md#on-a-phone). In a menu the touch controls are hidden, but for
   Magnify and Keyboard at the side. The keyboard opens when a finger taps into a text field, and the picture moves up as far as the field needs.
-- The gestures, the stick, the keys and the settings need no UIKit, and the checks "Touch" and "Control layout" run them.
+- The gestures, the stick, the keys and the settings need no UIKit, and the check "Touch" runs them.
 
 The Mac window has [not been tested](metal-backend.md#the-window-on-macos) since it went behind these interfaces.
 

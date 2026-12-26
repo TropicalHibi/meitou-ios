@@ -15742,9 +15742,6 @@ msgctxt "admin"
 msgid "{1} lines, {2} characters"
 msgstr "Строк: {1}, символов: {2}"
 
-msgid "Camera stick"
-msgstr "Стик камеры"
-
 msgid "Cursor"
 msgstr "Курсор"
 
@@ -15774,21 +15771,6 @@ msgstr "Скорость 2"
 
 msgid "Speed 3"
 msgstr "Скорость 3"
-
-msgid "Turn the camera left"
-msgstr "Повернуть камеру влево"
-
-msgid "Turn the camera right"
-msgstr "Повернуть камеру вправо"
-
-msgid "Pause the game first: the world goes on. Drag a control to move it."
-msgstr "Сначала поставьте игру на паузу: мир не останавливается. Перетащите элемент управления, чтобы переместить его."
-
-msgid "There is no room here. Move a control, or make one smaller."
-msgstr "Здесь нет места. Переместите элемент управления или уменьшите какой-нибудь."
-
-msgid "The layout could not be saved. The log says why."
-msgstr "Не удалось сохранить раскладку. Причина указана в журнале."
 
 msgid "Does nothing on iPhone yet"
 msgstr "Пока не действует"

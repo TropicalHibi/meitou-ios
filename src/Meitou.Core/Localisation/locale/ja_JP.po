@@ -15726,9 +15726,6 @@ msgctxt "admin"
 msgid "{1} lines, {2} characters"
 msgstr "{1} 行、{2} 文字"
 
-msgid "Camera stick"
-msgstr "カメラスティック"
-
 msgid "Cursor"
 msgstr "カーソル"
 
@@ -15758,21 +15755,6 @@ msgstr "速度2"
 
 msgid "Speed 3"
 msgstr "速度3"
-
-msgid "Turn the camera left"
-msgstr "カメラを左に回す"
-
-msgid "Turn the camera right"
-msgstr "カメラを右に回す"
-
-msgid "Pause the game first: the world goes on. Drag a control to move it."
-msgstr "先にゲームを一時停止してください。世界は動き続けます。ボタンはドラッグで動かせます。"
-
-msgid "There is no room here. Move a control, or make one smaller."
-msgstr "ここには空きがありません。ボタンを動かすか、小さくしてください。"
-
-msgid "The layout could not be saved. The log says why."
-msgstr "配置を保存できませんでした。理由はログにあります。"
 
 msgid "Does nothing on iPhone yet"
 msgstr "iPhoneではまだ効果なし"

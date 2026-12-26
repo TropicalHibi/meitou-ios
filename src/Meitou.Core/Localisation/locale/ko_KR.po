@@ -15726,9 +15726,6 @@ msgctxt "admin"
 msgid "{1} lines, {2} characters"
 msgstr "{1}줄, {2}자"
 
-msgid "Camera stick"
-msgstr "카메라 스틱"
-
 msgid "Cursor"
 msgstr "커서"
 
@@ -15758,21 +15755,6 @@ msgstr "속도 2"
 
 msgid "Speed 3"
 msgstr "속도 3"
-
-msgid "Turn the camera left"
-msgstr "카메라를 왼쪽으로 회전"
-
-msgid "Turn the camera right"
-msgstr "카메라를 오른쪽으로 회전"
-
-msgid "Pause the game first: the world goes on. Drag a control to move it."
-msgstr "먼저 게임을 일시정지하세요. 세계는 계속 움직입니다. 버튼을 끌어서 옮길 수 있습니다."
-
-msgid "There is no room here. Move a control, or make one smaller."
-msgstr "여기에는 자리가 없습니다. 버튼을 옮기거나 더 작게 만드세요."
-
-msgid "The layout could not be saved. The log says why."
-msgstr "배치를 저장하지 못했습니다. 이유는 로그에 있습니다."
 
 msgid "Does nothing on iPhone yet"
 msgstr "iPhone에서는 아직 효과 없음"
