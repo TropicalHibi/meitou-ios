@@ -159,6 +159,8 @@ The game needs more memory than iOS gives an app by default, so the app asks for
 - **Verified** on Linux with iloader's signing library, `apple-codesign-quick` 0.2.0, on a small arm64 iOS executable signed this way by `rcodesign`: it
   finds the request there and none in an unsigned one. That version and 0.1.0, of iloader 2.4.1 to 2.4.5, replace the signature.
 - SideStore does not turn the limit on for a free Apple account (**Verified** in SideSign 752d1ef, `Feature.freeFeatures`).
+- **Observed** on an iPhone 18 Pro, iOS 27.3.1: 8192 MB with the build of c9be08d87, 6144 MB with every build before it on the same iOS. That build is the
+  first with the request above and with `LSSupportsGameMode` and a games `LSApplicationCategoryType` in `Info.plist`; which of them did it was not tested apart.
 - `Logs/log.txt` has the limit in the line `phone     starting ...`. Under 5 GB the start screen warns the player (`Start/MemoryWarning`), but starts the
   game all the same.
 
