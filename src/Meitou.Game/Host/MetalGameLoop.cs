@@ -633,7 +633,8 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     }
 
     /// <summary>
-    /// The loading bar's fraction while the start or a scene loads, for the Dock icon (<see cref="MetalDisplay.LoadProgress"/>); null otherwise.
+    /// The loading bar's fraction while the start or a scene loads, for the Dock icon (<see cref="IMacWindow.LoadProgress"/>); null
+    /// otherwise.
     /// </summary>
     double? LoadFraction() =>
         (_startLoading || host.Transitions.ActiveSceneLoad is not null) && host.Loader.Screen is { } screen ? screen.Progress : null;
@@ -1214,7 +1215,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             host.DevConsoleHost.ToggleConsole();
             return true;
         }
-        if (host.Config.DebugMenu && host.Session.Bindings.Matches(InputAction.ToggleDebugMenu, button, held))
+        if (host.Config.DebugMenuEnabled && host.Session.Bindings.Matches(InputAction.ToggleDebugMenu, button, held))
         {
             host.DebugMenu.ToggleMenu();
             return true;
@@ -1314,7 +1315,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             FeedbackButtonInPlay = host.Config.FeedbackButton,
             FeedbackCheckActivity = host.Config.FeedbackCheckActivity,
             PlayerTagRange = host.Config.PlayerTagRange,
-            ShowFactionTag = host.Config.ShowFactionTag,
+            PlayerTagDots = host.Config.PlayerTagDots,
             ItemComparison = host.Config.ItemComparison,
             ItemComparisonDeltas = host.Config.ItemComparisonDeltas,
             ShowWorldRoads = host.Config.ShowWorldRoads,
@@ -2358,7 +2359,11 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// </summary>
     void PointerDown(EngineButton? physical, Vector2 at)
     {
-        if (host.Transitions.Covered) return;
+        if (host.Transitions.Covered)
+        {
+            if (physical == EngineButton.Left) host.Loader.Screen?.Click(at);
+            return;
+        }
         if (physical is not { } mapped) return;
 
         host.Session.Input.SetPointer(mapped, true);
@@ -2508,6 +2513,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         if (host.Transitions.Covered)
         {
             _lastMouse = p;
+            host.Loader.Screen?.PointerMove(Pixels(p));
             return;
         }
         if (PointerMoved(Pixels(p)))
@@ -2634,7 +2640,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// <summary>
     /// Metal keeps F10 for its settings; the shared debug menu is on Ctrl+F10 (or another binding, except F10) when enabled in Advanced settings.
     /// </summary>
-    bool DebugToggle(SilkKey key) => host.Config.DebugMenu && (key == SilkKey.F10
+    bool DebugToggle(SilkKey key) => host.Config.DebugMenuEnabled && (key == SilkKey.F10
         ? Ctrl()
         : KeyMap.Map(key) is { } mapped && mapped != EngineKey.F10 &&
           host.Session.Bindings.Matches(InputAction.ToggleDebugMenu, mapped, InputBindings.Modifiers(Ctrl(), _shiftDown, Alt())));
@@ -3106,7 +3112,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
 
     /// <summary>
     /// The seconds a frame should take, 0 for no wait. In front: the frame limit, only without vsync (vsync already paces the present). Not in
-    /// front (<see cref="MetalDisplay.InBackground"/>), AppKit stops pacing the presents, so vsync and the limit no longer hold:
+    /// front (<see cref="IMacWindow.InBackground"/>), AppKit stops pacing the presents, so vsync and the limit no longer hold:
     /// <see cref="BackgroundPacing"/>. A still, a benchmark or a headless run (its window is never in front) is paced as in front.
     /// </summary>
     double FramePeriod()

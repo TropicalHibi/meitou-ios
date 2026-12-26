@@ -60,6 +60,10 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
     /// The towns built and ready to be taken in at the next tick.
     /// </summary>
     readonly ConcurrentQueue<BuiltTown> _built = new();
+    /// <summary>
+    /// Whether a town the build thread has finished waits for the next tick to take it in (what a test waits on, instead of an unknown time).
+    /// </summary>
+    internal bool TownBuilt => !_built.IsEmpty;
 
     /// <summary>
     /// Sorted staging list of built towns waiting to be committed (at most one per play tick to avoid multi-town spawn spikes).
@@ -2219,7 +2223,11 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
     void Unload(World world, int site, SiteState state)
     {
         _committingSites.Remove(site);
-        if (state.PendingTown is not null) CommitTownStep(world, site, int.MaxValue, int.MaxValue);
+        if (state.PendingTown is not null)
+        {
+            CommitTownStep(world, site, int.MaxValue, int.MaxValue);
+            SettleMade(world, state);
+        }
         else if (world.Fixtures.IsPartial(site)) world.Fixtures.RegisterSite(world, _data, site);
 
         if (state.Status == SiteStatus.Loaded) world.TownSwitchObservers.Lifecycle?.Unloading(world, site);
@@ -2239,6 +2247,22 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
     }
 
     /// <summary>
+    /// The members made in this tick get their state as the last tick's too: a half-made town is finished and leaves in one tick, and what stores
+    /// its squads reads the last tick's state, where they were not in the world yet and were left out for good.
+    /// </summary>
+    static void SettleMade(World world, SiteState state)
+    {
+        var table = world.Characters;
+        foreach (int id in state.Squads)
+        {
+            if (world.Squads.Find(id) is not { } squad) continue;
+
+            foreach (var m in squad.Members)
+                if (!table.IsAlive(m) && table.TryResolveNext(m, out int slot)) table.SyncPrevious(slot);
+        }
+    }
+
+    /// <summary>
     /// Gives a town squad a platoon, kept in the world or stored for its next visit. Returns its id, or -1 for a discarded squad.
     /// </summary>
     int UnloadSquad(World world, int site, Squad squad)
@@ -2252,7 +2276,8 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
         var at = PlatoonPosition(world, squad, new Vector2(squad.Position.X, squad.Position.Z));
         if (remade && !Regenerates(squad.TemplateId, site) && !KeepsPlace(world, squad, at)) SplitBodies(world, squad);
 
-        bool keep = KeepLoaded(world, squad, site, at);
+        // One that moved out of a bought house is not kept with the town: it goes on by its own place, as a roaming squad does.
+        bool keep = squad.MovedOut || KeepLoaded(world, squad, site, at);
         if (!keep && squad.Shop is { } openShop) Trading.TradeSystem.Settle(world, squad, openShop);
 
         var stored = TownSquadState(squad);
@@ -2350,6 +2375,7 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
         State = loaded ? PlatoonState.Loaded : PlatoonState.Unloaded,
         SquadId = loaded ? squad.Id : -1,
         BaseTown = TownIdOf(_data.Sites[site]),
+        MovedOut = squad.MovedOut,
     };
 
     /// <summary>
@@ -2409,7 +2435,7 @@ public sealed partial class PopulationSystem : ITickSystem, Bodies.ICharacterDea
     /// Whether a platoon is one of the save's squads of its <see cref="Platoon.Origin"/> town (<see cref="HoldsSquads"/>): pinned, neither a
     /// never-made stand-in nor a mod's guest.
     /// </summary>
-    static bool HeldSquad(Platoon p) => p.Pinned && !p.Unmade && !p.Guest;
+    static bool HeldSquad(Platoon p) => (p.Pinned || p.MovedOut) && !p.Unmade && !p.Guest;
 
     /// <summary>
     /// A town that makes its own residents at its load (not held: its pool not <c>started</c> and no other squad of the save's) drops its never-made
