@@ -46,9 +46,15 @@ internal sealed class FrameTicks
     }
 
     /// <summary>
-    /// The rate the screen can show that is nearest to <paramref name="wanted"/> frames a second, the lower of two as near; 0 (no limit) stays.
+    /// The rate the screen can show that is nearest to <paramref name="wanted"/> frames a second, the lower of two as near; 0 (no limit) stays. More than
+    /// <see cref="Most"/> is no choice of the player's but a value made for desktops, such as Restore defaults' 240: <see cref="Default"/>.
     /// </summary>
-    public static int Nearest(int wanted) => wanted <= 0 ? 0 : Rates.MinBy(rate => Math.Abs(rate - wanted));
+    public static int Nearest(int wanted) => wanted switch
+    {
+        <= 0 => 0,
+        > Most => Default,
+        _ => Rates.MinBy(rate => Math.Abs(rate - wanted)),
+    };
 
     /// <summary>
     /// The screen's tick. Main thread.

@@ -121,7 +121,7 @@ internal sealed class PhoneDisplay : IMetalDisplay
     public (int Width, int Height)? ScreenPixels => FramebufferSize.X > 0 ? (FramebufferSize.X, FramebufferSize.Y) : null;
 
     /// <summary>
-    /// The rate that is asked of the screen, which follows it; without a limit nothing is asked, and iOS shows 60.
+    /// The rate that is asked of the screen. Without a limit nothing is asked, and it counts as 60, so that a benchmark presents as often on every phone.
     /// </summary>
     public double RefreshRate => _ticks.Limit > 0 ? _ticks.Limit : FrameTicks.Default;
 

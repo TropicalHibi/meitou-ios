@@ -178,7 +178,7 @@ the game's entry point. The rules each class follows are in the interfaces' comm
   thread, until the app is back; the main thread waits until those sent before are scheduled. Between two frames the gate holds the game thread itself.
 - **Frame rate:** the game's Frame limit, 60 at first and at most 120, is the rate `Display/ScreenLink` asks of the screen, and a frame starts at each
   of its ticks (`Display/FrameTicks`, `IMetalDisplay.LimitFrames`). An iPhone's ProMotion screen has 120, 80, 60, 48, 40, 30 and less; a limit between two
-  takes the nearer. Above 60 needs `CADisableMinimumFrameDurationOnPhone` in `Info.plist`, and iOS shows fewer in Low Power Mode or on a hot phone
+  takes the nearer, and one above 120 (Restore defaults asks for 240) becomes 60. Above 60 needs `CADisableMinimumFrameDurationOnPhone` in `Info.plist`, and iOS shows fewer in Low Power Mode or on a hot phone
   ([Apple](https://developer.apple.com/documentation/quartzcore/optimizing-iphone-and-ipad-apps-to-support-promotion-displays)). `Start/FrameSettings`
   makes a saved limit outside 30 to 120 the default at each start: the game's own is 150.
 - **Input:** a Bluetooth keyboard and [touch](#touch), which post to the same `PhoneInput`.

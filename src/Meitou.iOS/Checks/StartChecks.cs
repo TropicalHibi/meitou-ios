@@ -134,8 +134,8 @@ internal static class StartChecks
         File.WriteAllText(file, """{"fpsLimit": 120}""");
         EngineChecks.Require(!FrameSettings.Correct(file) && UserConfig.Load(file).FpsLimit == 120, "The player's limit was replaced.");
 
-        int[] rates = [.. new[] { 0, 1, 34, 35, 55, 60, 71, 101, 360 }.Select(FrameTicks.Nearest)];
-        EngineChecks.Require(rates.SequenceEqual([0, 30, 30, 30, 60, 60, 80, 120, 120]), "The rates are " + string.Join(", ", rates) + ".");
+        int[] rates = [.. new[] { 0, 1, 34, 35, 55, 60, 71, 101, 120, 240 }.Select(FrameTicks.Nearest)];
+        EngineChecks.Require(rates.SequenceEqual([0, 30, 30, 30, 60, 60, 80, 120, 120, 60]), "The rates are " + string.Join(", ", rates) + ".");
     }
 
     /// <summary>
