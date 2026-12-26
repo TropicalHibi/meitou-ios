@@ -15,6 +15,12 @@ The app is made for the iPhone 18 Pro and needs iOS 27. The rest is an estimate:
 
 If you try another iPhone, please [tell us how it runs](https://github.com/TropicalHibi/meitou-ios/issues), even if it works well.
 
+### Tested on
+
+| iPhone | iOS | App | What worked | Benchmark, Potato preset |
+| --- | --- | --- | --- | --- |
+| 18 Pro | 27.3.1 | Test build of December 26, 2026, on Meitou v0.50.0 | New game, touch controls, saving, loading, frame limit up to 120 | 61 frames a second on average; 39 when hot |
+
 ## Seen on the iPhone
 
 - **It slows down when the phone gets hot.** In a busy town, Meitou's benchmark ran at 61 frames a second on a cool phone and 39 on a hot one. If the phone gets hot, lower Settings > Display > Frame limit, or take a break.
