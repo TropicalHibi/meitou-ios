@@ -29,9 +29,14 @@ internal sealed class TouchControls : UIView
     private const float Space = 6;
 
     /// <summary>
-    /// The width of a rail of the game's phone layout and some space, from the safe area's edge: 59 points on an iPhone 18 Pro, 69 on an iPad.
+    /// The least room for a rail of the game's phone layout at the safe area's edge: 60 points on an iPhone 18 Pro, and some space.
     /// </summary>
     private const float RailRoom = 76;
+
+    /// <summary>
+    /// The space from a rail's key to the controls: the rail's own edge is 5 points or a little more from its keys.
+    /// </summary>
+    private const float KeySpace = 21;
 
     /// <summary>
     /// The height of the game's strip, or of the rows here, at the top edge.
@@ -42,6 +47,11 @@ internal sealed class TouchControls : UIView
     /// How much of the screen's height below the stick belongs to the game's card and portraits.
     /// </summary>
     private const float BarsShare = 0.35f;
+
+    /// <summary>
+    /// How much higher the stick stands in build mode, whose plates are higher than the card, as a part of the screen's height.
+    /// </summary>
+    private const float BuildShare = 0.1f;
 
     /// <summary>
     /// The room at a side of the screen that a menu leaves free and that is wide enough for a button: beside the Dynamic Island.
@@ -79,9 +89,14 @@ internal sealed class TouchControls : UIView
     private readonly CursorPad _pad;
 
     /// <summary>
-    /// The rows at the top, and what the Hide controls button hides of the buttons at the right.
+    /// The rows at the top left and right.
     /// </summary>
-    private readonly UIView[] _rows, _buttons;
+    private readonly UIView _leftRow, _rightRow;
+
+    /// <summary>
+    /// What the Hide controls button hides of the buttons at the right.
+    /// </summary>
+    private readonly UIView[] _buttons;
 
     /// <summary>
     /// The buttons at the right.
@@ -102,6 +117,11 @@ internal sealed class TouchControls : UIView
     /// The Magnify and Keyboard buttons at the screen's side, for a menu or a window.
     /// </summary>
     private readonly UIButton _menuMagnify, _menuKeyboard;
+
+    /// <summary>
+    /// The distances that follow the game's layout: of the stick and the buttons from the sides, and of both from the top and the bottom.
+    /// </summary>
+    private NSLayoutConstraint? _stickSide, _gridSide, _stickBottom, _gridTop;
 
     /// <summary>
     /// The player hid the controls.
@@ -143,7 +163,7 @@ internal sealed class TouchControls : UIView
         UIView below = Stack(UILayoutConstraintAxis.Horizontal,
             Key("hand.raised", Loc.Tr("Stop"), InputAction.StopMovement), _cursor, RightClickButton());
 
-        (_rows, _buttons) = ([left, right], [keyboard, _magnify, below]);
+        (_leftRow, _rightRow, _buttons) = (left, right, [keyboard, _magnify, below]);
         _grid = Stack(UILayoutConstraintAxis.Vertical, Stack(UILayoutConstraintAxis.Horizontal, keyboard, _magnify, _hide), below);
         Place(left, right);
         PlaceBesideMenu();
@@ -186,6 +206,7 @@ internal sealed class TouchControls : UIView
         if (menu) LetGo();
         if (needs.LeftTaken) LetGoOfStick();
         if (needs.RightTaken) RightClick?.Invoke(false);
+        KeepClear();
         ShowOrHide();
     }
 
@@ -199,12 +220,13 @@ internal sealed class TouchControls : UIView
     }
 
     /// <summary>
-    /// The cursor pad's pointer stays on the screen.
+    /// The cursor pad's pointer stays on the screen, and the controls beside the rails.
     /// </summary>
     public override void LayoutSubviews()
     {
         base.LayoutSubviews();
         _pad.Screen = new Vector2((float)Bounds.Width, (float)Bounds.Height);
+        KeepClear();
     }
 
     /// <summary>
@@ -344,15 +366,27 @@ internal sealed class TouchControls : UIView
 
             _stick.WidthAnchor.ConstraintEqualTo(StickView.Side),
             _stick.HeightAnchor.ConstraintEqualTo(StickView.Side),
-            _stick.LeadingAnchor.ConstraintEqualTo(safe.LeadingAnchor, RailRoom),
-            _stick.BottomAnchor.ConstraintEqualTo(bars.TopAnchor),
+            _stickSide = _stick.LeadingAnchor.ConstraintEqualTo(safe.LeadingAnchor, RailRoom),
+            _stickBottom = _stick.BottomAnchor.ConstraintEqualTo(bars.TopAnchor),
             _padView.LeadingAnchor.ConstraintEqualTo(_stick.LeadingAnchor),
             _padView.TrailingAnchor.ConstraintEqualTo(_stick.TrailingAnchor),
             _padView.TopAnchor.ConstraintEqualTo(_stick.TopAnchor),
             _padView.BottomAnchor.ConstraintEqualTo(_stick.BottomAnchor),
-            _grid.TrailingAnchor.ConstraintEqualTo(safe.TrailingAnchor, -RailRoom),
-            _grid.TopAnchor.ConstraintEqualTo(safe.TopAnchor, TopRoom),
+            _gridSide = _grid.TrailingAnchor.ConstraintEqualTo(safe.TrailingAnchor, -RailRoom),
+            _gridTop = _grid.TopAnchor.ConstraintEqualTo(safe.TopAnchor, TopRoom),
         ]);
+    }
+
+    /// <summary>
+    /// Moves the stick and the buttons clear of the rails, whose width follows the Interface scale, and of build mode's plates.
+    /// </summary>
+    private void KeepClear()
+    {
+        double keys = _needs.Keys is { Count: > 0 } shown ? shown.Max(key => key.Part.X + key.Part.Width) * Bounds.Width - SafeAreaInsets.Left : 0;
+        nfloat side = (nfloat)Math.Max(keys + KeySpace, RailRoom);
+        (_stickSide!.Constant, _gridSide!.Constant) = (side, -side);
+        _stickBottom!.Constant = _needs.Building ? -BuildShare * Bounds.Height : 0;
+        _gridTop!.Constant = _needs.Building ? Space : TopRoom;
     }
 
     /// <summary>
@@ -360,7 +394,9 @@ internal sealed class TouchControls : UIView
     /// </summary>
     private void ToggleCollapsed()
     {
-        LetGo();
+        // Not the keys: another finger may hold Shift.
+        LetGoOfStick();
+        RightClick?.Invoke(false);
         _collapsed = !_collapsed;
         ShowOrHide();
 
@@ -388,7 +424,9 @@ internal sealed class TouchControls : UIView
     private void ShowOrHide()
     {
         bool menu = _needs.MenuOpen, noStick = _collapsed || menu || _needs.LeftTaken, noButtons = menu || _needs.RightTaken;
-        foreach (UIView view in _rows) view.Hidden = _collapsed || menu || _needs.Keys is not null;
+        bool noRows = _collapsed || menu || _needs.Keys is not null;
+        _leftRow.Hidden = noRows || _needs.LeftTaken;
+        _rightRow.Hidden = noRows || _needs.RightTaken;
         foreach (UIView view in _buttons) view.Hidden = _collapsed;
 
         _grid.Hidden = noButtons;

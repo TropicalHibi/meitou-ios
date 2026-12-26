@@ -3,8 +3,8 @@ using Meitou.Game.Host;
 namespace Meitou.Ios.Touch;
 
 /// <summary>
-/// The Interface scale that fits the screen. It is written once, also into settings that an earlier version of the app left, so that what the player
-/// chooses afterwards stays.
+/// The Interface scale that fits the screen. It is written once, also into settings that a version of the app without touch left, so that what the
+/// player chooses afterwards stays.
 /// </summary>
 internal static class TouchSettings
 {
@@ -21,12 +21,7 @@ internal static class TouchSettings
     /// <summary>
     /// What a file beside the settings is called once it was written.
     /// </summary>
-    private const string DoneSuffix = ".touch2";
-
-    /// <summary>
-    /// The same of the app's first version with touch, which also moved the bars in from the edges: the phone layout keeps clear by itself.
-    /// </summary>
-    private const string FirstSuffix = ".touch";
+    private const string DoneSuffix = ".touch";
 
     /// <summary>
     /// Writes it into the settings <paramref name="file"/> for a screen with <paramref name="room"/>; false when that was done before or could not be
@@ -39,7 +34,6 @@ internal static class TouchSettings
 
         UserConfig settings = UserConfig.LoadFrom(file, []);
         if (settings.InterfaceScale == 1) settings.InterfaceScale = Scale(room);
-        if (File.Exists(file + FirstSuffix)) settings.HudLayout = null;
         settings.Save();
         if (!File.Exists(file))
         {
@@ -50,7 +44,6 @@ internal static class TouchSettings
         try
         {
             File.WriteAllText(done, "The Interface scale was written into the settings once. Delete this file to have it written again.\n");
-            File.Delete(file + FirstSuffix);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

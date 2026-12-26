@@ -1257,7 +1257,7 @@ sealed partial class PlayerInterface
     /// </summary>
     readonly record struct UiBaseKey(WorldSnapshot Snapshot, Vector2 Mouse, int Width, int Height, UiMode Mode, GameLanguage Language,
         int Input, int Town, int? Tutorial, double Speed, bool Paused, bool Hud, bool Ctrl, bool Alt, bool ShotWithoutMenus,
-        bool LeftPanel);
+        bool NotesCovered);
 
     /// <summary>
     /// Whether the pointer lay over a <see cref="UiOverlayLayer.Popup"/> mod overlay control in the last <see cref="ArrangeUi"/> frame.
@@ -1570,7 +1570,7 @@ sealed partial class PlayerInterface
     /// </summary>
     UiBaseKey BaseKey(bool hud) => new(Session.CurrentSnapshot, Mouse, Width, Height, UiMode, Loc.Language, UiInput, TownPanel.ShownTown,
         TutorialWindow.TutorialShown, Session.Simulation.Speed, Session.Simulation.IsPaused, hud, CtrlHeld, AltHeld, FeedbackPanel.ShotWithoutMenus,
-        HudComposer?.LeftPanelOpen == true);
+        HudComposer?.NotesCovered == true);
 
     /// <summary>
     /// The base shows something that moves on real time or with the camera: it is arranged every frame.
@@ -2352,7 +2352,7 @@ sealed partial class PlayerInterface
     /// Whether Esc runs the original's close-all (<see cref="EscapeCloseAll"/>): an inventory, prospecting, overview or stats window is shown and no
     /// modal window other than the game menu and its New Game panel is open.
     /// </summary>
-    bool EscapeClosesAll()
+    internal bool EscapeClosesAll()
     {
         bool shown = InventoryWindows.AnyInventoryWindowOpen()
             || new[] { "prospect", "overview", "stats", ExchangeWindow.ScreenId }.Any(FaithfulScreens.IsOpen);

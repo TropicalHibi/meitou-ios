@@ -26,6 +26,16 @@ sealed class BuildMode(PlayerInterface player)
     #region State
 
     /// <summary>
+    /// How far from the building held a finger may tap to build it, in points.
+    /// </summary>
+    const float TapReach = 24;
+
+    /// <summary>
+    /// Where the pointer was in the last update, which puts the ghost under it.
+    /// </summary>
+    Vector2 _ghostPointer;
+
+    /// <summary>
     /// Rotation per second (degrees), move up and down per second (units; with the slow modifier, <see cref="SlowMove"/>) and the tilt factor's
     /// change per second (docs/game/buildings-production.md "Controls").
     /// </summary>
@@ -969,16 +979,6 @@ sealed class BuildMode(PlayerInterface player)
             if (player.Session.Bindings.Matches(action, key, held)) return action;
         return null;
     }
-
-    /// <summary>
-    /// How far from the building held a finger may tap to build it, in points.
-    /// </summary>
-    const float TapReach = 24;
-
-    /// <summary>
-    /// Where the pointer was when the ghost was put under it.
-    /// </summary>
-    Vector2 _ghostPointer;
 
     /// <summary>
     /// Whether the key that turns the building held, right or left, is down.

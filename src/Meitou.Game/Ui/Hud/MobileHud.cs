@@ -28,7 +28,7 @@ internal sealed class MobileHud
 
     /// <summary>
     /// The least scale of the HUD in the phone layout for a screen whose point is <paramref name="point"/> pixels: a unit of the parts drawn
-    /// <see cref="Enlarge"/> times larger is then a point, their text 11 to 13 points and their buttons 28 to 50 on every device.
+    /// <see cref="Enlarge"/> times larger is then a point, their text 11 to 13 points and the rails' buttons 28 to 50 on every device.
     /// </summary>
     internal static float LeastScale(float point) => point / Enlarge;
 
@@ -221,12 +221,14 @@ internal sealed class MobileHud
     }
 
     /// <summary>
-    /// The height of the picture for the portraits, whose dock keeps the default layout's space below itself.
+    /// The height of the picture for the portraits' dock at <paramref name="place"/>: the room's bottom edge is where it stands with the default
+    /// layout's space below it, or with the less that a preset leaves.
     /// </summary>
-    internal static float SquadBottom(PlayerInterface player, float baseScale)
+    internal static float SquadBottom(PlayerInterface player, HudDockPlacement place, float baseScale)
     {
         var room = Room(player);
-        return room.Y + room.Height - HudLayoutConfig.DefaultPlacementFor(HudLayoutConfig.SquadId).OffsetY * baseScale;
+        float own = HudLayoutConfig.DefaultPlacementFor(HudLayoutConfig.SquadId).OffsetY;
+        return room.Y + room.Height - Math.Clamp(place.OffsetY, own, 0f) * baseScale;
     }
 
     /// <summary>
@@ -414,7 +416,9 @@ internal sealed class MobileHud
     {
         if (_open is Panel.None or Panel.Ownership) return;
 
-        var (width, bodyHeight) = _open == Panel.Menus ? (72f, 280f) : (440f, 220f);
+        var room = Room(player);
+        float most = (room.Y + room.Height - railR.Y) / s - PanelHeader;
+        var (width, bodyHeight) = _open == Panel.Menus ? (72f, MathF.Min(280f, most)) : (440f, MathF.Min(220f, most));
         var panelR = new UiRect(railR.X - (Margin + width) * s, railR.Y, width * s, (PanelHeader + bodyHeight) * s);
         canvas.Plate(panelR);
         canvas.Input.RegisterHitArea(panelR);
@@ -441,6 +445,7 @@ internal sealed class MobileHud
         var card = outpost.LastBounds;
         if (card.Width <= 0f) return;
 
+        PanelBounds = card;
         float prevScale = canvas.Scale;
         canvas.Scale = s;
         float side = 22f * s;
@@ -458,11 +463,13 @@ internal sealed class MobileHud
     }
 
     /// <summary>
-    /// Draws a close cross in <paramref name="crossR"/>; true when pressed.
+    /// Draws a close cross in <paramref name="crossR"/>, which takes a finger 4 units around it too; true when pressed.
     /// </summary>
     static bool DrawCloseCross(KitCanvas canvas, UiRect crossR, float s)
     {
-        var (hovered, _, clicked, _, _) = canvas.Input.Interact(KitMotion.Id(0x3F1u), crossR, Loc.Tr("Close"));
+        float more = 4f * s;
+        var fingerR = new UiRect(crossR.X - more, crossR.Y - more, crossR.Width + more * 2f, crossR.Height + more * 2f);
+        var (hovered, _, clicked, _, _) = canvas.Input.Interact(KitMotion.Id(0x3F1u), fingerR, Loc.Tr("Close"));
 
         var atlas = canvas.Renderer.Atlas;
         if (atlas.HasAtlas && atlas.CloseNormal.Valid)

@@ -180,11 +180,11 @@ the game's entry point. The rules each class follows are in the interfaces' comm
 - `PlayerKeys` presses what `controls.cfg` and the saved settings bind to each action, and reads the settings again after each change.
 - The game's [phone layout](meitou-ui.md#the-phone-layout) draws the keys of play in rails and tells the app where they are (`InterfaceNeeds.Keys`);
   `ScreenKeys` holds them. The app adds the stick, Stop, Cursor, Right click, Magnify, Keyboard and Hide between the rails, and takes them away where
-  a panel or window opens. In the original look, which has no such keys, two rows at the top have them; there Menu and Load are held for 0.5 s.
+  a panel or window opens; in build mode they move up, clear of its plates. In the original look, which has no such keys, two rows at the top have them; there Menu and Load are held for 0.5 s.
 - The keyboard's return key is Enter and closes it.
 - Magnify enlarges the picture twice on the screen; the game draws no more pixels.
 - `TouchSettings` writes the Interface scale that makes a bar's unit 0.62 points (150% on an iPhone 18 Pro, 100% on an iPad), once:
-  `meitou.user.json.touch2` beside the settings marks it. After a reset of the settings, deleting the mark writes it again.
+  `meitou.user.json.touch` beside the settings marks it. After a reset of the settings, deleting the mark writes it again.
 - **Sizes on the phone** (**Verified**, screenshots of an iPhone 18 Pro, 100%): a bar's unit is 0.41 points, the bars' text is 4 to 5 points and the main
   menu's rows are 13 points high.
 - The app passes the screen's size as `--phone-screen`, which [sizes the menus](meitou-ui.md#on-a-phone). In a menu the touch controls are hidden, but for

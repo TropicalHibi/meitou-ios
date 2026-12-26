@@ -402,15 +402,17 @@ internal static class TouchChecks
         seen.Clear();
 
         pad.RightClick = true;
+        pad.Magnification = 2;
         pad.Begin(new Vector2(50, 50), 2);
         pad.End(2.1);
         pad.Begin(new Vector2(50, 50), 3);
         pad.Move(new Vector2(100, 50));
+        pad.Move(new Vector2(110, 50));
         pad.Move(new Vector2(900, 50));
         pad.End(4);
         input.PlacePointer(new Vector2(10, 20));
         input.RaiseEvents();
-        InputChecks.Expect(seen, "Right down 420 190, Right up 420 190, moved 800 190, placed 10 20");
+        InputChecks.Expect(seen, "Right down 420 190, Right up 420 190, moved 430 190, moved 800 190, placed 10 20");
         EngineChecks.Require(input.PointerKind == PointerKind.None, "The pointer is still drawn after a finger pointed.");
     }
 
@@ -422,22 +424,15 @@ internal static class TouchChecks
     private static void InterfaceIsMadeLargerOnce(string settings)
     {
         HudRoom room = new(874, 402, 62, 21);
-        File.WriteAllText(settings + ".touch", "");
-        UserConfig first = UserConfig.LoadFrom(settings, []);
-        first.HudLayout = new HudLayoutConfig();
-        first.Save();
         EngineChecks.Require(TouchSettings.WriteOnce(settings, room), "The larger interface was not written.");
 
         UserConfig written = UserConfig.LoadFrom(settings, []);
         EngineChecks.Require(written.InterfaceScale == 1.5f, "The interface scale is " + written.InterfaceScale + ".");
-        EngineChecks.Require(written.HudLayout is null, "The first version's places of the bars are still in the settings.");
 
         written.InterfaceScale = 1;
-        written.HudLayout = new HudLayoutConfig();
         written.Save();
         EngineChecks.Require(!TouchSettings.WriteOnce(settings, room), "The larger interface was written again.");
-        written = UserConfig.LoadFrom(settings, []);
-        EngineChecks.Require(written is { InterfaceScale: 1, HudLayout: not null }, "What the player chose was replaced.");
+        EngineChecks.Require(UserConfig.LoadFrom(settings, []).InterfaceScale == 1, "The player's interface scale was replaced.");
     }
 
     /// <summary>

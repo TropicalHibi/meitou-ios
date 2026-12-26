@@ -11,7 +11,7 @@ namespace Meitou.Ios.Touch;
 internal sealed class CursorPad(PhoneInput input, PlayerKeys keys)
 {
     /// <summary>
-    /// How far the pointer goes for each point of the finger's way.
+    /// How far the pointer goes on the screen for each point of the finger's way.
     /// </summary>
     private const float Speed = 2;
 
@@ -51,6 +51,11 @@ internal sealed class CursorPad(PhoneInput input, PlayerKeys keys)
     public Vector2 Screen { get; set; }
 
     /// <summary>
+    /// How many times larger than the screen the picture is shown.
+    /// </summary>
+    public float Magnification { get; set; } = 1;
+
+    /// <summary>
     /// The pad was switched on: the pointer shows where it is.
     /// </summary>
     public void Show() => input.MoveCursor(Vector2.Zero, Screen);
@@ -78,7 +83,7 @@ internal sealed class CursorPad(PhoneInput input, PlayerKeys keys)
         if (!_moving && Vector2.Distance(from, at) <= Slip) return;
 
         // The slip itself does not count, or the pointer would jump.
-        if (_moving) input.MoveCursor((at - from) * Speed, Screen);
+        if (_moving) input.MoveCursor((at - from) * Speed / Magnification, Screen);
         (_last, _moving) = (at, true);
     }
 

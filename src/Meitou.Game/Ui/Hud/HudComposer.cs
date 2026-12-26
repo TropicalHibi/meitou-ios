@@ -637,9 +637,15 @@ internal sealed class HudComposer : IDisposable
         var inspector = layout.GetOrCreate(HudLayoutConfig.LeftInspectorId);
         var command = layout.GetOrCreate(HudLayoutConfig.RightCommandId);
         bool rightWasOpen = _mobile.PanelOpen;
+        bool blockedBefore = _input.BlockedByWindow;
         if (player.MobileHud)
+        {
+            // The right side's panel reaches over the building panel, and both panels over the portraits: a finger on a panel is the panel's.
+            if (Contains(_mobile.PanelBounds, _input.Pointer)) _input.BlockedByWindow = true;
             _mobileLeft.Draw(_canvas, player, _inspector, inspector, baseScale, cleanBars, colourBars, katana, statHairlines, effectiveStats,
                 modInspector, drawRail: !BuildRailShown(player));
+            if (Contains(_mobileLeft.PanelBounds, _input.Pointer)) _input.BlockedByWindow = true;
+        }
         else
             _inspector.Draw(_canvas, player, inspector, width, height, baseScale,
                 cleanBars, katana, statHairlines, modInspector, cacheAllowed, themeHash, colourBars, effectiveStats);
@@ -654,16 +660,13 @@ internal sealed class HudComposer : IDisposable
                 PlacedBox(command, width, height, baseScale, CommandDock.LogicalWidth,
                     CommandDock.LogicalHeight),
             ];
-        float squadBottom = player.MobileHud ? MobileHud.SquadBottom(player, baseScale) : height;
-
-        // The phone layout's panels reach over the portraits: a finger on a panel is the panel's.
-        bool squadBlocked = _input.BlockedByWindow;
-        if (player.MobileHud && OnPhonePanel(_input.Pointer)) _input.BlockedByWindow = true;
-        _squad.Draw(_canvas, player, layout.GetOrCreate(HudLayoutConfig.SquadId), width, squadBottom, baseScale,
+        var squadPlace = layout.GetOrCreate(HudLayoutConfig.SquadId);
+        float squadBottom = player.MobileHud ? MobileHud.SquadBottom(player, squadPlace, baseScale) : height;
+        _squad.Draw(_canvas, player, squadPlace, width, squadBottom, baseScale,
             solidSquad, squadTabs, squadAlign, squadVAlign, squadPortraitEdge, _portraitAtlas, _portraitAtlasW, _portraitAtlasH,
             modPortrait, modTabBadge, cacheAllowed, themeHash, squadNeighbours, squadStatusIcons, squadTwoRowNormal,
             phoneLayout: player.MobileHud);
-        _input.BlockedByWindow = squadBlocked;
+        _input.BlockedByWindow = blockedBefore;
 
         var modButtons = new DockButtons(ModHost, ctx);
         if (player.MobileHud)
@@ -825,14 +828,14 @@ internal sealed class HudComposer : IDisposable
     }
 
     /// <summary>
-    /// Whether the phone layout's panels are on the screen, with nothing over them that Esc closes first.
+    /// Whether the phone layout's panels are on the screen, with no dialog over them.
     /// </summary>
     bool PanelsShown => _lastPlayer is { MobileHud: true, ModalOpen: false } player && !DocksHidden(player);
 
     /// <summary>
-    /// Whether the phone layout's Body or Stats panel covers the left of the screen.
+    /// Whether a panel or build mode of the phone layout takes the tutorial notes' place.
     /// </summary>
-    internal bool LeftPanelOpen => PanelsShown && _mobileLeft.PanelOpen;
+    internal bool NotesCovered => PanelsShown && (_mobileLeft.PanelOpen || _mobile.PanelOpen) || _lastPlayer is { } player && BuildRailShown(player);
 
     /// <summary>
     /// What <paramref name="player"/>'s interface needs from controls on the screen while the world is played: the keys drawn, and which half of the
@@ -844,8 +847,9 @@ internal sealed class HudComposer : IDisposable
             || player.Exchange.ActiveExchange is not null;
         return needs with
         {
-            LeftTaken = both || LeftPanelOpen,
+            LeftTaken = both || PanelsShown && _mobileLeft.PanelOpen,
             RightTaken = both || PanelsShown && _mobile.PanelOpen,
+            Building = BuildRailShown(player),
             Keys = !player.MobileHud ? null : HardHidden(player) ? [] : _keys.Shown,
         };
     }
@@ -1088,9 +1092,9 @@ internal sealed class HudComposer : IDisposable
     public bool ContainsOverlay(Vector2 p) => EditOverlay.Active || _frontendDialogActive || _input.ContainsOverlay(p);
 
     /// <summary>
-    /// Whether screen point <paramref name="p"/> is on an open panel of the phone layout, as last drawn.
+    /// Whether screen point <paramref name="p"/> is in <paramref name="r"/>.
     /// </summary>
-    bool OnPhonePanel(Vector2 p) => _mobile.PanelBounds.Contains(p.X, p.Y) || _mobileLeft.PanelBounds.Contains(p.X, p.Y);
+    static bool Contains(UiRect r, Vector2 p) => r.Contains(p.X, p.Y);
 
     /// <summary>
     /// Commits any active inline label edit so an outside click on another window releases keyboard focus.
@@ -1102,7 +1106,7 @@ internal sealed class HudComposer : IDisposable
     /// layer (floating mod panels, Edit Mode) or an open panel of the phone layout covers it.
     /// </summary>
     public Simulation.CharacterId? SquadMemberAt(Vector2 p) =>
-        ContainsOverlay(p) || PanelsShown && OnPhonePanel(p) ? null : _squad.MemberAt(p);
+        ContainsOverlay(p) || PanelsShown && (Contains(_mobile.PanelBounds, p) || Contains(_mobileLeft.PanelBounds, p)) ? null : _squad.MemberAt(p);
 
     /// <summary>
     /// Feeds a mouse press; returns true if consumed by the native HUD, frontend dialog, or build gizmo.
@@ -1142,7 +1146,7 @@ internal sealed class HudComposer : IDisposable
     /// <summary>Feeds a key press; handles frontend modal dialogs, Edit Mode, gizmo drag cancel, Esc-closable mod panels, inline editing, and Tab focus.</summary>
     public bool KeyDown(Key key, bool ctrl, bool shift)
     {
-        if (key == Key.Escape && PanelsShown && (_mobile.ClosePanel() || _mobileLeft.ClosePanel())) return true;
+        if (key == Key.Escape && PanelsShown && _lastPlayer?.EscapeClosesAll() != true && (_mobile.ClosePanel() || _mobileLeft.ClosePanel())) return true;
 
         if (_frontendDialogActive && _lastPlayer is { } player)
         {

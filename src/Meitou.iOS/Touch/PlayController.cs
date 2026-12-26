@@ -33,6 +33,11 @@ internal sealed class PlayController : UIViewController
     private readonly ScreenKeys _screenKeys;
 
     /// <summary>
+    /// The cursor pad.
+    /// </summary>
+    private readonly CursorPad _pad;
+
+    /// <summary>
     /// What the game's interface needs.
     /// </summary>
     private InterfaceNeeds _needs;
@@ -74,7 +79,7 @@ internal sealed class PlayController : UIViewController
     {
         _keys = new PlayerKeys(picture.Input);
         TouchGestures gestures = _gestures = new(picture.Input, _keys, _magnifier) { Tapped = OnTap };
-        CursorPad pad = new(picture.Input, _keys);
+        CursorPad pad = _pad = new(picture.Input, _keys);
         _screenKeys = new ScreenKeys(_keys);
         _surface = new TouchSurface(picture, gestures, _screenKeys, _magnifier);
         _keyboard = new GameKeyboard(picture.Input) { Closed = () => picture.BecomeFirstResponder() };
@@ -166,8 +171,8 @@ internal sealed class PlayController : UIViewController
         _screenKeys.Show(needs.Keys ?? []);
         _controls.Show(needs);
 
-        // Without room at the side the menu has no button that shows the picture whole again.
-        if (needs.MenuOpen && _magnifier.On && !_controls.HasSideRoom) ToggleMagnifier();
+        // Without room at the side a menu or a window has no button that shows the picture whole again.
+        if ((needs.MenuOpen || needs.RightTaken) && _magnifier.On && !_controls.HasSideRoom) ToggleMagnifier();
 
         if (needs.Typing && !typed) _fieldTap = _tap;
         if (needs.Typing && (!typed || Tapped(needs.Field) && !Tapped(before.Field))) _keyboard.Show();
@@ -218,6 +223,7 @@ internal sealed class PlayController : UIViewController
     {
         _surface.ToggleMagnifier();
         Lift();
+        _pad.Magnification = _magnifier.Scale;
         _controls.ShowMagnified(_magnifier.On);
     }
 }

@@ -18,6 +18,11 @@ internal readonly record struct InterfaceNeeds(bool MenuOpen, bool Typing, UiRec
     public bool RightTaken { get; init; }
 
     /// <summary>
+    /// The phone layout shows build mode: its plates are at the bottom, and the strip along the top is away.
+    /// </summary>
+    public bool Building { get; init; }
+
+    /// <summary>
     /// The keys drawn in the picture, which are held while a finger is on them; null in a layout without such keys. The same object as long as nothing changes.
     /// </summary>
     public IReadOnlyList<ScreenKey>? Keys { get; init; }

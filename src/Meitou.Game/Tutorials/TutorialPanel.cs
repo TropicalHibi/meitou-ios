@@ -370,11 +370,12 @@ sealed class TutorialPanel(PlayerInterface player)
     }
 
     /// <summary>
-    /// The list's lines, the newest at the bottom, each with its flash while it flashes; none under the phone layout's open panel. Lines made from the same things as last time are reused.
+    /// The list's lines, the newest at the bottom, each with its flash while it flashes; none where the phone layout has something else in
+    /// their place. Lines made from the same things as last time are reused.
     /// </summary>
     void AddTutorialLines(List<UiControl> controls, IReadOnlyList<int> active)
     {
-        if (player.HudComposer?.LeftPanelOpen == true) return;
+        if (player.HudComposer?.NotesCovered == true) return;
 
         var (x, y, scale) = player.MobileHud
             ? MobileHud.NotesPlace(player, TutorialLineHeight)

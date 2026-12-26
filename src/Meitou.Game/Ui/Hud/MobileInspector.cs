@@ -21,7 +21,7 @@ internal sealed class MobileInspector(MobileKeys keys)
     #region Constants & Fields
 
     /// <summary>
-    /// The card's width in logical units, the inspector's medical column's.
+    /// The width of the card and of the Body panel in logical units, the inspector's medical column's.
     /// </summary>
     const float CardWidth = InspectorDock.LogicalWidth - InspectorDock.LeftColumnWidth;
 
@@ -36,9 +36,9 @@ internal sealed class MobileInspector(MobileKeys keys)
     const float CardBody = 57f;
 
     /// <summary>
-    /// The Body panel's width and body height in logical units: the inspector's medical column.
+    /// The Body panel's body height in logical units: the inspector's medical column's.
     /// </summary>
-    const float BodyWidth = InspectorDock.LogicalWidth - InspectorDock.LeftColumnWidth, BodyHeight = 204f;
+    const float BodyHeight = 204f;
 
     /// <summary>
     /// The Stats panel's width, its stat rows' height and its vitals' height (the inspector's drawer), in logical units.
@@ -163,7 +163,8 @@ internal sealed class MobileInspector(MobileKeys keys)
         float prevScale = canvas.Scale;
         float s = baseScale * MobileHud.Enlarge;
         canvas.Scale = s;
-        DrawOpenPanel(canvas, player, inspector, lead, RailLayout(player, 8, s).Rail, s, cleanBars, colourBars, statHairlines, effectiveStats, modSections);
+        var railR = RailLayout(player, 8, s).Rail;
+        DrawOpenPanel(canvas, player, inspector, lead, railR, s, cleanBars, colourBars, statHairlines, effectiveStats, modSections);
         canvas.Scale = prevScale;
     }
 
@@ -345,7 +346,7 @@ internal sealed class MobileInspector(MobileKeys keys)
     void DrawOpenPanel(KitCanvas canvas, PlayerInterface player, InspectorDock inspector, CharacterSnapshot lead, UiRect railR, float s,
         bool cleanBars, bool colourBars, bool statHairlines, bool effectiveStats, Action<UiRect, bool>? modSections)
     {
-        var (width, bodyHeight) = _open == Panel.Body ? (BodyWidth, BodyHeight) : (StatsWidth, StatsRows + StatsVitals);
+        var (width, bodyHeight) = _open == Panel.Body ? (CardWidth, BodyHeight) : (StatsWidth, StatsRows + StatsVitals);
         float header = MobileHud.PanelHeader * s;
         var panelR = new UiRect(railR.X + railR.Width + MobileHud.Margin * s, MobileHud.UnderStrip(player, s), width * s,
             header + bodyHeight * s);

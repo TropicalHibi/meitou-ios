@@ -892,8 +892,8 @@ internal sealed class MeitouBuildWindow
     }
 
     /// <summary>
-    /// Draws each material requirement with its borderless aspect-preserved item icon alongside estimated build time, scrollable where the well
-    /// is too low for them.
+    /// Draws each material requirement with its borderless aspect-preserved item icon alongside estimated build time. In the phone layout they
+    /// scroll where the well is too low for them.
     /// </summary>
     static void DrawMaterialsAndStats(KitCanvas canvas, PlayerInterface player, BuildingBuildData building, UiRect r, float s)
     {
@@ -909,9 +909,10 @@ internal sealed class MeitouBuildWindow
         float lh = canvas.Renderer.LineHeight(px);
 
         var well = r;
+        bool phone = player.MobileHud;
         float contentH = pad * 2f + Math.Max(1, building.Materials.Count) * rowH + 4f * s + timeH;
-        float scroll = canvas.Input.Scroll(IdMaterialsScroll, well, contentH, stepPx: rowH, barPadY: 4f * s, barHitW: 14f * s);
-        if (contentH > well.Height + 1f) r = r with { Width = r.Width - 9f * s };
+        float scroll = phone ? canvas.Input.Scroll(IdMaterialsScroll, well, contentH, stepPx: rowH, barPadY: 4f * s, barHitW: 14f * s) : 0f;
+        if (phone && contentH > well.Height + 1f) r = r with { Width = r.Width - 9f * s };
         float y = r.Y + pad - scroll;
 
         canvas.Renderer.PushClip(new UiRect(well.X + 1f, well.Y + 1f, well.Width - 2f, well.Height - 2f));
@@ -949,12 +950,12 @@ internal sealed class MeitouBuildWindow
         int hours = BuildMenu.EstimatedHours(building);
         string hrsText = Loc.Plural("{1,num} hr", "{1,num} hrs", hours, hours);
         float labelMaxW = r.Width - pad * 2f - canvas.Renderer.MeasureText(hrsText, px) - 6f * s;
-        string timeLabel = canvas.Renderer.FitText(Loc.Tr("Estimated build time:"), labelMaxW, px);
+        string timeLabel = canvas.Renderer.FitText(Loc.Tr("Estimated build time:"), phone ? labelMaxW : float.MaxValue, px);
         canvas.Renderer.DrawText(timeLabel, r.X + pad, y + (timeH - lh) * 0.5f, px, t.GreyedBright);
         canvas.DrawRightText(hrsText, new UiRect(r.X + pad, y, r.Width - pad * 2f, timeH), px, t.PaperLight);
 
         canvas.Renderer.PopClip();
-        canvas.Scrollbar(IdMaterialsScroll, well, contentH, insetRight: 3f, padY: 4f);
+        if (phone) canvas.Scrollbar(IdMaterialsScroll, well, contentH, insetRight: 3f, padY: 4f);
     }
 
     /// <summary>
