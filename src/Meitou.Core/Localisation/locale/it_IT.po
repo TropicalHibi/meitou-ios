@@ -15766,3 +15766,87 @@ msgstr "Velocità 3"
 
 msgid "Does nothing on iPhone yet"
 msgstr "Ancora senza effetto"
+
+msgid "For a fair result, let the phone cool down, unplug it and turn off Low Power Mode."
+msgstr "Per un risultato attendibile, lascia raffreddare l'iPhone, scollegalo e disattiva il risparmio energetico."
+
+msgid "The run takes about three minutes. Don't leave the app or lock the phone meanwhile."
+msgstr "La prova dura circa tre minuti. Nel frattempo non uscire dall'app e non bloccare l'iPhone."
+
+msgid "Low and Medium need more memory, so the app may close during the run. Your own settings stay as they are."
+msgstr "Basso e Medio richiedono più memoria, quindi l'app potrebbe chiudersi durante la prova. Le tue impostazioni non cambiano."
+
+msgid "Low Power Mode is on now."
+msgstr "Il risparmio energetico è attivo."
+
+msgid "The phone is plugged in now."
+msgstr "L'iPhone è collegato all'alimentazione."
+
+msgid "The phone is warm now."
+msgstr "L'iPhone è caldo."
+
+msgid "Preset: {1}"
+msgstr "Preset: {1}"
+
+msgid "Average: {1} frames a second"
+msgstr "Media: {1} fotogrammi al secondo"
+
+msgid "Longest stop: {1} s"
+msgstr "Blocco più lungo: {1} s"
+
+msgid "Heat level: {1} at the start, {2} at most"
+msgstr "Livello di calore: {1} all'inizio, {2} al massimo"
+
+msgid "The benchmark always draws {1} pixels, so your own game can run faster or slower."
+msgstr "Il benchmark disegna sempre {1} pixel, quindi la tua partita può andare più veloce o più lenta."
+
+msgid "You left the app during the run, so this result can't be compared. Please run it again."
+msgstr "Sei uscito dall'app durante la prova, quindi questo risultato non è confrontabile. Ripetila, per favore."
+
+msgid "The app closed during the last benchmark. iOS does that when an app needs more memory than the phone can give."
+msgstr "L'app si è chiusa durante l'ultimo benchmark. iOS lo fa quando un'app richiede più memoria di quanta l'iPhone possa darne."
+
+msgid "That is worth sharing too: it shows which iPhones can't run the game yet."
+msgstr "Vale la pena condividere anche questo: mostra su quali iPhone il gioco non funziona ancora."
+
+msgid "Highest memory use: {1} of {2} GB"
+msgstr "Uso massimo di memoria: {1} di {2} GB"
+
+msgid "Highest memory use: {1} GB"
+msgstr "Uso massimo di memoria: {1} GB"
+
+msgid "Share result opens a form on GitHub, which needs an account. Nothing is sent until you submit it there."
+msgstr "Condividi risultato apre un modulo su GitHub, che richiede un account. Nulla viene inviato finché non lo invii da lì."
+
+msgid "Your launch-options.txt changes the benchmark, so its result can't be compared."
+msgstr "Il tuo launch-options.txt modifica il benchmark, quindi il risultato non è confrontabile."
+
+msgid "normal"
+msgstr "normale"
+
+msgid "slightly raised"
+msgstr "leggermente elevato"
+
+msgid "high"
+msgstr "alto"
+
+msgid "very high"
+msgstr "molto alto"
+
+msgid "Last result"
+msgstr "Ultimo risultato"
+
+msgid "The benchmark did not finish"
+msgstr "Il benchmark non è terminato"
+
+msgid "Benchmark result"
+msgstr "Risultato del benchmark"
+
+msgid "To play, close the app and open it again."
+msgstr "Per giocare, chiudi l'app e riaprila."
+
+msgid "Share result"
+msgstr "Condividi risultato"
+
+msgid "The phone was plugged in during the run. Charging makes it warmer, which can slow it down."
+msgstr "L'iPhone era collegato all'alimentazione durante la prova. La ricarica lo scalda, e questo può rallentarlo."

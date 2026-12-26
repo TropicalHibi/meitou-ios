@@ -60,11 +60,11 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
 | Main menu | `menu` | The game's normal start |
 | New game | `newgame` | `--new-game Wanderer` |
 | Continue | `continue` | `--load` with the newest whole save, Meitou's or one in the Kenshi folder; off without one |
-| Benchmark | `benchmark` | `--benchmark potato` with `shark-flyby`; results in `Documents/Benchmark`, then the game ends |
+| Benchmark | `benchmark` | `--benchmark` with `shark-flyby` at the chosen preset; results in `Documents/Benchmark`, then the game ends ([more](#the-benchmark)) |
 | None | `defaults` | The main menu in an empty data folder in the caches (`Start/DefaultsTest`), as after a first install, then changed settings and Restore defaults. `log.txt` has a line `defaults  the same ...`, or one `FAILED` for each setting that differs; then the game ends |
 
-- `--start <step>` among the app's launch arguments starts a step by itself. `Logs/test-status.txt` says how far it is: `waiting`, then `Floor: done` or
-  `Floor: ended`. `tools/scripts/phone-test.ps1` uses both to go through the steps from a Windows PC; its `leave` step
+- `--start <step>` among the app's launch arguments starts a step by itself, a benchmark at Potato or at `--preset <low or medium>`.
+  `Logs/test-status.txt` says how far it is: `waiting`, then `Floor: done` or `Floor: ended`. `tools/scripts/phone-test.ps1` uses both to go through the steps from a Windows PC; its `leave` step
   opens the phone's Settings over the game and waits for the save.
 - `Documents/launch-options.txt` adds [launch options](launch-options.md) after the app's own (`Start/GameArguments`), so they win. A word
   `MEITOU_...=value` is an environment variable, single quotes keep double ones inside (`--exec 'gfx "Grass density x" 1'`), and a line that starts
@@ -110,6 +110,25 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
   the battery of every minute, `stress-notes.txt` what went wrong.
 - The frame times are for coming down over the hour, not for comparing with the benchmark: the channel costs a little all the time, listing all characters
   once a minute costs a frame some, and the cable charges the phone, which may warm it. The run says nothing about touch.
+
+### The benchmark
+
+The button first shows a hint, with what does not fit now (Low Power Mode, plugged in, warm), and the choice of Potato, Low or Medium. `Bench/BenchmarkScreen`
+reads the heat level and the memory use once a second and shows the result when the game has ended.
+
+- The numbers are the `flight` group of the game's `result.json`: the average and longest frame time without the 15 seconds in which the town settles.
+  Meitou's launcher shows the same group. The app adds its own highest memory use, loading included, and the heat level at the start and at most.
+- The scene is always 1920x1080 without a frame limit ([bench](bench.md)); play draws at the player's Render resolution.
+- The game neither reads nor writes the player's settings in a benchmark (`UserConfig.ForBenchmark`), so the preset is never kept, however the run ends.
+- The phone test script starts the same run as the button: the same command line, no other memory settings (**Verified** by the check "Benchmark" and in
+  the script), and `launch-options.txt` counts for both. The script's phone is on the cable, and charging warms it: the result says so.
+- An app gets no temperature from iOS ([Apple](https://developer.apple.com/forums/thread/696700)), only four
+  [levels](https://developer.apple.com/documentation/foundation/processinfo/thermalstate-swift.enum).
+- **Share result** opens the form `.github/ISSUE_TEMPLATE/benchmark.yml` in the browser with the phone's model, the versions of iOS and the app, and the
+  numbers (`Bench/BenchmarkReport`, `Start/IssueForm`). The app sends nothing itself. It is not offered when the player left the app during the run, which
+  stops the game, or when `launch-options.txt` changed it.
+- `Documents/Benchmark/phone.json` holds the run from its start. One without a result at the next start means that the app closed meanwhile: the start
+  screen says so once, and that can be shared too. A run that the player left is forgotten instead, since they may have closed the app.
 
 ### Saves
 

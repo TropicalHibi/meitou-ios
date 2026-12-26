@@ -31,6 +31,7 @@ internal static class EngineChecks
         ("Kenshi folder", KenshiFolderChecks.Run),
         ("File name capitals", FileNameChecks.Run),
         ("Game start", StartChecks.Run),
+        ("Benchmark", BenchmarkChecks.Run),
         ("Restore defaults", DefaultsChecks.Run),
         ("Long pause", PauseChecks.Run),
         ("Saves", SaveChecks.Run),

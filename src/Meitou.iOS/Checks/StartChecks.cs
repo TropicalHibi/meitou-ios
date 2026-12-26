@@ -3,6 +3,7 @@ using Meitou.Game.Host;
 using Meitou.Game.Rendering.Frame;
 using Meitou.Game.Settings;
 using Meitou.Game.Ui;
+using Meitou.Ios.Bench;
 using Meitou.Ios.Display;
 using Meitou.Ios.Start;
 using Meitou.Ios.Touch;
@@ -104,7 +105,7 @@ internal static class StartChecks
     /// </summary>
     private static (GameOptions Game, WorldOptions World) Parse(StartStep step, string folder, string[] added)
     {
-        (GameOptions game, string[] rest) = GameOptions.Split(GameArguments.For(step, folder, "the save", "the results", 6000L << 20,
+        (GameOptions game, string[] rest) = GameOptions.Split(GameArguments.For(step, BenchmarkPreset.Potato, folder, "the save", "the results", 6000L << 20,
             new HudRoom(874, 402, 62, 21), added));
         WorldOptions? world = WorldOptions.Parse(rest);
         EngineChecks.Require(world is not null, "The game refused the options.");
@@ -123,6 +124,9 @@ internal static class StartChecks
         File.WriteAllText(Path.Combine(folder, LaunchOptions.FileName), "# --no-water\n--load \"my save\"  --no-foliage\nMEITOU_METAL_WATER=0\n");
         LaunchOptions read = LaunchOptions.Read(["Meitou", "--start", "floor"], folder);
         EngineChecks.Require(read.Start == StartStep.Floor, "The step is " + read.Start + ".");
+        EngineChecks.Require(read.Preset == BenchmarkPreset.Potato, "A benchmark has another preset by itself.");
+        LaunchOptions medium = LaunchOptions.Read(["Meitou", "--start", "benchmark", "--preset", "medium"], folder);
+        EngineChecks.Require(medium is { Start: StartStep.Benchmark, Preset: BenchmarkPreset.Medium }, "The benchmark's preset is not taken.");
         EngineChecks.Require(read.Game.SequenceEqual(["--load", "my save", "--no-foliage"]), "The options are " + string.Join('|', read.Game) + ".");
         EngineChecks.Require(read.Variables.SequenceEqual([("MEITOU_METAL_WATER", "0")]), "The variables were not read.");
 

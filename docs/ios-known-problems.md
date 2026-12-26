@@ -17,13 +17,15 @@ If you try another iPhone, please [tell us how it runs](https://github.com/Tropi
 
 ### Tested on
 
-| iPhone | iOS | App | What worked | Benchmark, Potato preset |
-| --- | --- | --- | --- | --- |
-| 18 Pro | 27.3.1 | Test build of December 26, 2026, on Meitou v0.50.0 | New game, touch controls, saving, loading, frame limit up to 120 | 61 frames a second on average; 39 when hot |
+| iPhone | iOS | App | What worked | Preset | Benchmark |
+| --- | --- | --- | --- | --- | --- |
+| 18 Pro | 27.3.1 | Test build of December 26, 2026, on Meitou v0.50.0 | New game, touch controls, saving, loading, frame limit up to 120 | Potato | 59 frames a second on average, longest stop 0.20 s, up to 4.7 of 6 GB; 31 when hot |
+
+To add yours, tap Benchmark on the app's start screen, then Share result. The benchmark always draws 1920x1080 pixels, so your own game can run faster or slower.
 
 ## Seen on the iPhone
 
-- **It slows down when the phone gets hot.** In a busy town, Meitou's benchmark ran at 61 frames a second on a cool phone and 39 on a hot one. If the phone gets hot, lower Settings > Display > Frame limit, or take a break.
+- **It slows down when the phone gets hot.** In a busy town, Meitou's benchmark ran at 59 frames a second on a cool phone and 31 on a hot one. If the phone gets hot, lower Settings > Display > Frame limit, or take a break.
 - **Short stops at the fastest game speed.** On a hot phone, 5x speed near a town caused stops of up to 1.3 seconds. We don't know the cause yet. At 2x in that town there were none.
 - **The graphics are basic.** The app starts on Potato, the lowest preset. That is the only one tested.
 - **It uses a lot of memory.** Play has used up to 5 of the 6 GB that iOS allows. iOS can close an app that goes over the limit, so save often.

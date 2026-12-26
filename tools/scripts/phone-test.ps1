@@ -12,6 +12,9 @@
 # stay the same.
 # "benchloose", "benchnew" and "benchboth" are the benchmark with other settings of .NET's memory cleanup, which replace the app's for that launch:
 # without packing the heap, with 64 instead of 16 MB of new objects between two cleanups, and both. Each benchmark waits until the battery is cool.
+# "benchlow" and "benchmedium" are the benchmark on the presets Low and Medium, "benchmark" is always Potato. Low and Medium need more memory: when iOS
+# closes the app, the summary says so with the highest memory use, and the next step follows. Put these last.
+# "benchmark", "benchlow" and "benchmedium" are the runs of the app's own Benchmark button, but the phone is on the cable, which warms it.
 # "defaults" opens the main menu as a first install would, with settings of its own that it throws away, and checks that Restore defaults brings the same
 # settings back. Your settings and saves are not touched.
 # "water" and "grass" take a picture of the swamp round Shark and of Okran's Pride, without people or interface, with any build that has the main menu.
@@ -46,8 +49,8 @@ $appId = "com.tropicalhibi.meitou"
 # -File hands "picture,menu" over as one word.
 $Steps = @($Steps | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
 $known = @("shaders", "picture", "floor", "menu", "newgame", "leave", "continue", "benchmark", "trymenu", "trynoparticles", "tryashlands", "tryworld",
-    "trygame", "menuopen", "paused", "water", "waterturned", "grass", "thickgrass", "benchloose", "benchnew", "benchboth",
-    "defaults", "stress")
+    "trygame", "menuopen", "paused", "water", "waterturned", "grass", "thickgrass", "benchloose", "benchnew", "benchboth", "benchlow",
+    "benchmedium", "defaults", "stress")
 $unknown = @($Steps | Where-Object { $_ -notin $known })
 if ($unknown.Count -gt 0) { Write-Host "Unknown step: $($unknown -join ', '). There are $($known -join ', ')."; exit 2 }
 if (-not (Get-Command uvx -ErrorAction SilentlyContinue)) { Write-Host "uv is missing: winget install --id=astral-sh.uv -e, then a new window."; exit 2 }
@@ -60,6 +63,8 @@ $cleanups = @{
     benchnew = @("--env", "DOTNET_GCGen0MaxBudget=0x4000000")
     benchboth = @("--env", "DOTNET_GCConserveMemory=0", "--env", "DOTNET_GCGen0MaxBudget=0x4000000")
 }
+# The presets of the benchmarks that are not on Potato.
+$presets = @{ benchlow = "low"; benchmedium = "medium" }
 # The battery's temperature a benchmark starts at, in degrees Celsius, and the minutes to wait for it at most.
 $coolDegrees = 38
 $coolMinutes = 20
@@ -210,12 +215,15 @@ function Wait-Play([string] $Step, [string] $Name) {
     "done"
 }
 
-# Takes the picture and the logs of a step.
-function Save-Results([string] $Name) {
+# Takes the picture and the logs of a step that ended with "$Result".
+function Save-Results([string] $Name, [string] $Result = "") {
     Invoke-Phone @("developer", "dvt", "screenshot", (Join-Path $folder "$Name.png")) | Out-Null
     Copy-FromPhone "Logs/log.txt" "$Name-log.txt" | Out-Null
     if ($Name -eq "shaders") { Copy-FromPhone "shaders.log" "shaders.log" | Out-Null }
     if ($Name -like "bench*") {
+        Copy-FromPhone "Benchmark/phone.json" "$Name-phone.json" | Out-Null
+        # Without an end, the game's own files are still those of the benchmark before.
+        if ($Result -ne "ended") { return }
         foreach ($file in "summary.md", "result.json", "frames.csv") { Copy-FromPhone "Benchmark/$file" "$Name-$file" | Out-Null }
     }
 }
@@ -232,9 +240,10 @@ function Test-Step([string] $Step, [string] $Name = $Step, [string] $Expected = 
     Write-Host "$Name ..."
     Add-Temperature $Name -Now
     # The tool ends a running copy of the app first.
-    $launch = @("developer", "dvt", "launch", "$app --start $Step")
+    $preset = if ($presets.ContainsKey($Name)) { " --preset $($presets[$Name])" } else { "" }
+    $launch = @("developer", "dvt", "launch", "$app --start $Step$preset")
     if ($cleanups.ContainsKey($Name)) { $launch += $cleanups[$Name] }
-    elseif ($Name -ne $Step -and $Name -notin "menuopen", "paused") { $launch += $memorySettings }
+    elseif ($Name -ne $Step -and -not $preset -and $Name -notin "menuopen", "paused") { $launch += $memorySettings }
     $lines = Invoke-Phone $launch
     Assert-Phone "Starting Meitou" $lines
 
@@ -245,13 +254,30 @@ function Test-Step([string] $Step, [string] $Name = $Step, [string] $Expected = 
     # The plants near the camera come a little after the first picture.
     if ($result -eq "done" -and $Name -in "water", "waterturned", "grass", "thickgrass") { Start-Sleep -Seconds (3 * $pause) }
     Add-Temperature $Name -Now
-    Save-Results $Name
+    Save-Results $Name $result
 
     $good = $result -eq $Expected
     if ($good -and $Expected -eq "ended") { $good = Test-LastRun $Name $Step "the game ended with code 0" }
     $doubt = ""
     if ($Proof -and -not (Test-LastRun $Name $Step $Proof)) { $good, $doubt = $false, ", but the log lacks '$Proof'" }
-    Format-Result $Name $good "$result$doubt$(Get-FrameText $Name $Step)"
+    Format-Result $Name $good "$result$doubt$(Get-FrameText $Name $Step)$(Get-BenchmarkText $Name $result)"
+}
+
+# What the app noted of a benchmark, for the summary; empty for other steps, and for builds that note nothing.
+function Get-BenchmarkText([string] $Name, [string] $Result) {
+    $file = Join-Path $folder "$Name-phone.json"
+    if (-not (Test-Path $file)) { return "" }
+
+    $run = Get-Content -Raw $file | ConvertFrom-Json
+    # The app writes a new file at the start of a run. One that does not fit how the step ended is from an earlier run.
+    if (($Result -eq "ended") -ne ($null -ne $run.result)) { return ", but the app noted nothing of this run" }
+
+    $culture = [Globalization.CultureInfo]::InvariantCulture
+    $memory = "$($run.preset), memory $(($run.memory / 1GB).ToString("0.0", $culture)) GB at most, heat $($run.heat) at most"
+    if ($run.pluggedIn) { $memory += ", on the cable" }
+    if ($run.changed) { $memory += ", CHANGED by launch-options.txt" }
+    if ($null -eq $run.result) { return ", until then $memory" }
+    ", $($run.result.fps.ToString("0.0", $culture)) frames a second, longest stop $(($run.result.longestMilliseconds / 1000).ToString("0.00", $culture)) s, $memory"
 }
 
 # The first and the last frame time in the log of a step, for the summary; empty with fewer than two.

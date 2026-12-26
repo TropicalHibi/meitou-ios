@@ -16556,3 +16556,87 @@ msgstr "停止"
 
 msgid "Does nothing on iPhone yet"
 msgstr "在 iPhone 上暂无效果"
+
+msgid "For a fair result, let the phone cool down, unplug it and turn off Low Power Mode."
+msgstr "为了得到可比较的结果，请先让 iPhone 冷却，拔掉充电线，并关闭低电量模式。"
+
+msgid "The run takes about three minutes. Don't leave the app or lock the phone meanwhile."
+msgstr "测试大约需要三分钟。期间请不要离开应用或锁定 iPhone。"
+
+msgid "Low and Medium need more memory, so the app may close during the run. Your own settings stay as they are."
+msgstr "“低”和“中”需要更多内存，测试时应用可能会关闭。你自己的设置不会改变。"
+
+msgid "Low Power Mode is on now."
+msgstr "低电量模式已开启。"
+
+msgid "The phone is plugged in now."
+msgstr "iPhone 正在接通电源。"
+
+msgid "The phone is warm now."
+msgstr "iPhone 现在偏热。"
+
+msgid "Preset: {1}"
+msgstr "预设：{1}"
+
+msgid "Average: {1} frames a second"
+msgstr "平均：每秒 {1} 帧"
+
+msgid "Longest stop: {1} s"
+msgstr "最长停顿：{1} 秒"
+
+msgid "Heat level: {1} at the start, {2} at most"
+msgstr "发热等级：开始时{1}，最高{2}"
+
+msgid "The benchmark always draws {1} pixels, so your own game can run faster or slower."
+msgstr "基准测试始终以 {1} 像素绘制，因此你自己的游戏可能更快或更慢。"
+
+msgid "You left the app during the run, so this result can't be compared. Please run it again."
+msgstr "你在测试期间离开了应用，因此这个结果无法比较。请重新测试。"
+
+msgid "The app closed during the last benchmark. iOS does that when an app needs more memory than the phone can give."
+msgstr "上次基准测试期间应用关闭了。当应用需要的内存超过 iPhone 所能提供的，iOS 就会这样做。"
+
+msgid "That is worth sharing too: it shows which iPhones can't run the game yet."
+msgstr "这也值得分享：它能说明哪些 iPhone 还无法运行游戏。"
+
+msgid "Highest memory use: {1} of {2} GB"
+msgstr "最高内存占用：{1} / {2} GB"
+
+msgid "Highest memory use: {1} GB"
+msgstr "最高内存占用：{1} GB"
+
+msgid "Share result opens a form on GitHub, which needs an account. Nothing is sent until you submit it there."
+msgstr "“分享结果”会打开 GitHub 上的表单，需要账号。在你提交之前不会发送任何内容。"
+
+msgid "Your launch-options.txt changes the benchmark, so its result can't be compared."
+msgstr "你的 launch-options.txt 改变了基准测试，因此结果无法比较。"
+
+msgid "normal"
+msgstr "正常"
+
+msgid "slightly raised"
+msgstr "略高"
+
+msgid "high"
+msgstr "高"
+
+msgid "very high"
+msgstr "很高"
+
+msgid "Last result"
+msgstr "上次结果"
+
+msgid "The benchmark did not finish"
+msgstr "基准测试没有完成"
+
+msgid "Benchmark result"
+msgstr "基准测试结果"
+
+msgid "To play, close the app and open it again."
+msgstr "要开始游戏，请关闭应用再重新打开。"
+
+msgid "Share result"
+msgstr "分享结果"
+
+msgid "The phone was plugged in during the run. Charging makes it warmer, which can slow it down."
+msgstr "测试期间 iPhone 接通了电源。充电会让它更热，可能因此变慢。"

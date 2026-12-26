@@ -15758,3 +15758,87 @@ msgstr "速度3"
 
 msgid "Does nothing on iPhone yet"
 msgstr "iPhoneではまだ効果なし"
+
+msgid "For a fair result, let the phone cool down, unplug it and turn off Low Power Mode."
+msgstr "正しく比べるために、iPhoneを冷まし、充電ケーブルを抜き、低電力モードをオフにしてください。"
+
+msgid "The run takes about three minutes. Don't leave the app or lock the phone meanwhile."
+msgstr "測定には約3分かかります。その間はアプリを離れたり、iPhoneをロックしたりしないでください。"
+
+msgid "Low and Medium need more memory, so the app may close during the run. Your own settings stay as they are."
+msgstr "「低」と「中」はより多くのメモリを使うため、測定中にアプリが閉じることがあります。ご自分の設定は変わりません。"
+
+msgid "Low Power Mode is on now."
+msgstr "低電力モードがオンです。"
+
+msgid "The phone is plugged in now."
+msgstr "iPhoneが電源につながっています。"
+
+msgid "The phone is warm now."
+msgstr "iPhoneが熱くなっています。"
+
+msgid "Preset: {1}"
+msgstr "プリセット：{1}"
+
+msgid "Average: {1} frames a second"
+msgstr "平均：毎秒{1}フレーム"
+
+msgid "Longest stop: {1} s"
+msgstr "最長の停止：{1}秒"
+
+msgid "Heat level: {1} at the start, {2} at most"
+msgstr "発熱レベル：開始時は{1}、最大で{2}"
+
+msgid "The benchmark always draws {1} pixels, so your own game can run faster or slower."
+msgstr "ベンチマークは常に{1}ピクセルで描画するため、実際のプレイはこれより速いことも遅いこともあります。"
+
+msgid "You left the app during the run, so this result can't be compared. Please run it again."
+msgstr "測定中にアプリを離れたため、この結果は比較できません。もう一度実行してください。"
+
+msgid "The app closed during the last benchmark. iOS does that when an app needs more memory than the phone can give."
+msgstr "前回のベンチマーク中にアプリが閉じました。iPhoneが用意できる以上のメモリをアプリが必要とすると、iOSはアプリを閉じます。"
+
+msgid "That is worth sharing too: it shows which iPhones can't run the game yet."
+msgstr "この結果も共有する価値があります。まだゲームが動かないiPhoneがわかるからです。"
+
+msgid "Highest memory use: {1} of {2} GB"
+msgstr "最大メモリ使用量：{2} GB中{1} GB"
+
+msgid "Highest memory use: {1} GB"
+msgstr "最大メモリ使用量：{1} GB"
+
+msgid "Share result opens a form on GitHub, which needs an account. Nothing is sent until you submit it there."
+msgstr "「結果を共有」を押すとGitHubのフォームが開きます。アカウントが必要です。そこで送信するまで何も送られません。"
+
+msgid "Your launch-options.txt changes the benchmark, so its result can't be compared."
+msgstr "launch-options.txtがベンチマークの内容を変えているため、結果は比較できません。"
+
+msgid "normal"
+msgstr "通常"
+
+msgid "slightly raised"
+msgstr "やや高い"
+
+msgid "high"
+msgstr "高い"
+
+msgid "very high"
+msgstr "非常に高い"
+
+msgid "Last result"
+msgstr "前回の結果"
+
+msgid "The benchmark did not finish"
+msgstr "ベンチマークは完了しませんでした"
+
+msgid "Benchmark result"
+msgstr "ベンチマークの結果"
+
+msgid "To play, close the app and open it again."
+msgstr "プレイするには、アプリを閉じて開き直してください。"
+
+msgid "Share result"
+msgstr "結果を共有"
+
+msgid "The phone was plugged in during the run. Charging makes it warmer, which can slow it down."
+msgstr "測定中、iPhoneは電源につながっていました。充電すると熱くなり、動作が遅くなることがあります。"

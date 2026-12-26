@@ -90,6 +90,9 @@ Close the settings window before you close the app, or the change is lost.
 
 To build, choose a building, tap where it goes, turn it with the two arrows at the left, and tap the building itself or Confirm.
 
+To see how fast your iPhone is, close the app, open it again and tap Benchmark on the start screen. Afterwards, Share result opens a form on GitHub with the
+numbers filled in. If the app closes during the run, open it again: it offers to share that too.
+
 ## 4. Update without losing files
 
 - **Deleting the app deletes the Kenshi files and your saves with it.** Install a newer build over the old one instead.
