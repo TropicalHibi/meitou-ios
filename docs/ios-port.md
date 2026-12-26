@@ -117,11 +117,10 @@ On the phone, PR #19's build, 6144 MB for the app, Potato, **Observed** in one r
 | The same, with the two settings | 3.4 GB | 3.9 GB | 1.8 GB |
 | New game in The Hub, with the two settings | 4.3 GB | 4.5 GB, then 4.2 GB | 2.4 GB |
 
-PR #21's build, commit d8b2707a3, one run each: test floor 2.0 GB at most, main menu without the two settings 4.6 GB. The new game with them had 4.9 GB at
-most (managed heap 2.6 GB, 1221 MB left, one iOS warning) and 4.5 GB later (heap 1.6 GB). Its memory when shown was no higher than PR #19's: the peak is
-objects no longer in use, which .NET keeps because the phone has memory left that the app may not use.
+PR #21's build, commit d8b2707a3, **Observed** in one run each: test floor 2.0 GB at most, main menu without the two settings 4.6 GB. The new game with them
+had 4923 MB at most (managed heap 2603 MB, 1221 MB left, one iOS warning) and 4477 MB later (heap 1619 MB).
 
-- `Start/MemoryPressure` therefore asks for a collection beside the running game when iOS gives less than 2048 MB more and the managed heap grew by 256 MB
+- `Start/MemoryPressure` asks for a collection beside the running game when iOS gives less than 2048 MB more and the managed heap grew by 256 MB
   since its smallest size. The log's `collecting` lines have the memory and the total time that collections paused the game.
 - **Observed** on Linux with the app's settings, 1300 MB of live objects, 40 MB/s that live for 3 s and 80 MB/s that die at once, 60 s, two runs each:
   heap 2.2 GB at most without the early collections and 1.9 GB with them, process 1.7 and 1.4 GB, the longest pause 7 ms in both.

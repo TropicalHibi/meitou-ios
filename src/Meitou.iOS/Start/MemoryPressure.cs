@@ -1,8 +1,8 @@
 namespace Meitou.Ios.Start;
 
 /// <summary>
-/// Decides when to collect unused managed objects before .NET would. .NET sizes its heap by the phone's memory and lets it grow far past what the game
-/// uses, up to the limit at which iOS ends the app (docs/ios-port.md "Runtime settings").
+/// Decides when to collect unused managed objects before .NET would: .NET goes by the phone's memory, not by the limit at which iOS ends the app
+/// (docs/ios-port.md "Runtime settings").
 /// </summary>
 internal sealed class MemoryPressure
 {
