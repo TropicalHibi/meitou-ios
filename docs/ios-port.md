@@ -49,7 +49,7 @@ settings and calling the entry point come from [KenshiDroid](https://github.com/
 
 ### Starting the game
 
-Once the Kenshi files are ready and the checks are over, the panel offers four steps. The last three take the screen until the app is closed
+Once the Kenshi files are ready and the checks are over, the panel offers these steps. All but the shader check take the screen until the app is closed
 (`Start/GameLauncher`, `Start/GameThread`).
 
 | Button | `--start` | What runs |
@@ -58,23 +58,82 @@ Once the Kenshi files are ready and the checks are over, the panel offers four s
 | First picture | `picture` | The game's loading screen, with nothing loading |
 | Test floor | `floor` | The game with `--sandbox 1`: one character on a flat floor |
 | Main menu | `menu` | The game's normal start |
+| New game | `newgame` | `--new-game Wanderer` |
+| Continue | `continue` | `--load` with the newest whole save, Meitou's or one in the Kenshi folder; off without one |
+| Benchmark | `benchmark` | `--benchmark potato` with `shark-flyby`; results in `Documents/Benchmark`, then the game ends |
 
 - `--start <step>` among the app's launch arguments starts a step by itself. `Logs/test-status.txt` says how far it is: `waiting`, then `Floor: done` or
-  `Floor: ended`. `tools/scripts/phone-test.ps1` uses both to go through the steps from a Windows PC.
+  `Floor: ended`. `tools/scripts/phone-test.ps1` uses both to go through the steps from a Windows PC; its `leave` step
+  opens the phone's Settings over the game and waits for the save.
 - `Documents/launch-options.txt` adds [launch options](launch-options.md) after the app's own (`Start/GameArguments`), so they win. A word
-  `MEITOU_...=value` is an environment variable, and a line that starts with # is left out. It is read when the app starts.
+  `MEITOU_...=value` is an environment variable, single quotes keep double ones inside (`--exec 'gfx "Grass density x" 1'`), and a line that starts
+  with # is left out. It is read when the app starts.
 - A first start writes the settings file with the Potato preset and without Discord (`Start/FirstSettings`); without a file the game takes High.
+- `--phone-fps <n>` in that file is the app's own: at most `n` frames a second. The game's frame limit does nothing on Metal with vsync, which is always
+  on here.
 - `--metal-gpu-budget` is a third of the memory iOS lets the app use, at least 1024 MB: the game's default is made for Macs.
-- `Logs/log.txt` gets the time, shader time and memory of each loading step, the frame times, and a line whenever the memory use changed by 128 MB.
+- `Logs/log.txt` gets the time, shader time and memory of each loading step, the frame times with iOS's heat level, a line whenever the memory use
+  changed by 128 MB, and the battery's charge and the heat level at the start, the end, every 5 minutes and when the heat changes.
+- `phone-test.ps1` reads the battery's temperature over the cable once a minute: `summary.txt` has each step's first, highest and last one,
+  `numbers.txt` all.
 - The screen stays on while the game is in front.
 - .NET on iOS has no `Process.TotalProcessorTime`, console input or process start: they throw `PlatformNotSupportedException` (**Verified** in 11.0.1's
   `Process.iOS.cs` and with the platform analyzer). `GameConsole.CloseLog` reads the console again, so the app takes its log off the console instead
   before the game opens `log.txt` anew (`Start/AppLog`): with both, two writers would write over each other (**Verified** on Linux). Don't set
   `MEITOU_LOG_TIMES` there.
 
+### Saves
+
+- **Leaving the app saves the game** into the slot `autosave-left`, at most once a minute (`Start/LeaveSave`). The app asks as soon as something covers it,
+  while the game still runs, and asks iOS for time until the save is written. `GamePlatform.AskForSave` carries the request; `GameSaves` takes it between
+  two ticks. All games share the slot, so a new game's save takes the place of the one before.
+  Nothing is saved under a loading screen or in the benchmark, and the desktop never asks.
+- **A save cut off while it was written:** `SaveWriter` moves the old save to `<name>.old` before the new one takes its name. When only the `.old` one is
+  there, the app gives it its name back before the game starts (`Start/SaveFolders`). It deletes nothing.
+- The game's `--continue` also takes a cut-off save's `_current<N>` or `.old` folder, so the app picks the save itself and uses `--load`.
+- The app clears the settings' `continueSave` at each start, so the menu's Continue takes Meitou's newest save: iOS can move the app's folder with an
+  update, and then a kept path is wrong.
+
 ### Runtime settings
 
-`MeitouClient.runtimeconfig.json` is left out of the app. Its settings are **not applied on iOS**; memory settings are chosen when the game runs there.
+`MeitouClient.runtimeconfig.json` is left out of the app, so its settings are **not applied on iOS**. `RuntimeMemory.props` sets the app's own:
+`System.GC.ConserveMemory` 5 and `System.GC.Gen0MaxBudget` 16777216. The check "Memory settings" fails when the runtime did not take them.
+
+- .NET for iOS has no server garbage collector (`clrdefinitions.cmake`), and it sizes the heap by the phone's memory, not by the app's limit.
+- **Observed** on Linux, 11.0.1, workstation collector, 780 MB of live objects and 160 MB/s of new ones for 60 s: peak and longest pause.
+
+| Settings | Peak | Pause |
+| --- | --- | --- |
+| None | 2.2 GB | 47 ms |
+| The app's two | 1.4 GB | 35 ms |
+| A hard limit of 2000 MB | 2.0 GB | 517 ms |
+
+On the phone, PR #19's build, 6144 MB for the app, Potato, **Observed** in one run each; the two settings came from the environment:
+
+| Step | Memory when shown | Highest logged | Managed heap at most |
+| --- | --- | --- | --- |
+| Test floor, without them | 1.6 GB | 1.7 GB | 0.6 GB |
+| Main menu with its 3D scene, without them | 4.5 GB | 4.5 GB, then 3.8 GB | 2.3 GB |
+| The same, with the two settings | 3.4 GB | 3.9 GB | 1.8 GB |
+| New game in The Hub, with the two settings | 4.3 GB | 4.5 GB, then 4.2 GB | 2.4 GB |
+
+PR #21's build, commit d8b2707a3, **Observed** in one run each: test floor 2.0 GB at most, main menu without the two settings 4.6 GB. The new game with them
+had 4923 MB at most (managed heap 2603 MB, 1221 MB left, one iOS warning) and 4477 MB later (heap 1619 MB).
+
+PR #22's build, commit 66b268425, with the early collections below, **Observed** in one run each:
+
+| Step | Highest logged | Collections |
+| --- | --- | --- |
+| New game in The Hub, 12 minutes | 4783 MB, one iOS warning | 3 early ones |
+| Play by hand, two places | 4812 MB, no iOS warning | 7 early ones |
+| Meitou's benchmark at Shark, 109 s | 5047 MB, 15 iOS warnings | 6 early ones; 30 of all stop the game for more than 60 ms, and all together for 8.3 s |
+
+- `Start/MemoryPressure` asks for a collection beside the running game when iOS gives less than 2048 MB more and the managed heap grew by 256 MB
+  since its smallest size. The log's `collecting` lines have the memory and the total time that collections paused the game.
+- **Observed** on Linux with the app's settings, 1300 MB of live objects, 40 MB/s that live for 3 s and 80 MB/s that die at once, 60 s, two runs each:
+  heap 2.2 GB at most without the early collections and 1.9 GB with them, process 1.7 and 1.4 GB, the longest pause 7 ms in both.
+
+The desktop's settings:
 
 | Setting | Desktop value |
 | --- | --- |
@@ -105,13 +164,49 @@ the game's entry point. The rules each class follows are in the interfaces' comm
   scheduled when the app goes to the background. Every command buffer goes through `IMetalDisplay.Commit`, where `BackgroundGate` holds it, from any
   thread, until the app is back; the main thread waits until those sent before are scheduled. Between two frames the gate holds the game thread itself.
 - **Frame rate:** iOS keeps the app at 60 without `CADisableMinimumFrameDurationOnPhone` in `Info.plist`.
-- **Input:** a Bluetooth keyboard, and a tap as a left click. On-screen controls can post to the same `PhoneInput`.
+- **Input:** a Bluetooth keyboard and [touch](#touch), which post to the same `PhoneInput`.
 - **Sound:** an Apple audio queue, without OpenAL. The ring switch mutes it. The voice chat microphone is off: it uses OpenAL directly.
 - **Files:** .NET's per-user data folder is the app's Documents, so settings and saves are in `Documents/Meitou`, seen in the Files app and backed up.
   Logs go to `Documents/Logs`, screenshots to `Documents/Screenshots`. `--cache-root` is to be `Library/Caches/Meitou`, which is not backed up.
   **Verified** in .NET 11.0.1's iOS library (`Environment.GetFolderPath`).
 - SharpMetal marks its types as macOS only, so the files in `Display` that use it [silence CA1416](ios-silenced-warnings.md).
   Its calls go to the Objective-C runtime, as on a Mac.
+
+### Touch
+
+`src/Meitou.iOS/Touch` makes fingers the mouse and keys that the game knows. The gestures follow
+[KenshiDroid](https://github.com/udarmolota/KenshiDroid) by udarmolota (GPL-3.0).
+
+| Fingers | Game |
+| --- | --- |
+| Tap | Select button (left click) |
+| Drag | Select button held |
+| Long press, 0.35 s | Command button (right) held until the finger lifts, at least 0.3 s |
+| Tap with Right click held | Command button, pressed and let go in one frame |
+| Drag up or down in a menu | The wheel, one notch per 32 points; sideways, or with two fingers, it drags |
+| Two-finger pinch | One notch of the wheel per 12% |
+| Two-finger drag | Orbit's button held; magnified, it moves the picture instead |
+| Stick | The four camera keys, in eight directions |
+| Cursor pad, in the stick's place | Moves a drawn pointer by twice the finger's way; a tap clicks where it is |
+| A key in the picture | Held until the finger lifts, while other fingers do the rest |
+
+- **What the game needs** (**Verified** in its code, `KitInput`, `MetalGameLoop.OnMouseMove`, `ContextMenuWindow`): its interface looks at the pointer once a
+  frame, so a drag presses where the finger came down and moves from the next frame on (`PhoneInput.NextFrame`). While the camera turns it puts the pointer
+  back, so only the way counts (`MovePointer`). The order menu opens after 0.2 s, on a portrait 0.25 s, and a sooner release is the quick order:
+  hence the 0.3 s, which `PhoneInput.Hold` times on the game's thread, with a frame drawn after it. Lists take the wheel's sign only: hence whole notches.
+- `PlayerKeys` presses what `controls.cfg` and the saved settings bind to each action, and reads the settings again after each change.
+- The game's [phone layout](meitou-ui.md#the-phone-layout) draws the keys of play in rails and tells the app where they are (`InterfaceNeeds.Keys`);
+  `ScreenKeys` holds them. The app adds the stick, Stop, Cursor, Right click, Magnify, Keyboard and Hide between the rails, and takes them away where
+  a panel or window opens; in build mode they move up, clear of its plates. In the original look, which has no such keys, two rows at the top have them; there Menu and Load are held for 0.5 s.
+- The keyboard's return key is Enter and closes it.
+- Magnify enlarges the picture twice on the screen; the game draws no more pixels.
+- `TouchSettings` writes the Interface scale that makes a bar's unit 0.62 points (150% on an iPhone 18 Pro, 100% on an iPad), once:
+  `meitou.user.json.touch` beside the settings marks it. After a reset of the settings, deleting the mark writes it again.
+- **Sizes on the phone** (**Verified**, screenshots of an iPhone 18 Pro, 100%): a bar's unit is 0.41 points, the bars' text is 4 to 5 points and the main
+  menu's rows are 13 points high.
+- The app passes the screen's size as `--phone-screen`, which [sizes the menus](meitou-ui.md#on-a-phone). In a menu the touch controls are hidden, but for
+  Magnify and Keyboard at the side. The keyboard opens when a finger taps into a text field, and the picture moves up as far as the field needs.
+- The gestures, the stick, the keys and the settings need no UIKit, and the check "Touch" runs them.
 
 The Mac window has [not been tested](metal-backend.md#the-window-on-macos) since it went behind these interfaces.
 
@@ -261,6 +356,25 @@ auto-lock. The menu's text is very small.
 | Main menu, Potato, 1311 x 603 | loaded in about 50 s; 4495 MB when shown, 3838 MB soon after |
 | Main menu, first 600 frames | 19 ms each, 434.5 ms at most |
 | Check all shaders | 47 s; 178 passed, 10 refused, 14 not whole |
+| The world without pictures, 300 s | 1319 MB at most, 30 frames a second (its limit) |
+| New game in The Hub, Potato | [memory](#runtime-settings); 16.7 ms a frame for 5 minutes |
+| Main menu left open (the Ashlands Christmas scene) | 16.7 ms a frame at first, 59.4 ms after 9000 frames; memory stays; a restart is fast again |
 
 The 10 refused shaders are not ones the game compiles. Their static strings are sources with more samplers than Metal's 16; the renderers port them to read
 their textures through [the bindless table](metal-backend.md#the-bindless-table) first. **Verified** on Linux: the ported ones have no sampler outside the table.
+
+**Verified** by hand and with `phone-test.ps1` on the same phone (PR #21, commit d8b2707a3): "Check all shaders" passed 191 and refused 0, all 16 checks pass,
+no crash; [memory](#runtime-settings); the new game in The Hub draws a frame in 16.67 ms after loading.
+
+**Verified** by hand and with `phone-test.ps1` on the same phone (PR #22, commit 66b268425): "Check all shaders" passed 191 and refused 0, all 22 checks pass,
+no crash. Locking the phone, turning the camera with two fingers and placing a building work; [memory](#runtime-settings).
+
+| What | Result |
+| --- | --- |
+| Main menu left open for 5 minutes | 16.67 to 17.06 ms a frame after the first 600 |
+| New game paused for 5 minutes | 16.67 ms a frame after the first 600 |
+| New game in The Hub for 12 minutes, Potato | 16.67 ms a frame; Kenshi's own autosave written |
+| Leaving the app | saved in 0.24 and 0.35 s in play, and after 15.9 s when left while loading; Continue loads that save |
+| Play by hand | the longest frame 0.36 s, just after loading |
+| Meitou's benchmark at Shark, Potato | 41 to 56 frames a second on average in its four parts, battery 48.2 °C, heat Serious |
+| Water, grass, and ten times the grass | drawn |

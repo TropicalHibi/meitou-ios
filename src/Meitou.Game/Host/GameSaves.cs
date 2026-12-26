@@ -101,6 +101,7 @@ sealed class GameSaves(GameHost host)
             HostSaveRequested = null;
             hosted.Written(QuickSaveNow(hosted.Folder));
         }
+        SaveForPlatform();
         if (LoadRequested is { } load)
         {
             LoadRequested = null;
@@ -184,6 +185,25 @@ sealed class GameSaves(GameHost host)
         _autosaveSeconds = 0;
         _autosaveDue = true;
         host.Player.Notice("Autosaving...");
+    }
+
+    /// <summary>
+    /// The save the platform asks for when the game is left (<see cref="GamePlatform.AskForSave"/>), after a write that still runs. Without a game to save,
+    /// at the title, under the loading screen and in the launcher benchmark there is none, and no notice: the player did not ask.
+    /// </summary>
+    void SaveForPlatform()
+    {
+        if (SaveWrite is { IsCompleted: false } || GamePlatform.Current.TakeSaveAsked() is not { } finished) return;
+
+        bool playing = host.GameOptions.Benchmark is null && !host.Transitions.Covered && !host.Player.TitleOpen;
+        bool possible = playing && SavesAvailable(out _) && host.LocalSession.World.Player.Exists;
+        if (!possible || QuickSaveNow(GamePlatform.LeaveFolder()) is not { } write)
+        {
+            finished(false);
+            return;
+        }
+
+        write.ContinueWith(done => finished(done.Result), TaskScheduler.Default);
     }
 
     /// <summary>

@@ -891,6 +891,10 @@ sealed class GameOptions
     /// </summary>
     public ulong? MetalGpuBudgetMb;
     /// <summary>
+    /// <c>--phone-screen &lt;width&gt;x&lt;height&gt;[,&lt;side&gt;,&lt;bottom&gt;]</c>: the size of a phone's screen in points; null: a PC's.
+    /// </summary>
+    public Ui.PhoneScreen? PhoneScreen;
+    /// <summary>
     /// With <c>--screenshot</c>: a staged scene to check behaviour offscreen (<c>--scene</c>: fight, turret, bed, acid, menu; ScreenshotScenes).
     /// </summary>
     public string? Scene;
@@ -1064,6 +1068,9 @@ sealed class GameOptions
                                      switches flipped from the tier's value and back; writes sweep.csv and attribution.csv too
           --metal-gpu-budget <MB>    Metal: the memory guard's GPU allocation ceiling for this run (over MEITOU_METAL_GPU_BUDGET_MB, the launcher's setting;
                                      default a third of the Mac's memory, 5120 to 10240)
+          --phone-screen <width>x<height>[,<side>,<bottom>]
+                                     menus sized for a phone's or tablet's screen of that many points, less what its camera and corners take at both sides
+                                     and at the bottom (iPhone 18 Pro: 874x402,62,21)
           --benchmark <tier> --benchmark-out <dir> [--benchmark-scenario <id>] [--load <save>]
                                      the launcher benchmark (tier potato, low, medium, high, ultra, extreme; bases (default) and stress-base need --load,
                                      shark-flyby, hub-spin, and hub-to-bad-teeth start a new game): its script at that tier from the
@@ -2160,6 +2167,9 @@ sealed class GameOptions
                 break;
             case "--no-precompile":
                 g.NoPrecompile = true;
+                break;
+            case "--phone-screen":
+                g.PhoneScreen = Ui.PhoneScreen.Parse(Next());
                 break;
             default:
                 return false;

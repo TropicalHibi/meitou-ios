@@ -69,12 +69,27 @@ internal sealed class MeitouLoadDialog : IDisposable
     /// <summary>
     /// Logical dialog dimensions (16:9 matching <see cref="SettingsMenu"/>: 1600x900 on 1080p and the same proportion on smaller/larger screens).
     /// </summary>
-    const float LogicalWidth = 1440f, LogicalHeight = 810f;
+    internal const float LogicalWidth = 1440f, LogicalHeight = 810f;
 
     /// <summary>
     /// Compact layout metrics in logical pixels.
     /// </summary>
     const float HeaderHeight = 42f, Pad = 12f, PreviewWidth = 340f, ColumnGap = 12f, ToolbarHeight = 28f, TableHeaderHeight = 24f;
+
+    /// <summary>
+    /// On a small screen: the preview card's width, the search box's and the least the table's name column is given, in units.
+    /// </summary>
+    const float SmallPreviewWidth = 230f, SmallSearchWidth = 150f, SmallNameWidth = 220f;
+
+    /// <summary>
+    /// The dialog has its small arrangement (<see cref="PhoneWindow.Small"/>): fewer columns, and the preview scrolls over its buttons.
+    /// </summary>
+    bool _small;
+
+    /// <summary>
+    /// The height of the preview's picture and details as the last frame drew them, in pixels.
+    /// </summary>
+    float _smallPreviewHeight;
 
     /// <summary>
     /// Open/close and folder navigation animation timings and slide distances.
@@ -102,6 +117,7 @@ internal sealed class MeitouLoadDialog : IDisposable
     static readonly ulong IdSingleMove = KitMotion.Id(0x840Fu);
     static readonly ulong IdSingleDelete = KitMotion.Id(0x8410u);
     static readonly ulong IdCancel = KitMotion.Id(0x8411u);
+    static readonly ulong IdPreviewScroll = KitMotion.Id(0x8415u);
     static readonly ulong IdRenameCurrentFolder = KitMotion.Id(0x8412u);
     static readonly ulong IdSaveName = KitMotion.Id(0x8413u);
     static readonly ulong IdSaveButton = KitMotion.Id(0x8414u);
@@ -347,7 +363,9 @@ internal sealed class MeitouLoadDialog : IDisposable
         bool prevBlocked = canvas.Input.BlockedByWindow;
         float prevScale = canvas.Scale;
 
-        float s = Math.Max(0.35f, Math.Min(viewportW / (LogicalWidth * 1.2f), viewportH / (LogicalHeight * 1.2f)));
+        var phone = MeitouDialogWidgets.OnPhone(player, viewportW, viewportH, LogicalWidth, LogicalHeight);
+        _small = phone is { Small: true };
+        float s = phone?.Scale ?? Math.Max(0.35f, Math.Min(viewportW / (LogicalWidth * 1.2f), viewportH / (LogicalHeight * 1.2f)));
         canvas.Scale = s;
         canvas.Input.BlockedByWindow = !isOpen || blockedByMessage || subModalActive;
 
@@ -357,7 +375,7 @@ internal sealed class MeitouLoadDialog : IDisposable
         float winH = MathF.Round(LogicalHeight * s);
         float winX = MathF.Round((viewportW - winW) * 0.5f);
         float winY = MathF.Round((viewportH - winH) * 0.5f + (1f - ease) * OpenSlidePx * s);
-        var winR = new UiRect(winX, winY, winW, winH);
+        var winR = phone?.Bounds ?? new UiRect(winX, winY, winW, winH);
         if (isOpen) canvas.Input.RegisterOverlayHitArea(winR);
 
         canvas.Renderer.PushOpacity(ease);
@@ -370,7 +388,7 @@ internal sealed class MeitouLoadDialog : IDisposable
         float pad = Pad * s;
         float bodyY = winR.Y + HeaderHeight * s + 8f * s;
         float bodyH = winR.Height - HeaderHeight * s - 18f * s;
-        float prevW = PreviewWidth * s;
+        float prevW = (_small ? SmallPreviewWidth : PreviewWidth) * s;
         float gap = ColumnGap * s;
 
         var leftR = new UiRect(winR.X + pad, bodyY, winR.Width - pad * 2f - prevW - gap, bodyH);
@@ -595,7 +613,7 @@ internal sealed class MeitouLoadDialog : IDisposable
             titlePx, t.PaperLight, 1.0f * s, uppercase: true);
         x += canvas.Renderer.MeasureText(title, titlePx, 1.0f * s, uppercase: true) + 16f * s;
 
-        DrawBreadcrumbs(canvas, player, x, winR.Y, headH, s);
+        if (!_small) DrawBreadcrumbs(canvas, player, x, winR.Y, headH, s);
 
         // Right-side controls: Close button, optional Hide Kenshi saves toggle (Load mode), and Search box.
         float closeSz = 26f * s;
@@ -626,10 +644,24 @@ internal sealed class MeitouLoadDialog : IDisposable
             rightAnchor = hideR.X;
         }
 
-        float searchW = 248f * s;
+        float searchW = (_small ? SmallSearchWidth : 248f) * s;
         var searchR = new UiRect(rightAnchor - 14f * s - searchW, winR.Y + (headH - 28f * s) * 0.5f, searchW, 28f * s);
         _searchQuery = MeitouDialogWidgets.DrawSearchBox(canvas, IdSearch, IdSearchClear, searchR, _searchQuery,
             Loc.Tr("Search saves..."), s);
+
+        if (_small && _currentGroup.Length > 0) DrawFolderName(canvas, x, searchR.X - x - 10f * s, winR.Y, headH, s);
+    }
+
+    /// <summary>
+    /// Draws the open folder's name at <paramref name="x"/>, cut to <paramref name="width"/>: a small header has no room for the breadcrumbs, and Back is
+    /// in the toolbar.
+    /// </summary>
+    void DrawFolderName(KitCanvas canvas, float x, float width, float headY, float headH, float s)
+    {
+        float px = 12f * s;
+        string name = _currentGroup[(_currentGroup.LastIndexOf('/') + 1)..];
+        canvas.Renderer.DrawText(canvas.Renderer.FitText(name, width, px), x, headY + (headH - canvas.Renderer.LineHeight(px)) * 0.5f, px,
+            canvas.Tokens.BrassLight);
     }
 
     /// <summary>
@@ -705,8 +737,10 @@ internal sealed class MeitouLoadDialog : IDisposable
             curX += upW + gap;
         }
 
+        // Ticked saves have their own buttons here, and a small screen has no room for both.
+        bool crowded = _small && _checkedFolders.Count > 0;
         float newW = 118f * s;
-        if (canvas.ForgedButton(IdNewFolder, new UiRect(curX, r.Y, newW, r.Height), Loc.Tr("+ New folder"), fontSize: 11f,
+        if (!crowded && canvas.ForgedButton(IdNewFolder, new UiRect(curX, r.Y, newW, r.Height), Loc.Tr("+ New folder"), fontSize: 11f,
             tooltip: Loc.Tr("Create a real playthrough folder inside your Meitou save directory.")))
         {
             _subModals.OpenNewFolder(_currentGroup, created =>
@@ -718,7 +752,7 @@ internal sealed class MeitouLoadDialog : IDisposable
 
         curX += newW + gap;
 
-        if (_currentGroup.Length > 0)
+        if (_currentGroup.Length > 0 && !crowded)
         {
             float delFolderW = 128f * s;
             if (canvas.ForgedButton(IdDeleteCurrentFolder, new UiRect(curX, r.Y, delFolderW, r.Height),
@@ -768,6 +802,7 @@ internal sealed class MeitouLoadDialog : IDisposable
         rightX -= gap + clearW;
         if (canvas.ForgedButton(IdClearChecked, new UiRect(rightX, r.Y, clearW, r.Height), Loc.Tr("Clear"), fontSize: 11f))
             _checkedFolders.Clear();
+        if (crowded) return;
 
         float countW = 104f * s;
         rightX -= 8f * s + countW;
@@ -804,6 +839,17 @@ internal sealed class MeitouLoadDialog : IDisposable
         float colSquadW = 58f * s;
         float colFundsW = 92f * s;
         float colFactionW = 140f * s;
+        if (player.PhoneScreen is not null)
+        {
+            // The preview tells what the table leaves out.
+            float room = usableW - colCheckW - colDateW - SmallNameWidth * s;
+            colDaysW = Take(ref room, colDaysW);
+            colFactionW = Take(ref room, colFactionW);
+            colFundsW = Take(ref room, colFundsW);
+            colSquadW = Take(ref room, colSquadW);
+            colLocW = Take(ref room, colLocW);
+        }
+
         float colNameW = MathF.Max(140f * s, usableW - (colCheckW + colFactionW + colFundsW + colSquadW + colDaysW + colLocW + colDateW));
 
         float xCheck = x0;
@@ -876,6 +922,17 @@ internal sealed class MeitouLoadDialog : IDisposable
     }
 
     /// <summary>
+    /// A column's width taken out of <paramref name="room"/>; 0, for a column that is not shown, when it does not fit.
+    /// </summary>
+    static float Take(ref float room, float width)
+    {
+        if (room < width) return 0f;
+
+        room -= width;
+        return width;
+    }
+
+    /// <summary>
     /// Draws the table's header row with select-all checkbox and clickable sortable column headers.
     /// </summary>
     void DrawTableHeader(KitCanvas canvas, PlayerInterface player, UiRect headR, List<SaveSlot> slots,
@@ -917,6 +974,8 @@ internal sealed class MeitouLoadDialog : IDisposable
     /// </summary>
     void DrawSortHeader(KitCanvas canvas, UiRect r, string label, SortColumn col, bool rightAlign, float s)
     {
+        if (r.Width <= 0f) return;
+
         ulong id = KitMotion.Id(0x8430u, (int)col);
         if (!canvas.SortHeader(id, r, label, _sortColumn == col, _sortAscending, s, rightAlign)) return;
 
@@ -1073,22 +1132,28 @@ internal sealed class MeitouLoadDialog : IDisposable
         // Metadata columns: Faction, Funds, Squad, Days, Location.
         if (meta is null)
         {
-            canvas.Renderer.DrawText("...", xFaction + 4f * s, ty, px, t.GreyedBright);
+            if (colFactionW > 0f) canvas.Renderer.DrawText("...", xFaction + 4f * s, ty, px, t.GreyedBright);
         }
         else if (meta.Error is not null)
         {
-            canvas.Renderer.DrawText(canvas.Renderer.FitText(Loc.Tr("Unreadable save"), colFactionW + colFundsW, px),
-                xFaction + 4f * s, ty, px, t.BadBright);
+            if (colFactionW > 0f)
+                canvas.Renderer.DrawText(canvas.Renderer.FitText(Loc.Tr("Unreadable save"), colFactionW + colFundsW, px),
+                    xFaction + 4f * s, ty, px, t.BadBright);
         }
         else if (meta.Info is { } info)
         {
-            canvas.Renderer.DrawText(canvas.Renderer.FitText(info.Faction, colFactionW - 8f * s, px), xFaction + 4f * s, ty, px, primaryInk);
-            canvas.DrawRightText(FundsText(info.Funds), new UiRect(xFunds, rowR.Y, colFundsW - 8f * s, rowR.Height), px, t.BrassLight);
-            canvas.DrawRightText(info.Members.ToString(CultureInfo.InvariantCulture),
-                new UiRect(xSquad, rowR.Y, colSquadW - 8f * s, rowR.Height), px, primaryInk);
-            canvas.DrawRightText(info.Day.ToString(CultureInfo.InvariantCulture),
-                new UiRect(xDays, rowR.Y, colDaysW - 8f * s, rowR.Height), px, primaryInk);
-            canvas.Renderer.DrawText(canvas.Renderer.FitText(info.Area, colLocW - 8f * s, px), xLoc + 4f * s, ty, px, secondaryInk);
+            if (colFactionW > 0f)
+                canvas.Renderer.DrawText(canvas.Renderer.FitText(info.Faction, colFactionW - 8f * s, px), xFaction + 4f * s, ty, px, primaryInk);
+            if (colFundsW > 0f)
+                canvas.DrawRightText(FundsText(info.Funds), new UiRect(xFunds, rowR.Y, colFundsW - 8f * s, rowR.Height), px, t.BrassLight);
+            if (colSquadW > 0f)
+                canvas.DrawRightText(info.Members.ToString(CultureInfo.InvariantCulture),
+                    new UiRect(xSquad, rowR.Y, colSquadW - 8f * s, rowR.Height), px, primaryInk);
+            if (colDaysW > 0f)
+                canvas.DrawRightText(info.Day.ToString(CultureInfo.InvariantCulture),
+                    new UiRect(xDays, rowR.Y, colDaysW - 8f * s, rowR.Height), px, primaryInk);
+            if (colLocW > 0f)
+                canvas.Renderer.DrawText(canvas.Renderer.FitText(info.Area, colLocW - 8f * s, px), xLoc + 4f * s, ty, px, secondaryInk);
         }
 
         // Date column.
@@ -1130,10 +1195,33 @@ internal sealed class MeitouLoadDialog : IDisposable
         canvas.Well(r, 6f);
 
         float pad = 10f * s;
-        float innerW = r.Width - pad * 2f;
-        float curY = r.Y + pad;
         var slot = player.Frontend.SelectedSlot;
         var meta = slot is not null ? TryGetMeta(slot) : null;
+        if (!_small)
+        {
+            DrawPreviewBody(canvas, player, slot, meta, r, pad, r.Y + pad, s);
+            DrawPreviewFooter(canvas, player, slot, meta, r, pad, s);
+            return;
+        }
+
+        float footerY = DrawPreviewFooter(canvas, player, slot, meta, r, pad, s);
+        var viewR = new UiRect(r.X, r.Y + 4f * s, r.Width, footerY - r.Y - 8f * s);
+        float scroll = canvas.Input.Scroll(IdPreviewScroll, viewR, _smallPreviewHeight, 28f * s, barPadY: 2f * s, barHitW: 12f * s);
+        canvas.Renderer.PushClip(viewR);
+        float below = DrawPreviewBody(canvas, player, slot, meta, r, pad, viewR.Y + 6f * s - scroll, s);
+        canvas.Renderer.PopClip();
+
+        _smallPreviewHeight = below + scroll - viewR.Y;
+        MeitouDialogWidgets.DrawScrollbar(canvas, IdPreviewScroll, viewR, _smallPreviewHeight);
+    }
+
+    /// <summary>
+    /// Draws what the preview card tells of a save from <paramref name="curY"/> down: the picture, the name and the details. Returns the y below it.
+    /// </summary>
+    float DrawPreviewBody(KitCanvas canvas, PlayerInterface player, SaveSlot? slot, CachedMeta? meta, UiRect r, float pad, float curY, float s)
+    {
+        var t = canvas.Tokens;
+        float innerW = r.Width - pad * 2f;
 
         // 16:9 screenshot preview box.
         float shotH = MathF.Round(innerW * 9f / 16f);
@@ -1144,8 +1232,7 @@ internal sealed class MeitouLoadDialog : IDisposable
         if (slot is null)
         {
             canvas.DrawCenteredText(Loc.Tr("Select a save to inspect"), new UiRect(r.X + pad, curY, innerW, 80f * s), 12.5f * s, t.GreyedBright);
-            DrawPreviewFooter(canvas, player, null, null, r, pad, s);
-            return;
+            return curY + 80f * s;
         }
 
         // Save title + folder/origin line.
@@ -1168,6 +1255,7 @@ internal sealed class MeitouLoadDialog : IDisposable
             var errLines = canvas.Renderer.WrapText(Loc.Tr("Unable to read save: {1}", error), innerW, 11.5f * s);
             for (int i = 0; i < errLines.Count && i < 4; i++)
                 canvas.Renderer.DrawText(errLines[i], r.X + pad, curY + i * 16f * s, 11.5f * s, t.BadBright);
+            curY += 64f * s;
         }
         else if (meta?.Info is { } info)
         {
@@ -1178,14 +1266,16 @@ internal sealed class MeitouLoadDialog : IDisposable
                 var badgeR = new UiRect(r.X + pad, curY, innerW, 24f * s);
                 canvas.Renderer.Rect(badgeR, t.Brass with { W = 0.20f }, 4f * s, t.BrassLight with { W = 0.50f }, 1f * s);
                 canvas.DrawCenteredText(Loc.Tr("Currently loaded save"), badgeR, 11.5f * s, t.BrassLight);
+                curY += 24f * s;
             }
         }
         else
         {
             canvas.Renderer.DrawText(Loc.Tr("Reading save details..."), r.X + pad, curY, 12f * s, t.GreyedBright);
+            curY += 20f * s;
         }
 
-        DrawPreviewFooter(canvas, player, slot, meta, r, pad, s);
+        return curY + 6f * s;
     }
 
     /// <summary>
@@ -1193,7 +1283,7 @@ internal sealed class MeitouLoadDialog : IDisposable
     /// Meitou version that wrote it (else the file version), when it was saved, squad size, cats, location, mods and play time. Returns the y below
     /// the last row.
     /// </summary>
-    static float DrawSaveDetails(KitCanvas canvas, SaveSlot slot, SaveSlotInfo info, float x, float y, float width, float s)
+    float DrawSaveDetails(KitCanvas canvas, SaveSlot slot, SaveSlotInfo info, float x, float y, float width, float s)
     {
         var t = canvas.Tokens;
         float rowH = 20f * s;
@@ -1214,6 +1304,7 @@ internal sealed class MeitouLoadDialog : IDisposable
         // A long region name gives way to the label.
         string area = info.Area.Length > 0 ? canvas.Renderer.FitText(info.Area, width * 0.6f, 12f * s) : "-";
         Row(Loc.Tr("Location"), area, t.PaperLight);
+        if (_small) Row(Loc.Tr("Faction"), canvas.Renderer.FitText(info.Faction, width * 0.6f, 12f * s), t.PaperLight);
         Row(Loc.Tr("Mods"), info.ModCount.ToString(CultureInfo.InvariantCulture), t.PaperLight);
         Row(Loc.Tr("Play time"), PlayTimeText(info.PlaySeconds), t.PaperLight);
         return y;
@@ -1268,14 +1359,14 @@ internal sealed class MeitouLoadDialog : IDisposable
     }
 
     /// <summary>
-    /// Draws the bottom actions of the preview card: Save controls in Save mode, or Load/Import controls in Load mode.
+    /// Draws the bottom actions of the preview card: Save controls in Save mode, or Load/Import controls in Load mode. Returns the y of the rule above
+    /// them. A small card leaves Cancel out: the header's close button does the same.
     /// </summary>
-    void DrawPreviewFooter(KitCanvas canvas, PlayerInterface player, SaveSlot? slot, CachedMeta? meta, UiRect cardR, float pad, float s)
+    float DrawPreviewFooter(KitCanvas canvas, PlayerInterface player, SaveSlot? slot, CachedMeta? meta, UiRect cardR, float pad, float s)
     {
         if (_saveMode)
         {
-            DrawSaveFooter(canvas, player, slot, cardR, pad, s);
-            return;
+            return DrawSaveFooter(canvas, player, slot, cardR, pad, s);
         }
 
         var t = canvas.Tokens;
@@ -1285,12 +1376,12 @@ internal sealed class MeitouLoadDialog : IDisposable
         bool readable = slot is not null && (meta is null || meta.Error is null);
         bool inUse = slot is not null && player.Frontend.IsSlotInUse(slot.Folder);
 
-        float cancelH = 27f * s;
         float actionRowH = 27f * s;
         float importH = 30f * s;
         float loadH = 34f * s;
         float tickH = 24f * s;
         float gap = 6f * s;
+        float cancelH = _small ? -gap : 27f * s;
 
         float yCancel = cardR.Y + cardR.Height - pad - cancelH;
         float ySingle = yCancel - gap - actionRowH;
@@ -1351,28 +1442,29 @@ internal sealed class MeitouLoadDialog : IDisposable
         }
 
         // Cancel button.
-        if (canvas.ForgedButton(IdCancel, new UiRect(x, yCancel, innerW, cancelH), Loc.Tr("Cancel"), fontSize: 12f))
+        if (!_small && canvas.ForgedButton(IdCancel, new UiRect(x, yCancel, innerW, cancelH), Loc.Tr("Cancel"), fontSize: 12f))
             Close(player);
+        return yTick - 10f * s;
     }
 
     /// <summary>
     /// Draws the Save mode footer on the right preview card: destination folder hint, save name input box, primary Save Game button,
-    /// single-save Move/Delete buttons, and Cancel.
+    /// single-save Move/Delete buttons, and Cancel. Returns the y of the rule above them.
     /// </summary>
-    void DrawSaveFooter(KitCanvas canvas, PlayerInterface player, SaveSlot? slot, UiRect cardR, float pad, float s)
+    float DrawSaveFooter(KitCanvas canvas, PlayerInterface player, SaveSlot? slot, UiRect cardR, float pad, float s)
     {
         var t = canvas.Tokens;
         float innerW = cardR.Width - pad * 2f;
         float x = cardR.X + pad;
         bool inUse = slot is not null && player.Frontend.IsSlotInUse(slot.Folder);
 
-        float cancelH = 27f * s;
         float actionRowH = 27f * s;
         float saveH = 36f * s;
         float errH = _saveError.Length > 0 ? 16f * s : 0f;
         float inputH = 30f * s;
         float destH = 18f * s;
         float gap = 6f * s;
+        float cancelH = _small ? -gap : 27f * s;
 
         float yCancel = cardR.Y + cardR.Height - pad - cancelH;
         float ySingle = yCancel - gap - actionRowH;
@@ -1389,7 +1481,7 @@ internal sealed class MeitouLoadDialog : IDisposable
         canvas.Renderer.DrawText(canvas.Renderer.FitText(destLabel, innerW, 11f * s), x, yDest, 11f * s, t.BrassLight);
 
         var inputR = new UiRect(x, yInput, innerW, inputH);
-        if (_focusSaveNamePending && !HasSubModal && !player.FaithfulScreens.IsOpen("message"))
+        if (_focusSaveNamePending && player.PhoneScreen is null && !HasSubModal && !player.FaithfulScreens.IsOpen("message"))
         {
             canvas.Input.BeginEdit(IdSaveName, _saveName, inputR);
             _focusSaveNamePending = false;
@@ -1435,8 +1527,9 @@ internal sealed class MeitouLoadDialog : IDisposable
             if (slot is not null) AskDeleteSingle(player, slot);
         }
 
-        if (canvas.ForgedButton(IdCancel, new UiRect(x, yCancel, innerW, cancelH), Loc.Tr("Cancel"), fontSize: 12f))
+        if (!_small && canvas.ForgedButton(IdCancel, new UiRect(x, yCancel, innerW, cancelH), Loc.Tr("Cancel"), fontSize: 12f))
             Close(player);
+        return yDest - 8f * s;
     }
 
     /// <summary>

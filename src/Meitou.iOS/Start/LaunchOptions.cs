@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace Meitou.Ios.Start;
@@ -10,7 +11,7 @@ internal sealed partial class LaunchOptions
 {
     /// <summary>
     /// The file in the app's Documents folder: the game's options as on a command line, over any number of lines. A word <c>MEITOU_...=value</c> is an
-    /// environment variable, quotes hold a value with spaces, and a line that starts with # is left out.
+    /// environment variable, quotes hold a value with spaces, single ones also a value with double quotes, and a line that starts with # is left out.
     /// </summary>
     public const string FileName = "launch-options.txt";
 
@@ -18,6 +19,11 @@ internal sealed partial class LaunchOptions
     /// The argument that names a <see cref="StartStep"/>.
     /// </summary>
     private const string StartArgument = "--start";
+
+    /// <summary>
+    /// The option in the file for the app itself: the most frames a second. The game's own limit does nothing where the screen sets the pace.
+    /// </summary>
+    private const string FramesOption = "--phone-fps";
 
     /// <summary>
     /// The step to start as soon as the app is ready; null: the player chooses.
@@ -28,6 +34,11 @@ internal sealed partial class LaunchOptions
     /// Options for the game, added after the app's own, so that they win.
     /// </summary>
     public IReadOnlyList<string> Game { get; private init; } = [];
+
+    /// <summary>
+    /// The most frames a second; null: as many as the screen shows.
+    /// </summary>
+    public int? FramesPerSecond { get; private init; }
 
     /// <summary>
     /// Environment variables for the game.
@@ -41,11 +52,14 @@ internal sealed partial class LaunchOptions
     {
         string file = Path.Combine(documents, FileName);
         string[] words = File.Exists(file) ? [.. File.ReadLines(file).Where(line => !line.StartsWith('#')).SelectMany(Words)] : [];
+        List<string> game = [.. words.Where(word => !IsVariable(word))];
+        int? frames = TakeFrames(game);
 
         return new LaunchOptions
         {
             Start = StartOf(arguments),
-            Game = [.. words.Where(word => !IsVariable(word))],
+            Game = game,
+            FramesPerSecond = frames,
             Variables = [.. words.Where(IsVariable).Select(word => (word[..word.IndexOf('=')], word[(word.IndexOf('=') + 1)..]))],
         };
     }
@@ -64,9 +78,23 @@ internal sealed partial class LaunchOptions
     }
 
     /// <summary>
-    /// The words of a line, without the quotes round them.
+    /// Takes <see cref="FramesOption"/> and its number out of <paramref name="words"/>; null without one. One without a usable number stays, and the game
+    /// refuses it as an unknown option.
     /// </summary>
-    private static IEnumerable<string> Words(string line) => Word().Matches(line).Select(word => word.Value.Replace("\"", ""));
+    private static int? TakeFrames(List<string> words)
+    {
+        int at = words.IndexOf(FramesOption);
+        if (at < 0 || at + 1 >= words.Count) return null;
+        if (!int.TryParse(words[at + 1], NumberStyles.None, CultureInfo.InvariantCulture, out int frames) || frames == 0) return null;
+
+        words.RemoveRange(at, 2);
+        return frames;
+    }
+
+    /// <summary>
+    /// The words of a line, without the quotes round them. Single quotes keep double ones inside them.
+    /// </summary>
+    private static IEnumerable<string> Words(string line) => Word().Matches(line).Select(word => Quoted().Replace(word.Value, "$1$2"));
 
     /// <summary>
     /// Whether a word sets one of the game's environment variables.
@@ -76,6 +104,12 @@ internal sealed partial class LaunchOptions
     /// <summary>
     /// A run of characters that are no spaces, or that stand in quotes.
     /// </summary>
-    [GeneratedRegex("""(?:[^\s"]|"[^"]*")+""")]
+    [GeneratedRegex("""(?:"[^"]*"|'[^']*'|[^\s"])+""")]
     private static partial Regex Word();
+
+    /// <summary>
+    /// A text in quotes, without them.
+    /// </summary>
+    [GeneratedRegex(""""(?:"([^"]*)"|'([^']*)')"""")]
+    private static partial Regex Quoted();
 }

@@ -316,14 +316,15 @@ internal sealed class InspectorDock
     /// Draws the lead character's header, body and Stats &amp; Vitals drawer.
     /// </summary>
     void DrawCharacter(KitCanvas canvas, PlayerInterface player, CharacterSnapshot lead, UiRect headR, UiRect bodyR, float s, float viewportH,
-        bool cleanBars, bool colourBars, bool katanaDecor, bool statHairlines, bool effectiveStats, Action<UiRect, bool>? drawModSections)
+        bool cleanBars, bool colourBars, bool katanaDecor, bool statHairlines, bool effectiveStats,
+        Action<UiRect, bool>? drawModSections)
     {
         float fullDrawerH = 114f * s;
         bool dropDown = headR.Y < fullDrawerH + 20f * s && (viewportH - (bodyR.Y + bodyR.Height)) > headR.Y;
 
         DrawCharacterExtras(canvas, player, lead, headR, bodyR, s, dropDown);
-        DrawCharacterInspector(canvas, player, lead, headR, bodyR, s, cleanBars, colourBars, katanaDecor, statHairlines, effectiveStats, dropDown,
-            drawModSections);
+        DrawCharacterInspector(canvas, player, lead, headR, bodyR, s, cleanBars, colourBars, katanaDecor, statHairlines, effectiveStats,
+            dropDown, drawModSections);
     }
 
     /// <summary>
@@ -522,11 +523,31 @@ internal sealed class InspectorDock
         float padX = 12f * s;
         float x = r.X + padX;
         float w = r.Width - padX * 2f;
+        (float y, bool compactState) = DrawStateLines(canvas, player, lead, x, r.Y, w, s);
 
+        canvas.Rule(x, y, w, soft: true);
+        y += (compactState ? 4f : 6f) * s;
+
+        float btnH = 22f * s;
+        float btnTopMargin = 5f * s;
+        float bottomY = r.Y + r.Height - 6f * s - btnH;
+        var statsArea = new UiRect(x, y, w, MathF.Max(16f, bottomY - y - btnTopMargin));
+        DrawStatRows(canvas, player, lead, statsArea, s, statHairlines, effectiveStats, drawModSections);
+
+        DrawAdvancedStatsButton(canvas, player, lead, new UiRect(x, bottomY, w, btnH), s, dropDown);
+    }
+
+    /// <summary>
+    /// Draws the State/Goal/Encumbrance/Skill rows with the padding around them from <paramref name="y"/>, at most <paramref name="maxRows"/>;
+    /// returns the y under them and whether they are set closer, as four are.
+    /// </summary>
+    static (float Y, bool Compact) DrawStateLines(KitCanvas canvas, PlayerInterface player, CharacterSnapshot lead, float x, float y, float w, float s,
+        int maxRows = 4)
+    {
         var stateLines = HudPanels.StateLines(lead, player.SpeedUnit);
-        int stateCount = Math.Min(stateLines.Length, 4);
+        int stateCount = Math.Min(stateLines.Length, maxRows);
         bool compactState = stateCount >= 4;
-        float y = r.Y + (compactState ? 5f : 6f) * s;
+        y += (compactState ? 5f : 6f) * s;
         float kvH = (compactState ? 14f : 15f) * s;
         float stateFont = compactState ? 12f : 12.5f;
         for (int i = 0; i < stateCount; i++)
@@ -541,17 +562,21 @@ internal sealed class InspectorDock
             y += kvH;
         }
 
-        y += (compactState ? 3f : 4f) * s;
-        canvas.Rule(x, y, w, soft: true);
-        y += (compactState ? 4f : 6f) * s;
+        return (y + (compactState ? 3f : 4f) * s, compactState);
+    }
+
+    /// <summary>
+    /// Draws the stat rows and the code mods' character lines in <paramref name="statsArea"/>, wheel-scrollable, then the mods' sections.
+    /// </summary>
+    static void DrawStatRows(KitCanvas canvas, PlayerInterface player, CharacterSnapshot lead, UiRect statsArea, float s, bool statHairlines,
+        bool effectiveStats, Action<UiRect, bool>? drawModSections)
+    {
+        float x = statsArea.X;
+        float w = statsArea.Width;
 
         var stats = lead.Hud?.Stats;
         bool hasAnyDelta = HasAnyStatDelta(lead, stats, effectiveStats);
 
-        float btnH = 22f * s;
-        float btnTopMargin = 5f * s;
-        float bottomY = r.Y + r.Height - 6f * s - btnH;
-        float statsAvailH = MathF.Max(16f, bottomY - y - btnTopMargin);
         var modLines = player.ModCharacterLines(lead);
         int statCount = stats?.Count ?? 0;
         int totalRows = statCount + modLines.Count;
@@ -560,25 +585,26 @@ internal sealed class InspectorDock
         float minGap = (statHairlines ? 3.5f : 2f) * s;
         float maxGap = (statHairlines ? 5.5f : 3.5f) * s;
         float rowGap = totalRows > 1 && totalRows <= 6
-            ? Math.Clamp((statsAvailH - totalRows * rowDrawH) / (totalRows - 1), minGap, maxGap)
+            ? Math.Clamp((statsArea.Height - totalRows * rowDrawH) / (totalRows - 1), minGap, maxGap)
             : minGap;
         float rowStep = rowDrawH + rowGap;
         float contentH = totalRows > 0 ? totalRows * rowDrawH + (totalRows - 1) * rowGap : 0f;
 
-        var statsArea = new UiRect(x, y, w, statsAvailH);
+        float padX = 12f * s;
         var statsScrollArea = statsArea with { Width = statsArea.Width + padX };
         ulong statsScrollId = KitMotion.Id(0x120u);
         float scroll = canvas.Input.Scroll(statsScrollId, statsScrollArea, contentH, barPadY: 2f * s, barHitW: padX);
         canvas.Renderer.PushClip(statsArea);
 
-        float rowY = y - scroll;
+        float rowY = statsArea.Y - scroll;
         for (int i = 0; i < statCount; i++)
         {
             var st = stats![i];
             var (valueStr, delta, xpFrac) = StatRow(lead, st, effectiveStats);
             string? deltaStr = FormatDelta(delta);
             canvas.TwoLaneStatRow(new UiRect(x, rowY, w, rowDrawH), HudPanels.WithoutColon(Loc.Tr(st.Label)), valueStr,
-                deltaStr, delta > 0, hasAnyDelta, xpFrac, FormatTooltip(null, st.Tip), statHairlines, colourValue: effectiveStats);
+                deltaStr, delta > 0, hasAnyDelta, xpFrac, FormatTooltip(null, st.Tip), statHairlines,
+                colourValue: effectiveStats);
             rowY += rowStep;
         }
 
@@ -592,8 +618,6 @@ internal sealed class InspectorDock
         drawModSections?.Invoke(new UiRect(x, rowY, w, MathF.Max(0f, statsArea.Y + statsArea.Height - rowY)), false);
         canvas.Renderer.PopClip();
         canvas.Scrollbar(statsScrollId, statsScrollArea, contentH, insetRight: 3f, padY: 2f);
-
-        DrawAdvancedStatsButton(canvas, player, lead, new UiRect(x, bottomY, w, btnH), s, dropDown);
     }
 
     /// <summary>
@@ -786,6 +810,66 @@ internal sealed class InspectorDock
 
         canvas.Renderer.PopClip();
         canvas.Scrollbar(medScrollId, medScrollArea, contentH, insetRight: 3f, padY: 2f);
+    }
+
+    #endregion
+
+    #region Mobile HUD
+
+    /// <summary>
+    /// The phone layout's small character card (<see cref="MobileInspector"/>): the header card over a plate with the State/Goal/Encumbrance rows
+    /// (the current skill is in its Stats panel, the drawer's skill cell).
+    /// </summary>
+    internal static void DrawMobileCard(KitCanvas canvas, PlayerInterface player, CharacterSnapshot lead, UiRect headR, UiRect bodyR, float s,
+        bool katanaDecor)
+    {
+        var (healthText, healthCol, healthTip) = lead.Body is not null
+            ? HudPanels.HealthWord(lead, player.FixDyingLabel)
+            : ("", null, "");
+        DrawHeaderCard(canvas, headR, s, player.ShownName(lead, ShownPlace.Panel), player.ShownFactionName(lead.Faction),
+            healthText, healthCol == PlayerInterface.BadColour, healthTip, katanaDecor);
+
+        canvas.Plate(bodyR, tileOffset: new Vector2(-280f, -270f));
+        float padX = 12f * s;
+        DrawStateLines(canvas, player, lead, bodyR.X + padX, bodyR.Y, bodyR.Width - padX * 2f, s, maxRows: 3);
+    }
+
+    /// <summary>
+    /// The phone layout's Body panel: the medical column in <paramref name="r"/>.
+    /// </summary>
+    internal void DrawMobileBody(KitCanvas canvas, PlayerInterface player, CharacterSnapshot lead, UiRect r, float s, bool cleanBars,
+        bool colourBars) => DrawCharacterMedicalColumn(canvas, player, lead, r, s, cleanBars, colourBars);
+
+    /// <summary>
+    /// The phone layout's Stats panel: the stat rows in <paramref name="statsR"/>, and under them in <paramref name="vitalsR"/> the Stats &amp; Vitals
+    /// drawer's content, always open.
+    /// </summary>
+    internal void DrawMobileStats(KitCanvas canvas, PlayerInterface player, CharacterSnapshot lead, UiRect statsR, UiRect vitalsR, float s,
+        bool statHairlines, bool effectiveStats, Action<UiRect, bool>? drawModSections)
+    {
+        float padX = 12f * s;
+        var area = new UiRect(statsR.X + padX, statsR.Y + 4f * s, statsR.Width - padX * 2f, statsR.Height - 8f * s);
+        DrawStatRows(canvas, player, lead, area, s, statHairlines, effectiveStats, drawModSections);
+
+        if (lead.Hud?.Extended is { } ext) DrawVitalsDrawerContent(canvas, player, lead, ext, vitalsR, s);
+    }
+
+    /// <summary>
+    /// The phone layout's panel of the focused <paramref name="building"/> in <paramref name="bounds"/>: the regular one's content at scale
+    /// <paramref name="s"/>, its lines and buttons scrolled to where the panel is too low for them.
+    /// </summary>
+    internal void DrawMobileBuilding(KitCanvas canvas, PlayerInterface player, BuildingSelection.SelectedBuilding building, UiRect bounds,
+        float s, Action<UiRect, bool>? drawModSections)
+    {
+        bool fresh = ShowSubject(player, building, null);
+        LastBounds = bounds;
+        LiveTopY = bounds.Y;
+        canvas.Input.RegisterHitArea(bounds);
+
+        var headR = bounds with { Height = HeadHeight * s };
+        float bodyY = headR.Y + headR.Height + 6f * s;
+        var bodyR = new UiRect(bounds.X, bodyY, bounds.Width, bounds.Y + bounds.Height - bodyY);
+        using (canvas.Motion.SnapBars(fresh)) _building.Draw(canvas, player, building, headR, bodyR, s, drawModSections);
     }
 
     #endregion

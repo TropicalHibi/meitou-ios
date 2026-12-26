@@ -654,6 +654,8 @@ and a walk there). The right button's target, for the pointer and the click alik
 **Observed** (kenshi_x64 1.0.68 decompile: list builder `FUN_1407a6bc0`, `ContextMenuGUI::show` `FUN_1407a7fe0`, labels `FUN_14079b2d0`, row click
 `FUN_1407a7f10`). Order numbers are [ai-tasks](ai-tasks.md) taskTypes; "the lead" is the last selected character of the player's faction.
 
+Meitou on iOS: the menu stays open when the finger that opened it lifts, and that release picks no row; a tap on a row gives its order, a tap beside the
+menu closes it, and it is drawn up to 1.5 times larger (`ContextMenuWindow.StaysOpen`, [touch](../ios-port.md#touch)).
 Meitou only: the rows code mods add come after the game's ([modding](../modding.md#registration-surface), right-click menu rows). A building's
 menu also ends with the rows of the mods' job offers (modding, Mod jobs): an offer names who it is for, so an animals-only selection keeps its row.
 Meitou only: in the free clans mode another player's character (not a prisoner) also offers Invite to Faction after its branch's rows

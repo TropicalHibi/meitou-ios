@@ -18,7 +18,7 @@ internal sealed class MeitouImportModal
     /// <summary>
     /// Logical dimensions of the import options modal.
     /// </summary>
-    const float LogicalWidth = 980f, LogicalHeight = 690f;
+    internal const float LogicalWidth = 980f, LogicalHeight = 690f;
 
     /// <summary>
     /// Layout dimensions in logical pixels.
@@ -31,6 +31,7 @@ internal sealed class MeitouImportModal
     static readonly ulong IdClose = KitMotion.Id(0x8800u);
     static readonly ulong IdCancel = KitMotion.Id(0x8801u);
     static readonly ulong IdConfirm = KitMotion.Id(0x8802u);
+    static readonly ulong IdTabs = KitMotion.Id(0x8803u);
     const ulong IdDifficultyPrefix = 0x890000UL;
 
     /// <summary>
@@ -38,6 +39,11 @@ internal sealed class MeitouImportModal
     /// Reset squad positions, Import Buildings, Import Research, Import Dead NPCs, Import Relations.
     /// </summary>
     readonly bool[] _ticks = new bool[5];
+
+    /// <summary>
+    /// The tab a small screen shows: 0 what is carried over, 1 the world settings.
+    /// </summary>
+    int _smallTab;
 
     /// <summary>
     /// Save slot being configured for import; null while closed.
@@ -128,14 +134,15 @@ internal sealed class MeitouImportModal
         if (_slot is not { } slot) return;
 
         float prevScale = canvas.Scale;
-        float s = MeitouDialogWidgets.ComputeScale(viewportW, viewportH, LogicalWidth, LogicalHeight);
+        var phone = MeitouDialogWidgets.OnPhone(player, viewportW, viewportH, LogicalWidth, LogicalHeight);
+        float s = phone?.Scale ?? MeitouDialogWidgets.ComputeScale(viewportW, viewportH, LogicalWidth, LogicalHeight);
         canvas.Scale = s;
 
         MeitouDialogWidgets.DrawBackdrop(canvas, viewportW, viewportH, 0.56f);
 
         float winW = LogicalWidth * s;
         float winH = LogicalHeight * s;
-        var winR = new UiRect(MathF.Round((viewportW - winW) * 0.5f), MathF.Round((viewportH - winH) * 0.5f), winW, winH);
+        var winR = phone?.Bounds ?? new UiRect(MathF.Round((viewportW - winW) * 0.5f), MathF.Round((viewportH - winH) * 0.5f), winW, winH);
         canvas.Input.RegisterOverlayHitArea(winR);
         canvas.Plate(winR, canvas.Tokens.RadiusCard, dropShadow: true);
 
@@ -150,11 +157,33 @@ internal sealed class MeitouImportModal
         var leftR = new UiRect(winR.X + pad, bodyY, leftW, bodyH);
         var rightR = new UiRect(leftR.X + leftW + gap, bodyY, winR.Width - pad * 2f - leftW - gap, bodyH);
 
-        DrawCarryOverColumn(canvas, player, leftR, s);
-        _difficultyPanel.Draw(canvas, player, rightR, twoColumnSliders: false, s);
+        if (phone is { Small: true })
+        {
+            DrawSmallBody(canvas, player, new UiRect(leftR.X, bodyY, winR.Width - pad * 2f, bodyH), s);
+        }
+        else
+        {
+            DrawCarryOverColumn(canvas, player, leftR, s);
+            _difficultyPanel.Draw(canvas, player, rightR, twoColumnSliders: false, s);
+        }
+
         DrawFooter(canvas, player, winR, s);
 
         canvas.Scale = prevScale;
+    }
+
+    /// <summary>
+    /// The arrangement for a small screen: what is carried over and the world settings in two tabs, each across the whole window.
+    /// </summary>
+    void DrawSmallBody(KitCanvas canvas, PlayerInterface player, UiRect r, float s)
+    {
+        float tabsH = 28f * s, bodyY = r.Y + tabsH + 6f * s;
+        string[] tabs = [Loc.Tr("Carry over from save"), Loc.Tr("World settings")];
+        _smallTab = canvas.SegmentedSwitch(IdTabs, new UiRect(r.X, r.Y, r.Width, tabsH), tabs, _smallTab);
+
+        var bodyR = new UiRect(r.X, bodyY, r.Width, r.Y + r.Height - bodyY);
+        if (_smallTab == 0) DrawCarryOverColumn(canvas, player, bodyR, s, small: true);
+        else _difficultyPanel.Draw(canvas, player, bodyR, twoColumnSliders: false, s, small: true);
     }
 
     /// <summary>
@@ -183,19 +212,13 @@ internal sealed class MeitouImportModal
     }
 
     /// <summary>
-    /// Draws the left column with the five carry-over checkboxes and their clear multi-line explanations.
+    /// Draws the left column with the five carry-over checkboxes and their clear multi-line explanations; <paramref name="small"/>: two beside each other
+    /// and without the heading, which the tab above has.
     /// </summary>
-    void DrawCarryOverColumn(KitCanvas canvas, PlayerInterface player, UiRect r, float s)
+    void DrawCarryOverColumn(KitCanvas canvas, PlayerInterface player, UiRect r, float s, bool small = false)
     {
         var t = canvas.Tokens;
-        float headH = 24f * s;
-        float headingPx = 12f * s;
-        canvas.Renderer.DrawText(Loc.Tr("Carry over from save"), r.X, r.Y + (headH - canvas.Renderer.LineHeight(headingPx)) * 0.5f,
-            headingPx, t.BrassLight, 0.8f * s, uppercase: true);
-
-        float curY = r.Y + headH + 6f * s;
-        canvas.Rule(r.X, curY, r.Width, soft: true);
-        curY += 8f * s;
+        float curY = small ? r.Y : DrawCarryOverHeading(canvas, r, s);
 
         bool oldSave = player.Frontend.IsOldImportSave(_info);
         if (oldSave)
@@ -225,13 +248,15 @@ internal sealed class MeitouImportModal
         };
 
         float cardGap = 8f * s;
-        float availH = MathF.Max(200f * s, r.Y + r.Height - curY);
-        float cardH = MathF.Min(92f * s, (availH - cardGap * (items.Length - 1)) / items.Length);
+        int columns = small ? 2 : 1, rows = (items.Length + columns - 1) / columns;
+        float cardW = (r.Width - cardGap * (columns - 1)) / columns;
+        float availH = small ? r.Y + r.Height - curY : MathF.Max(200f * s, r.Y + r.Height - curY);
+        float cardH = MathF.Min(92f * s, (availH - cardGap * (rows - 1)) / rows);
 
         for (int i = 0; i < items.Length; i++)
         {
             bool disabled = oldSave && i < 4;
-            var cardR = new UiRect(r.X, curY + i * (cardH + cardGap), r.Width, cardH);
+            var cardR = new UiRect(r.X + i % columns * (cardW + cardGap), curY + i / columns * (cardH + cardGap), cardW, cardH);
             ulong id = KitMotion.Id(0x8820u, i);
             var (hov, _, clicked, _, _) = disabled
                 ? (false, false, false, false, false)
@@ -267,6 +292,21 @@ internal sealed class MeitouImportModal
             for (int l = 0; l < descLines.Count && descY + l * step + step <= cardR.Y + cardR.Height - 4f * s; l++)
                 canvas.Renderer.DrawText(descLines[l], tx, descY + l * step, descPx, disabled ? t.Greyed : t.GreyedBright);
         }
+    }
+
+    /// <summary>
+    /// Draws the carry-over column's heading over a rule; returns where the column goes on.
+    /// </summary>
+    static float DrawCarryOverHeading(KitCanvas canvas, UiRect r, float s)
+    {
+        float headH = 24f * s;
+        float headingPx = 12f * s;
+        canvas.Renderer.DrawText(Loc.Tr("Carry over from save"), r.X, r.Y + (headH - canvas.Renderer.LineHeight(headingPx)) * 0.5f,
+            headingPx, canvas.Tokens.BrassLight, 0.8f * s, uppercase: true);
+
+        float curY = r.Y + headH + 6f * s;
+        canvas.Rule(r.X, curY, r.Width, soft: true);
+        return curY + 8f * s;
     }
 
     /// <summary>

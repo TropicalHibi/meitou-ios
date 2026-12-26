@@ -154,6 +154,34 @@ The project site ([site/](../site/), Astro + nginx container) uses a texture-fre
 - Focus 2px `brass-light` ring offset 2. Meitou-only keyboard focus (Tab, Shift+Tab over a window's buttons) draws it round the button in the Meitou UI mode, also on the original layouts' windows ([ui-input](game/ui-input.md#edit-boxes-and-keyboard-focus)); the Faithful mode shows none. Disabled `greyed-bright`, plate at 50%. Paper brightens 10%
   on hover and drops 1px on press. Settings/title hover brightening eases in/out over 160ms.
 
+## On a phone
+
+`--phone-screen` gives the screen's real size, and `PhoneScreen` sizes the main menu, New game, Load, Save, Import, Settings and the game menu from it, by one
+rule for every device. Without the option nothing changes.
+
+- A window's unit is one point, or the PC's scale where that is larger. A window is as large as the free part of the screen allows, at most its PC size,
+  and its unit shrinks only when its least size does not fit (New game, Load, Import 700×340, Settings 730×340). Rows of the main menu are 28 points high,
+  or as high as lets the whole menu show.
+- With less than 0.8 of its PC width or height a window takes its small arrangement: New game and Import put the world settings on a second tab, Load
+  shows as many columns as fit and scrolls its preview, Settings has a narrow sidebar and shows no game-menu actions.
+- Esc in a game opens the game menu, whose Options opens the settings, as in [KenshiDroid](https://github.com/udarmolota/MeitouClient) by udarmolota (GPL-3.0).
+- `InterfaceNeeds` tells the host each frame whether a menu is open and where the text field being edited is, for a phone's keyboard.
+- **Verified** by drawing them on Linux (llvmpipe) as on an iPhone mini, an iPhone 18 Pro and an iPad: these windows inside the free part of the screen.
+  The check "Menu sizes" repeats the arithmetic.
+- The Feedback button is away while a dialog is open: it would cover the close button.
+
+### The phone layout
+
+With `--phone-screen` and Meitou's own HUD (`PlayerInterface.MobileHud`) two rails take the place of the docks, after the phone HUD of
+[udarmolota's fork](https://github.com/udarmolota/MeitouClient) (GPL-3.0). The HUD's scale is at least what makes a unit of the rails one point.
+
+- **Left** (`MobileInspector`): Esc, Shift, Save, Alt, Ctrl and X, held while a finger is on them (`MobileKeys`); Body and Stats open a panel over the
+  small card at the bottom. In build mode the last two turn the building.
+- **Right** (`MobileHud`): Menus, Orders and Ownership open a panel; Build; zoom. The floor stepper, speeds and clock are along the top.
+- One panel is open at a time, and Esc closes it. Everything keeps to `PhoneScreen.Room`. Tutorial notes stand right of the left rail.
+- With a building held, a tap elsewhere brings it there and a tap on it builds it (`BuildMode`).
+- **Verified** by drawing it on Linux with stand-in textures as on the three devices above; a PC's HUD drew the same picture as before.
+
 ## Copy
 
 Nouns for labels, verbs for buttons, title case in source (menu styles uppercase it). Numbers in

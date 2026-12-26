@@ -223,6 +223,7 @@ run lists none; only their managed wrapper assemblies are mapped).
 | `--hdr` / `--no-hdr` | | `meitou.user.json` (off) | Enables or disables HDR10 output for this session ([post](render-post.md#hdr-output)). |
 | `--renderer <vulkan\|metal>` | `vulkan` or `metal` | `vulkan` | Chooses the graphics backend. Metal is macOS only; the launcher sets this automatically. |
 | `--metal-gpu-budget <MB>` | MB (> 0) | `MEITOU_METAL_GPU_BUDGET_MB`, or 1/3 of Mac RAM (`5120` to `10240`) | Sets Metal's GPU memory guard ceiling for this session. Overrides the environment variable. |
+| `--phone-screen <w>x<h>[,<side>,<bottom>]` | points | a PC's screen | Sizes the menus for a phone or tablet ([on a phone](meitou-ui.md#on-a-phone)); side and bottom are what its camera, corners and home bar take. iPhone 18 Pro: `874x402,62,21`. |
 | `--ui <faithful\|meitou>` | `faithful` or `meitou` | `meitou.user.json` (`meitou`) | Switches UI style independently of graphics settings. |
 | `--ui-showcase` | | off | With `--screenshot`: captures HUD, inventory, stats, map, menus, trade, and dialogue in the active UI style. |
 | `--ui-panel <name>` | panel name | none | With `--screenshot`: opens a specific UI panel (`hud`, `hud-expanded`, `inventory`, `stats`, `overview`, `menu`, `title`, ...). |

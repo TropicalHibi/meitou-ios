@@ -1,4 +1,5 @@
 using System.Globalization;
+using Meitou.Ios.Touch;
 
 namespace Meitou.Ios.Start;
 
@@ -18,9 +19,10 @@ internal static class GameArguments
     private const int BudgetPart = 3;
 
     /// <summary>
-    /// The options for <paramref name="step"/>, with the player's <paramref name="added"/> ones last.
+    /// The options for <paramref name="step"/>, with the player's <paramref name="added"/> ones last. <paramref name="save"/>: the folder of the save to
+    /// continue. <paramref name="results"/>: the folder for a benchmark's results. <paramref name="room"/>: the screen the menus are sized for.
     /// </summary>
-    public static string[] For(StartStep step, string caches, long? memoryLimit, IReadOnlyList<string> added) =>
+    public static string[] For(StartStep step, string caches, string? save, string results, long? memoryLimit, HudRoom room, IReadOnlyList<string> added) =>
     [
         "--renderer", "metal",
         // Compiles methods ahead on a desktop; iOS allows no code made at run time.
@@ -30,9 +32,22 @@ internal static class GameArguments
         "--cache-root", caches,
         // The game's default is made for Macs and could be more than iOS gives the whole app.
         "--metal-gpu-budget", BudgetMegabytes(memoryLimit).ToString(CultureInfo.InvariantCulture),
-        .. step == StartStep.Floor ? ["--sandbox", "1"] : Array.Empty<string>(),
+        "--phone-screen", string.Create(CultureInfo.InvariantCulture, $"{room.Width}x{room.Height},{room.Side},{room.Bottom}"),
+        .. ForStep(step, save, results),
         .. added,
     ];
+
+    /// <summary>
+    /// What makes the game start with <paramref name="step"/>. Not the game's --continue: that also takes the folder of a save cut off while it was written.
+    /// </summary>
+    private static string[] ForStep(StartStep step, string? save, string results) => step switch
+    {
+        StartStep.Floor => ["--sandbox", "1"],
+        StartStep.NewGame => ["--new-game", "Wanderer"],
+        StartStep.Continue => ["--load", save ?? throw new ArgumentNullException(nameof(save))],
+        StartStep.Benchmark => ["--benchmark", "potato", "--benchmark-scenario", "shark-flyby", "--benchmark-out", results],
+        _ => [],
+    };
 
     /// <summary>
     /// The GPU memory limit in MB for an app that may use <paramref name="memoryLimit"/> bytes (null: unknown).

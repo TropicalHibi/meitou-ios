@@ -1,7 +1,7 @@
 # Meitou on an iPhone: install guide
 
-**The game isn't playable yet.** The app checks itself and your Kenshi files, and shows the main menu. What works so far is on the
-[progress page](https://github.com/TropicalHibi/meitou-ios/issues/18).
+**This is an early version.** Singleplayer runs with touch controls, saves and the lowest graphics preset. In busy towns the game can stop for a moment
+now and then, and the phone gets warm. What works so far is on the [progress page](https://github.com/TropicalHibi/meitou-ios/issues/18).
 
 ## What you need
 
@@ -54,10 +54,41 @@ folder into On My iPhone > Meitou with the Files app.
 **Check it:** open the app and tap Check again. Its number of files and bytes must be `Count` and `Sum`. Then `C:\KenshiPhone` is no longer needed. Once
 the game itself has run, the bytes can differ: it may change `settings.cfg` in the phone's copy.
 
-## 3. Update without losing files
+## 3. Play with touch
+
+To turn the camera, slide two fingers together over the world.
+
+[![All touch buttons and finger moves, with what each one does](images/touch-controls.svg)](images/touch-controls.svg)
+
+| Do this | For |
+| --- | --- |
+| Tap; double tap a portrait | Select or press a button; go to that character |
+| Drag with one finger | Select several, move items and windows, scroll bars |
+| Press for about half a second, then lift | Walk there, or open the order menu; then tap an order, or beside the menu to close it |
+| Hold Right click (at the right) and tap | Quick order: attack, talk, open, trade |
+| Stick (left) | Move the camera |
+| Drag with two fingers | Turn the camera; with Magnify on, move the picture |
+| Pinch over the world or a list | Zoom, or scroll the list |
+| Hold Shift (left edge) and tap a character, or press for an order | Add to the selection; queue the order |
+| Hold X, Ctrl or Alt (left edge) | With an order: attack on the way, pick someone up. Alt shows names |
+| Cursor (at the right), then slide on the pad | Move a pointer to something small; tap the pad to click |
+| Rest a finger on a button | Its description |
+
+In a menu, Keyboard and Magnify move to the left edge and the other dark buttons are away.
+
+To build, choose a building, tap where it goes, turn it with the two arrows at the left, and tap the building itself or Confirm.
+
+## 4. Update without losing files
 
 - **Deleting the app deletes the Kenshi files and your saves with it.** Install a newer build over the old one instead.
 - Use the same Apple account. Another account makes a second, separate app without your files.
+
+## 5. Keep your saves safe
+
+- Leaving the app saves your game into the slot `autosave-left`. The game's own autosaves and your named saves are not touched.
+- **All your games share that slot.** Before you start a new game, save the old one under a name, or leaving the new one writes over it.
+- To copy your saves out, open the Files app, go to On My iPhone > Meitou > Meitou, hold the `save` folder and copy it, for example into iCloud Drive.
+  To bring one back, copy its folder into that `save` folder while Meitou is closed.
 
 ## If something goes wrong
 
@@ -68,4 +99,5 @@ the game itself has run, the bytes can differ: it may change `settings.cfg` in t
 | The game stopped, or the app closed by itself | Close the app, open it again and send the logs |
 
 With a report, send your iPhone and iOS version, what the panel says, and from On My iPhone > Meitou in the Files app: `meitou-ios.log`,
-`kenshi-files.log` and `Logs/log.txt`. Report iPhone problems [here](https://github.com/TropicalHibi/meitou-ios/issues), not to the MeitouClient team.
+`kenshi-files.log` and `Logs/log.txt`. Report iPhone problems [here](https://github.com/TropicalHibi/meitou-ios/issues), not to the MeitouClient team,
+which the Feedback button in the game writes to.

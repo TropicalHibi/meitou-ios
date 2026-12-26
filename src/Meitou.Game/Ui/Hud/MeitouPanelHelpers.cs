@@ -401,7 +401,7 @@ internal static class MeitouPanelHelpers
         var (hov, _, _, dbl, _) = canvas.Input.Interact(id, fieldR, null, focusable: true, silent: true);
         if (editing)
         {
-            canvas.Input.SetEditRect(fieldR);
+            canvas.KeepEditRect(fieldR);
             if (dbl)
             {
                 canvas.Input.SelectEditWord(canvas.Renderer.HitCharIndex(query, px, canvas.Input.Pointer.X - textX));

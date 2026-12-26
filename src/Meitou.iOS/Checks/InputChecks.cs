@@ -12,13 +12,14 @@ namespace Meitou.Ios.Checks;
 internal static class InputChecks
 {
     /// <summary>
-    /// Runs the three checks.
+    /// Runs the checks.
     /// </summary>
     public static void Run(CheckLog log)
     {
         TapAndKeysInOrder();
         FocusLossReleasesAll();
         PointerMovesFromWhereTheGamePutIt();
+        NextFrameWaits();
         log.Write("  order, focus and pointer");
     }
 
@@ -78,12 +79,30 @@ internal static class InputChecks
     }
 
     /// <summary>
-    /// An input whose events are written down with the state the game would see at each.
+    /// What was posted after the end of a frame comes with the next one.
     /// </summary>
-    private static (PhoneInput Input, List<string> Seen) Recorded()
+    private static void NextFrameWaits()
+    {
+        (PhoneInput input, List<string> seen) = Recorded();
+        input.PlacePointer(new Vector2(1, 2));
+        input.PressButton(SilkButton.Left);
+        input.NextFrame();
+        input.MovePointerTo(new Vector2(3, 4));
+
+        input.RaiseEvents();
+        Expect(seen, "placed 1 2, Left down 1 2");
+
+        input.RaiseEvents();
+        Expect(seen, "placed 1 2, Left down 1 2, moved 3 4");
+    }
+
+    /// <summary>
+    /// An input whose events are written down with the state the game would see at each; <paramref name="clock"/> times its holds.
+    /// </summary>
+    internal static (PhoneInput Input, List<string> Seen) Recorded(TimeProvider? clock = null)
     {
         List<string> seen = [];
-        PhoneInput input = new(() => null, _ => { });
+        PhoneInput input = new(() => null, _ => { }, clock);
         input.KeyDown += key => seen.Add(key + " down " + Held(key));
         input.KeyUp += key => seen.Add(key + " up " + Held(key));
         input.Typed += character => seen.Add(character.ToString());
@@ -106,7 +125,7 @@ internal static class InputChecks
     /// <summary>
     /// Fails unless exactly these events were seen.
     /// </summary>
-    private static void Expect(List<string> seen, string expected)
+    internal static void Expect(List<string> seen, string expected)
     {
         string got = string.Join(", ", seen);
         EngineChecks.Require(got == expected, "Expected \"" + expected + "\", got \"" + got + "\".");

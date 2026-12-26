@@ -13156,3 +13156,30 @@ msgstr "NPCの街の家には、ゲーム内の1日ごとに評価額の{1,num}%
 
 msgid "In Properties, sell a house back to the city for {1,num}% of its current city price."
 msgstr "「所有・賃貸物件」から、街の現在の販売価格の{1,num}%で家を街に売り戻せます。"
+
+msgid "Under attack: {1}"
+msgstr "{1}が襲われています"
+
+msgid "Characters under attack: {1}"
+msgstr "襲われているキャラクター：{1}人"
+
+msgid "Closes the open windows. With none open, opens the game menu."
+msgstr "開いているウィンドウを閉じます。何も開いていなければゲームメニューを開きます。"
+
+msgid "Hold and right click to queue orders one after another. Hold and click a character to add them to the selection."
+msgstr "押したまま右クリックすると、命令を順番に予約します。押したままキャラクターをクリックすると、選択に追加します。"
+
+msgid "Saves over the save you are playing, or into the quick save slot if it has none of its own."
+msgstr "プレイ中のセーブに上書きします。専用のセーブがなければクイックセーブの枠に保存します。"
+
+msgid "Hold to show the names of the items on the ground, highlight building signs and outline the characters about."
+msgstr "押している間、地面のアイテムの名前を表示し、建物の看板を強調し、周りのキャラクターに輪郭を付けます。"
+
+msgid "Hold and move the pointer to turn the camera. Hold and right click a fallen character to pick them up or put them down."
+msgstr "押したままポインターを動かすとカメラが回ります。押したまま倒れているキャラクターを右クリックすると、担ぎ上げるか下ろします。"
+
+msgid "The stances, movement speed, jobs and actions of the selected characters."
+msgstr "選択中のキャラクターの構え、移動速度、仕事、行動です。"
+
+msgid "While building: turn the held building left."
+msgstr "建築中：持っている建物を左に回します。"

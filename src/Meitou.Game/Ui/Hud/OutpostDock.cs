@@ -119,9 +119,11 @@ internal sealed class OutpostDock
     #region Entry Point
 
     /// <summary>
-    /// Draws the outpost card when the camera is within a player outpost or owned-property town.
+    /// Draws the outpost card when the camera is within a player outpost or owned-property town. With <paramref name="noToggle"/> the header leaves
+    /// out its collapse toggle and keeps its room (<see cref="MobileHud"/> draws its close cross there).
     /// </summary>
-    public void Draw(KitCanvas canvas, PlayerInterface player, HudDockPlacement placement, float viewportW, float viewportH, float baseScale)
+    public void Draw(KitCanvas canvas, PlayerInterface player, HudDockPlacement placement, float viewportW, float viewportH, float baseScale,
+        bool noToggle = false)
     {
         if (!placement.Visible)
         {
@@ -171,7 +173,7 @@ internal sealed class OutpostDock
         float w = bounds.Width - padX * 2f;
         float y = bounds.Y + Lerp(7f, 10f, open) * s;
 
-        float headerH = DrawHeader(canvas, player, placement, town, own, x, y, w, s);
+        float headerH = DrawHeader(canvas, player, placement, town, own, x, y, w, s, noToggle);
         if (open < 0.02f)
         {
             _shownTown.Hide();
@@ -216,15 +218,15 @@ internal sealed class OutpostDock
     #region Header
 
     /// <summary>
-    /// Draws the header row: the inline editable name with its pencil, the tier tag with its (i) and tooltip, and the collapse toggle. Returns the
-    /// row's height.
+    /// Draws the header row: the inline editable name with its pencil, the tier tag with its (i) and tooltip, and the collapse toggle (only its
+    /// room with <paramref name="noToggle"/>). Returns the row's height.
     /// </summary>
     float DrawHeader(KitCanvas canvas, PlayerInterface player, HudDockPlacement placement, OutpostSnapshot town, bool own, float x, float y,
-        float w, float s)
+        float w, float s, bool noToggle)
     {
         float toggleSz = 22f * s;
         var toggleR = new UiRect(x + w - toggleSz, y, toggleSz, toggleSz);
-        if (canvas.ForgedButton(KitMotion.Id(0x401u), toggleR, placement.Collapsed ? "+" : "-", fontSize: 12f, uppercase: false))
+        if (!noToggle && canvas.ForgedButton(KitMotion.Id(0x401u), toggleR, placement.Collapsed ? "+" : "-", fontSize: 12f, uppercase: false))
             placement.Collapsed = !placement.Collapsed;
 
         float tierX = DrawTierTag(canvas, town, own, toggleR.X - 8f * s, y, toggleSz, s);

@@ -47,7 +47,7 @@ internal static unsafe partial class MemoryUse
     /// <summary>
     /// What iOS lets the app still take, in bytes; null when unknown.
     /// </summary>
-    private static long? Available()
+    public static long? Available()
     {
         if (!OperatingSystem.IsIOS()) return null;
 

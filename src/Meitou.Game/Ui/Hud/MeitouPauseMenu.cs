@@ -21,7 +21,7 @@ internal sealed class MeitouPauseMenu
     /// <summary>
     /// Logical dimensions of the top-center gameplay <c>PAUSED</c> banner.
     /// </summary>
-    const float TopBannerWidth = 256f, TopBannerHeight = 64f;
+    internal const float TopBannerWidth = 256f, TopBannerHeight = 64f;
 
     /// <summary>
     /// Menu buttons below the primary parchment <c>RESUME</c> card (matching <c>TitleMenu.MenuCaptions</c>).
@@ -75,6 +75,14 @@ internal sealed class MeitouPauseMenu
         float viewportW, float viewportH, float baseScale, bool editPreview = false)
     {
         var bannerR = placement.ResolveRect(viewportW, viewportH, TopBannerWidth, TopBannerHeight, baseScale);
+
+        // The phone layout hangs it from the same line as the strip and the rail; moved in the HUD editor, it keeps its distance from there.
+        if (player.MobileHud)
+        {
+            float usual = HudLayoutConfig.DefaultPlacementFor(HudLayoutConfig.PausedBannerId).OffsetY * baseScale;
+            bannerR = bannerR with { Y = bannerR.Y + MobileHud.TopLine(player) - usual };
+        }
+
         if (!placement.Visible)
         {
             LastBannerBounds = editPreview ? bannerR : default;
@@ -169,7 +177,8 @@ internal sealed class MeitouPauseMenu
         float prevScale = canvas.Scale;
         bool prevBlocked = canvas.Input.BlockedByWindow;
         float height = player.Frontend.CanRestart ? 495f : player.HostMenu.Offered ? 450f : 410f;
-        float s = HudComposer.WindowScale(baseScale, MathF.Min((viewportW - 32f) / MenuWidth, (viewportH - 32f) / height), 0.65f);
+        float s = player.PhoneScreen?.ColumnScale(viewportW, viewportH, baseScale, ButtonHeight, ButtonHeight, height)
+            ?? HudComposer.WindowScale(baseScale, MathF.Min((viewportW - 32f) / MenuWidth, (viewportH - 32f) / height), 0.65f);
         canvas.Scale = s;
         canvas.Input.BlockedByWindow = !isOpen || player.FaithfulScreens.IsOpen("message");
 

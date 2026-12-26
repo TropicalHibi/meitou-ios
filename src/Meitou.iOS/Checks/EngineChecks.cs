@@ -25,10 +25,16 @@ internal static class EngineChecks
         ("Text", TextCheck.Glyph),
         ("Shaders", ShaderCheck.Compile),
         ("Input", InputChecks.Run),
+        ("Touch", TouchChecks.Run),
+        ("Menu sizes", MenuSizeChecks.Run),
         ("Background", BackgroundChecks.Run),
         ("Kenshi folder", KenshiFolderChecks.Run),
         ("File name capitals", FileNameChecks.Run),
         ("Game start", StartChecks.Run),
+        ("Long pause", PauseChecks.Run),
+        ("Saves", SaveChecks.Run),
+        ("Memory settings", RuntimeMemoryCheck.Run),
+        ("Low memory", MemoryPressureCheck.Run),
     ];
 
     /// <summary>

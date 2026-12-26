@@ -70,6 +70,11 @@ internal sealed class HudBanners
     readonly HashSet<(string Key, long Expires)> _announcedBlocAlerts = [];
 
     /// <summary>
+    /// The phone layout's banner for a character of the player's attacked out of sight.
+    /// </summary>
+    readonly AttackAlert _attackAlert = new();
+
+    /// <summary>
     /// The button scopes of the invite, diplomacy offer, pick-up offer, bloc alert, and carried Get dropped banners
     /// (<see cref="KitMotion.Id(uint, int, int)"/>).
     /// </summary>
@@ -184,6 +189,9 @@ internal sealed class HudBanners
 
         // 2. Restart, while everyone of the player's clan is down
         if (RestartOffered(player)) cursorY = DrawRestart(canvas, player, centerX, cursorY, s, pausedBounds);
+
+        // 2b. A character attacked out of sight (the phone layout, where the names under the portraits are too small to notice)
+        if (player.MobileHud) cursorY = _attackAlert.Draw(canvas, player, centerX, cursorY, viewportW, baseScale);
 
         // 3. Active multiplayer trade deal banner with live status and Open/Hide button
         if (player.Exchange.ActiveDeal is { } deal) cursorY = DrawTradeOffer(canvas, player, deal, centerX, cursorY, viewportW, s, pausedBounds);

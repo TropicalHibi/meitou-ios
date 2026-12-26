@@ -1256,7 +1256,8 @@ sealed partial class PlayerInterface
     /// What a base was arranged from: when it changes, the base is arranged again.
     /// </summary>
     readonly record struct UiBaseKey(WorldSnapshot Snapshot, Vector2 Mouse, int Width, int Height, UiMode Mode, GameLanguage Language,
-        int Input, int Town, int? Tutorial, double Speed, bool Paused, bool Hud, bool Ctrl, bool Alt, bool ShotWithoutMenus);
+        int Input, int Town, int? Tutorial, double Speed, bool Paused, bool Hud, bool Ctrl, bool Alt, bool ShotWithoutMenus,
+        bool NotesCovered);
 
     /// <summary>
     /// Whether the pointer lay over a <see cref="UiOverlayLayer.Popup"/> mod overlay control in the last <see cref="ArrangeUi"/> frame.
@@ -1474,7 +1475,8 @@ sealed partial class PlayerInterface
         PointerPanel.AddPointerRefill(controls);
         ContextMenuWindow.AddContextMenu(controls);
         if (!NativeMeitouHud) ChatPanel.AddPopup(controls);
-        FeedbackPanel.AddFeedbackButton(controls);
+        // On a phone a dialog fills the screen, and the button would cover its close button.
+        if (PhoneScreen is null || !NativeFrontendDialogActive) FeedbackPanel.AddFeedbackButton(controls);
         MemoryWarning.AddMemoryWarning(controls);
     }
 
@@ -1567,7 +1569,8 @@ sealed partial class PlayerInterface
     /// This frame's base key.
     /// </summary>
     UiBaseKey BaseKey(bool hud) => new(Session.CurrentSnapshot, Mouse, Width, Height, UiMode, Loc.Language, UiInput, TownPanel.ShownTown,
-        TutorialWindow.TutorialShown, Session.Simulation.Speed, Session.Simulation.IsPaused, hud, CtrlHeld, AltHeld, FeedbackPanel.ShotWithoutMenus);
+        TutorialWindow.TutorialShown, Session.Simulation.Speed, Session.Simulation.IsPaused, hud, CtrlHeld, AltHeld, FeedbackPanel.ShotWithoutMenus,
+        HudComposer?.NotesCovered == true);
 
     /// <summary>
     /// The base shows something that moves on real time or with the camera: it is arranged every frame.
@@ -2301,8 +2304,7 @@ sealed partial class PlayerInterface
         // The editor stays under the game menu (the original's Esc in the editor; it has no cancel: CONFIRM closes it).
         if (CharacterEditor.EditorOpen && FaithfulScreens.OpenScreens[^1] == "editor")
         {
-            if (UiMode == UiMode.Meitou && OpenOptions is not null) OpenOptions();
-            else FaithfulScreens.Open("menu");
+            OpenGameMenu();
             UpdateMenuPause();
             return true;
         }
@@ -2328,18 +2330,29 @@ sealed partial class PlayerInterface
         }
         else if (!FaithfulScreens.Escape())
         {
-            if (UiMode == UiMode.Meitou && OpenOptions is not null) OpenOptions();
-            else FaithfulScreens.Open("menu");
+            OpenGameMenu();
         }
+
         UpdateMenuPause();
         return true;
+    }
+
+    /// <summary>
+    /// What Esc opens with nothing left to close: the settings with the game's actions in their sidebar in Meitou mode, else the game menu. A phone has
+    /// the game menu in both modes: its few large buttons are easier to hit, and its Options opens the settings. After KenshiDroid by udarmolota
+    /// (GPL-3.0, https://github.com/udarmolota/MeitouClient).
+    /// </summary>
+    void OpenGameMenu()
+    {
+        if (UiMode == UiMode.Meitou && PhoneScreen is null && OpenOptions is not null) OpenOptions();
+        else FaithfulScreens.Open("menu");
     }
 
     /// <summary>
     /// Whether Esc runs the original's close-all (<see cref="EscapeCloseAll"/>): an inventory, prospecting, overview or stats window is shown and no
     /// modal window other than the game menu and its New Game panel is open.
     /// </summary>
-    bool EscapeClosesAll()
+    internal bool EscapeClosesAll()
     {
         bool shown = InventoryWindows.AnyInventoryWindowOpen()
             || new[] { "prospect", "overview", "stats", ExchangeWindow.ScreenId }.Any(FaithfulScreens.IsOpen);
@@ -2526,6 +2539,18 @@ sealed partial class PlayerInterface
     /// Where copied text goes (the window's keyboard); null: the boxes keep a clipboard of their own.
     /// </summary>
     public Action<string>? ClipboardWrite { get; set; }
+
+    /// <summary>
+    /// What the interface needs from controls on the screen, with the settings <paramref name="menu"/> over it.
+    /// </summary>
+    internal InterfaceNeeds Needs(SettingsMenu? menu)
+    {
+        var field = HudComposer?.TakeEditedField();
+        bool settings = menu?.Modal == true;
+        var needs = InterfaceNeeds.At(TitleOpen || settings || NativeFrontendDialogActive, settings ? menu!.Typing : UiEditing,
+            settings ? menu!.TypingField : field, Width, Height);
+        return needs.MenuOpen ? needs : HudComposer?.PlayNeeds(this, needs) ?? needs;
+    }
 
     /// <summary>
     /// An edit box or the chat has the keyboard: the game's shortcuts wait, and Ctrl+C and Ctrl+V are its, not the free camera's.

@@ -633,6 +633,17 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     public bool NoAnimations { get; set; }
 
     /// <summary>
+    /// The phone's screen the menus are sized for (<c>--phone-screen</c>); null on a PC.
+    /// </summary>
+    internal Ui.PhoneScreen? PhoneScreen { get; set; }
+
+    /// <summary>
+    /// The Meitou HUD's phone layout (<see cref="Ui.Hud.MobileHud"/>), the command dock's parts larger and one at a time: on a phone's or tablet's
+    /// screen, but not in the Faithful style, which has no such layout.
+    /// </summary>
+    internal bool MobileHud => PhoneScreen is not null && NativeMeitouHud;
+
+    /// <summary>
     /// The lockpick pointer's chance label shows 0 below the minimum pick chance, as the Pick Lock row does (<see cref="UserConfig.FixLockpickLabel"/>);
     /// off, it shows the bare chance as in the original.
     /// </summary>

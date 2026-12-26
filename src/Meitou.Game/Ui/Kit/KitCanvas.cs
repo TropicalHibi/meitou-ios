@@ -1356,6 +1356,20 @@ internal sealed class KitCanvas
     }
 
     /// <summary>
+    /// The text field edited in the frame just drawn, in pixels, until the host takes it for a phone's keyboard; null when there is none.
+    /// </summary>
+    public UiRect? EditedField { get; set; }
+
+    /// <summary>
+    /// Tells the input and the host where the text field being edited is now.
+    /// </summary>
+    public void KeepEditRect(UiRect r)
+    {
+        Input.SetEditRect(r);
+        EditedField = r;
+    }
+
+    /// <summary>
     /// Draws an inline-editable text label (click to edit, Enter commits, Esc cancels).
     /// Returns the committed text if newly edited, else null.
     /// </summary>
@@ -1364,7 +1378,7 @@ internal sealed class KitCanvas
         bool editing = Input.EditingId == id;
         if (editing)
         {
-            Input.SetEditRect(r);
+            KeepEditRect(r);
             Well(r, 3f);
             string shown = Input.EditBuffer;
             float px = fontSize * Scale;

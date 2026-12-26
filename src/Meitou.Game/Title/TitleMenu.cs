@@ -42,7 +42,7 @@ sealed class TitleMenu(PlayerInterface player)
     /// <summary>
     /// The kit's numbers at 1600×900.
     /// </summary>
-    const float MenuLeft = 48, MenuBottom = 32, MenuWidth = 286, MenuButton = 31, MenuGap = 3, MenuExitGap = 6,
+    internal const float MenuLeft = 48, MenuBottom = 32, MenuWidth = 286, MenuButton = 31, MenuGap = 3, MenuExitGap = 6,
         MenuCardGap = 15, MenuCardHeight = 50, MenuShadow = 8, MenuPanelPad = 6;
 
     /// <summary>
@@ -138,9 +138,26 @@ sealed class TitleMenu(PlayerInterface player)
     Lazy<RgbaImage?>? _titleLogo;
 
     /// <summary>
-    /// The kit's scale for this frame: 1 at 900 pixels high.
+    /// On a phone: a button's height in points, the units between the menu and the room's side, and the units the whole menu is high, with its ornament.
     /// </summary>
-    float MenuScale => player.Height / 900f;
+    internal const float PhoneButton = 28, PhoneLeft = 14, PhoneHeight = 346;
+
+    /// <summary>
+    /// The kit's scale for this frame: 1 at 900 pixels high. On a phone larger, as far as every button still fits.
+    /// </summary>
+    float MenuScale => player.PhoneScreen?.ColumnScale(player.Width, player.Height, player.Height / 900f, MenuButton, PhoneButton, PhoneHeight)
+        ?? player.Height / 900f;
+
+    /// <summary>
+    /// The stack's left edge and the bottom of its last button, at scale <paramref name="s"/>: on a phone also clear of what covers the screen.
+    /// </summary>
+    (float Left, float Bottom) MenuCorner(float s)
+    {
+        float left = MenuLeft * s, bottom = player.Height - MenuBottom * s;
+        if (player.PhoneScreen?.Room(player.Width, player.Height) is not { } room) return (left, bottom);
+
+        return (MathF.Max(left, room.X + PhoneLeft * s), MathF.Min(bottom, room.Y + room.Height - MenuPanelPad * s));
+    }
 
     /// <summary>
     /// Button <paramref name="name"/>'s eased hover progress (0..1), moved towards <paramref name="hovered"/> over 0.16 s.
@@ -161,7 +178,9 @@ sealed class TitleMenu(PlayerInterface player)
     /// </summary>
     internal Dictionary<string, UiRect> MenuLayout(bool card)
     {
-        float s = MenuScale, x = MenuLeft * s, w = MenuWidth * s, y = player.Height - MenuBottom * s - MenuButton * s;
+        float s = MenuScale, w = MenuWidth * s;
+        var (x, bottom) = MenuCorner(s);
+        float y = bottom - MenuButton * s;
         var at = new Dictionary<string, UiRect>(StringComparer.Ordinal) { ["ExitButton"] = new(x, y, w, MenuButton * s) };
         y -= MenuExitGap * s;
         for (int i = MenuButtons.Length - 2; i >= 0; i--)

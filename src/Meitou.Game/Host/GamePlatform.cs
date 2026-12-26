@@ -2,6 +2,7 @@ using Meitou.Game.Audio;
 #if MEITOU_METAL
 using Meitou.Game.Rendering.Metal;
 #endif
+using Meitou.Simulation.Saving;
 
 namespace Meitou.Game.Host;
 
@@ -36,4 +37,35 @@ internal sealed class GamePlatform
     /// Replaces the desktop's platform. Called before the game's entry point, which opens the log first of all.
     /// </summary>
     public static void Use(GamePlatform platform) => Current = platform;
+
+    #region Saving when the game is left
+
+    /// <summary>
+    /// The slot of the saves a platform asks for: none of the autosaves, the quicksave or the player's own.
+    /// </summary>
+    private const string LeaveSlot = "autosave-left";
+
+    /// <summary>
+    /// Who asked for a save that the game has not taken yet; null: nobody.
+    /// </summary>
+    private Action<bool>? _saveAsked;
+
+    /// <summary>
+    /// The folder of the saves a platform asks for, under <paramref name="root"/> (default <see cref="QuickSave.DefaultRoot"/>).
+    /// </summary>
+    public static string LeaveFolder(string? root = null) => Path.Combine(root ?? QuickSave.DefaultRoot, LeaveSlot);
+
+    /// <summary>
+    /// Asks the game to save into <see cref="LeaveFolder"/> between two of its next ticks, since the system may end the game soon (a phone's app that is
+    /// left). From any thread. <paramref name="finished"/> is called once, on any thread: true when the save is on disk, false when there is none. The
+    /// desktop never asks.
+    /// </summary>
+    public void AskForSave(Action<bool> finished) => Interlocked.Exchange(ref _saveAsked, finished)?.Invoke(false);
+
+    /// <summary>
+    /// Takes the save that was asked for: who takes it tells the one who asked how it went. Null when nothing is asked for.
+    /// </summary>
+    public Action<bool>? TakeSaveAsked() => Interlocked.Exchange(ref _saveAsked, null);
+
+    #endregion
 }
