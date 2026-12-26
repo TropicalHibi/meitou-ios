@@ -117,6 +117,7 @@ What is known not to work yet is in [known problems](ios-known-problems.md).
 | "not complete" or "damaged" | Copy again; the panel names the files |
 | iOS says the developer is not trusted | Settings > General > VPN & Device Management: tap your Apple account, then Trust or Allow & Restart ([Apple](https://support.apple.com/118254)) |
 | The app does not open any more, a week after you installed it | Install it again (section 1); your files stay |
+| The start screen says iOS gives too little memory | Install it again with the newest iloader (section 1), over the old one and with the same Apple account. If the text stays, see [which iPhones work](ios-known-problems.md#which-iphones-work) |
 | The game stopped, or the app closed by itself | Close the app, open it again and send the logs |
 
 **To report a problem,** tap Feedback in the game. It opens a [form on GitHub](https://github.com/TropicalHibi/meitou-ios/issues/new?template=bug.yml) with

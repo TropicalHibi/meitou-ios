@@ -15850,3 +15850,12 @@ msgstr "Compartir resultado"
 
 msgid "The phone was plugged in during the run. Charging makes it warmer, which can slow it down."
 msgstr "El iPhone estuvo enchufado durante la prueba. Al cargarse se calienta más, y eso puede hacerlo más lento."
+
+msgid "iOS gives Meitou only {1} GB of memory. The game needs about {2} GB, so it will probably close by itself."
+msgstr "iOS solo le da a Meitou {1} GB de memoria. El juego necesita unos {2} GB, así que probablemente se cerrará solo."
+
+msgid "Install Meitou again with the newest version of iloader. Don't delete the app first, or your saves and Kenshi files are gone. If this text stays, your iPhone probably has too little memory."
+msgstr "Vuelve a instalar Meitou con la versión más reciente de iloader. No borres antes la app o perderás tus partidas y los archivos de Kenshi. Si este texto sigue ahí, es probable que tu iPhone no tenga suficiente memoria."
+
+msgid "Which iPhones work"
+msgstr "Qué iPhone sirven"

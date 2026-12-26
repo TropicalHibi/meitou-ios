@@ -1,3 +1,4 @@
+using Meitou.Ios.Checks;
 using Meitou.Ios.Files;
 using Meitou.Ios.Input;
 using Meitou.Ios.Start;
@@ -7,8 +8,8 @@ using Meitou.Localisation;
 namespace Meitou.Ios.Display;
 
 /// <summary>
-/// The panel over the test screen: what the app found of the player's Kenshi files, a button to check again, a try of copy and paste,
-/// and the buttons that start the game.
+/// The panel over the test screen: a warning when there is too little memory, what the app found of the player's Kenshi files, a button to check
+/// again, a try of copy and paste, and the buttons that start the game.
 /// </summary>
 internal sealed class FilesPanel : Panel
 {
@@ -45,8 +46,12 @@ internal sealed class FilesPanel : Panel
         _check = new KenshiCheck(text => Show(_files, text), folder => BeginInvokeOnMainThread(() => KenshiReady?.Invoke(folder)));
         ClipboardTrial clipboard = new(input, ShowNote);
 
+        string? warning = MemoryWarning.For(MemoryUse.Limit());
+        UIButton phones = Button(Loc.Tr("Which iPhones work"), () => WebPage.Open(MemoryWarning.PhonesPage));
+        phones.Hidden = warning is null;
+
         UIStackView buttons = Stack(UILayoutConstraintAxis.Horizontal,
-            Button(Loc.Tr("Check again"), _check.Start), Button(Loc.Tr("Copy"), clipboard.Copy), Button(Loc.Tr("Paste"), clipboard.Paste));
+            Button(Loc.Tr("Check again"), _check.Start), Button(Loc.Tr("Copy"), clipboard.Copy), Button(Loc.Tr("Paste"), clipboard.Paste), phones);
         _continue = StartButton(Loc.Tr("Continue"), StartStep.Continue);
         UIButton[] play =
         [
@@ -63,7 +68,8 @@ internal sealed class FilesPanel : Panel
         ];
         _starts = [.. play, .. tests];
         AllowStart(false, hasSave: false);
-        Fill(Stack(UILayoutConstraintAxis.Vertical, _files, buttons, Stack(UILayoutConstraintAxis.Horizontal, play),
+        CutFirst(_files);
+        Fill(Stack(UILayoutConstraintAxis.Vertical, WarningLabel(warning), _files, buttons, Stack(UILayoutConstraintAxis.Horizontal, play),
             Stack(UILayoutConstraintAxis.Horizontal, tests), _note));
     }
 
@@ -99,6 +105,20 @@ internal sealed class FilesPanel : Panel
     /// Shows a text, from any thread.
     /// </summary>
     private void Show(UILabel label, string text) => BeginInvokeOnMainThread(() => label.Text = text);
+
+    /// <summary>
+    /// The warning in small yellow text, so that the rest still fits below it; without one it takes no room.
+    /// </summary>
+    private static UILabel WarningLabel(string? warning)
+    {
+        UILabel label = NewLabel();
+        label.Text = warning;
+        label.TextColor = UIColor.SystemYellow;
+        label.Font = UIFont.PreferredFootnote!;
+        label.Hidden = warning is null;
+
+        return label;
+    }
 
     /// <summary>
     /// A button that starts <paramref name="step"/>.

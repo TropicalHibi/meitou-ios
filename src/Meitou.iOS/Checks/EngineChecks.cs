@@ -37,6 +37,7 @@ internal static class EngineChecks
         ("Saves", SaveChecks.Run),
         ("Memory settings", RuntimeMemoryCheck.Run),
         ("Low memory", MemoryPressureCheck.Run),
+        ("Memory warning", MemoryWarningCheck.Run),
     ];
 
     /// <summary>
