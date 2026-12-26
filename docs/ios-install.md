@@ -56,6 +56,10 @@ the game itself has run, the bytes can differ: it may change `settings.cfg` in t
 
 ## 3. Play with touch
 
+To turn the camera, slide two fingers together over the world.
+
+[![All touch buttons and finger moves, with what each one does](images/touch-controls.svg)](images/touch-controls.svg)
+
 | Do this | For |
 | --- | --- |
 | Tap; double tap a portrait | Select or press a button; go to that character |
@@ -63,16 +67,14 @@ the game itself has run, the bytes can differ: it may change `settings.cfg` in t
 | Press for about half a second, then lift | Walk there, or open the order menu; then tap an order, or beside the menu to close it |
 | Hold Right click (at the right) and tap | Quick order: attack, talk, open, trade |
 | Stick (left) | Move the camera |
-| Drag with two fingers | Turn the camera |
+| Drag with two fingers | Turn the camera; with Magnify on, move the picture |
 | Pinch over the world or a list | Zoom, or scroll the list |
 | Hold Shift (left edge) and tap a character, or press for an order | Add to the selection; queue the order |
 | Hold X, Ctrl or Alt (left edge) | With an order: attack on the way, pick someone up. Alt shows names |
 | Cursor (at the right), then slide on the pad | Move a pointer to something small; tap the pad to click |
 | Rest a finger on a button | Its description |
 
-The game's own keys are along the edges. Left: Esc for the game menu (save, load, options), Shift, Save, Alt, Ctrl, X, and the
-selected character's body and stats. Right: menus (inventory, map and others), orders, ownership in your own town, build, and zoom. Speeds and the
-clock are at the top. The app adds keyboard, magnify (two fingers then move the picture), hide, stop, cursor and right click.
+In a menu, Keyboard and Magnify move to the left edge and the other dark buttons are away.
 
 To build, choose a building, tap where it goes, turn it with the two arrows at the left, and tap the building itself or Confirm.
 
@@ -97,4 +99,5 @@ To build, choose a building, tap where it goes, turn it with the two arrows at t
 | The game stopped, or the app closed by itself | Close the app, open it again and send the logs |
 
 With a report, send your iPhone and iOS version, what the panel says, and from On My iPhone > Meitou in the Files app: `meitou-ios.log`,
-`kenshi-files.log` and `Logs/log.txt`. Report iPhone problems [here](https://github.com/TropicalHibi/meitou-ios/issues), not to the MeitouClient team.
+`kenshi-files.log` and `Logs/log.txt`. Report iPhone problems [here](https://github.com/TropicalHibi/meitou-ios/issues), not to the MeitouClient team,
+which the Feedback button in the game writes to.
