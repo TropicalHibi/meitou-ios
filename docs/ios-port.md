@@ -128,6 +128,19 @@ PR #22's build, commit 66b268425, with the early collections below, **Observed**
 | Play by hand, two places | 4812 MB, no iOS warning | 7 early ones |
 | Meitou's benchmark at Shark, 109 s | 5047 MB, 15 iOS warnings | 6 early ones; 30 of all stop the game for more than 60 ms, and all together for 8.3 s |
 
+The same build's benchmark with other settings from the environment, 90 s each in this order, **Observed** in one run each. Each run waited for a battery of
+38 °C, but the first began at 31.5 °C. The longest pause includes the benchmark's settling; the frame rate is that of the flight after it.
+
+| Conserve memory, new objects | Flight | Pauses in all, longest | Highest logged | Battery at the end |
+| --- | --- | --- | --- | --- |
+| 5, 16 MB (the app's) | 56 frames a second | 0.7 s, 54 ms | 4752 MB | 38.6 °C |
+| 0, 16 MB | 54 | 1.6 s, 616 ms | 4776 MB | 41.7 °C |
+| 5, 64 MB | 53 | 0.7 s, 117 ms | 4700 MB | 43.1 °C |
+| 0, 64 MB | 49 | 1.3 s, 393 ms | 4842 MB | 43.4 °C |
+
+None of the four had an iOS warning. The run of 109 s above, with the app's settings and the battery at 42.6 to 48.2 °C, had 48 frames a second in the flight,
+and 22 full collections instead of 5.
+
 - `Start/MemoryPressure` asks for a collection beside the running game when iOS gives less than 2048 MB more and the managed heap grew by 256 MB
   since its smallest size. The log's `collecting` lines have the memory and the total time that collections paused the game.
 - **Observed** on Linux with the app's settings, 1300 MB of live objects, 40 MB/s that live for 3 s and 80 MB/s that die at once, 60 s, two runs each:
