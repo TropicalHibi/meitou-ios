@@ -156,5 +156,5 @@ the reporter's workshop items) to run under the reporter's mods instead of the i
   one comment, `Possible duplicate of #N.`; an issue already labelled so is not checked again. A refusal (Haiku has no server-side
   fallback) skips that step. Feedback issues, opened by the GitHub App, are labelled too. Needs the `ANTHROPIC_API_KEY` secret (skipped
   without it). Run by hand with `issues` (space-separated numbers) to label older issues, `dry_run` to only print the changes.
-- `.github/ISSUE_TEMPLATE/bug.yml`: the bug form (version, platform, copy, mods, what happened, the original, steps, log.txt).
+- `.github/ISSUE_TEMPLATE/bug.yml`: the bug form. This repository's is for the iPhone app, whose Feedback button opens it ([iOS port](ios-port.md)).
 - `site-check.yml`: builds `site/` on pull requests.

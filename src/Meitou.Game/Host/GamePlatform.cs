@@ -26,6 +26,16 @@ internal sealed class GamePlatform
     /// </summary>
     public OpenAudioOutput OpenAudio { get; init; } = AudioOutput.TryOpen;
 
+    /// <summary>
+    /// Opens a web page; null where the system opens one by its address alone, as the desktop does.
+    /// </summary>
+    public Action<Uri>? OpenPage { get; init; }
+
+    /// <summary>
+    /// The page the Feedback button opens instead of Meitou's own form; null for the form.
+    /// </summary>
+    public Func<Uri>? FeedbackPage { get; init; }
+
 #if MEITOU_METAL
     /// <summary>
     /// Opens the display of a run on the Metal path.
