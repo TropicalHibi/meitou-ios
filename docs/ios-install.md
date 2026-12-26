@@ -61,14 +61,20 @@ the game itself has run, the bytes can differ: it may change `settings.cfg` in t
 | Tap; double tap a portrait | Select or press a button; go to that character |
 | Drag with one finger | Select several, move items and windows, scroll bars |
 | Press for about half a second, then lift | Walk there, or open the order menu; then tap an order, or beside the menu to close it |
-| Hold Right click (lower right) and tap | Quick order: attack, talk, open, trade |
+| Hold Right click (at the right) and tap | Quick order: attack, talk, open, trade |
 | Stick (left) | Move the camera |
 | Drag with two fingers | Turn the camera |
 | Pinch over the world or a list | Zoom, or scroll the list |
+| Hold Shift (left edge) and tap a character, or press for an order | Add to the selection; queue the order |
+| Hold X, Ctrl or Alt (left edge) | With an order: attack on the way, pick someone up. Alt shows names |
+| Cursor (at the right), then slide on the pad | Move a pointer to something small; tap the pad to click |
+| Rest a finger on a button | Its description |
 
-The buttons at the top are menu, pause, the three speeds, inventory, stop, save, load and hide. Hold menu and load for a moment. When a button covers
-something of the game, hide the controls. At the right are magnify, where two
-fingers move the picture, and the keyboard.
+The game's own keys are along the edges. Left: Esc for the game menu (save, load, options), Shift, Save, Alt, Ctrl, X, and the
+selected character's body and stats. Right: menus (inventory, map and others), orders, ownership in your own town, build, and zoom. Speeds and the
+clock are at the top. The app adds keyboard, magnify (two fingers then move the picture), hide, stop, cursor and right click.
+
+To build, choose a building, tap where it goes, turn it with the two arrows at the left, and tap the building itself or Confirm.
 
 ## 4. Update without losing files
 

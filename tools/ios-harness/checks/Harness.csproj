@@ -69,6 +69,8 @@
     <Compile Include="$(App)Touch/Magnifier.cs" LinkBase="App" />
     <Compile Include="$(App)Touch/PlayerKeys.cs" LinkBase="App" />
     <Compile Include="$(App)Touch/StickKeys.cs" LinkBase="App" />
+    <Compile Include="$(App)Touch/ScreenKeys.cs" LinkBase="App" />
+    <Compile Include="$(App)Touch/CursorPad.cs" LinkBase="App" />
     <Compile Include="$(App)Touch/TouchGestures.cs" LinkBase="App" />
     <Compile Include="$(App)Touch/TouchSettings.cs" LinkBase="App" />
     <Compile Include="$(App)Files/KenshiFolder.cs" LinkBase="App" />

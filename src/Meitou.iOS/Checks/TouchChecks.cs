@@ -369,6 +369,7 @@ internal static class TouchChecks
         keys.End(1);
         input.RaiseEvents();
         InputChecks.Expect(seen, "ShiftLeft down held, F5 down held, F5 up free");
+        seen.Clear();
 
         // The key moved on the screen, and then went away.
         keys.Show([shift with { Part = new UiRect(0.5f, 0, 0.1f, 0.1f) }]);
@@ -398,6 +399,7 @@ internal static class TouchChecks
         input.RaiseEvents();
         InputChecks.Expect(seen, "moved 400 200, moved 420 190, Left down 420 190, Left up 420 190");
         EngineChecks.Require(input.PointerKind == PointerKind.Drawn, "The pad's pointer is not drawn.");
+        seen.Clear();
 
         pad.RightClick = true;
         pad.Begin(new Vector2(50, 50), 2);
