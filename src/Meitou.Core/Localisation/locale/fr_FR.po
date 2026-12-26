@@ -13537,4 +13537,4 @@ msgid "The layout could not be saved. The log says why."
 msgstr "La disposition n'a pas pu être enregistrée. Le journal indique pourquoi."
 
 msgid "Does nothing on iPhone yet"
-msgstr "Encore sans effet"
+msgstr "Sans effet pour l'instant"

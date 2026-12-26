@@ -1497,14 +1497,14 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     }
 
     /// <summary>
-    /// The Use Metal upscaling row greyed, with a tag that says so: MetalFX does not start on iOS (docs/metal-backend.md "Upscaling"). Any other
-    /// row as it is.
+    /// The Use Metal upscaling row greyed, with a tag that says so: MetalFX does not start on iOS (docs/metal-backend.md "Upscaling"). As it is
+    /// where settings from a Mac have TAA on, which works, and any other row.
     /// </summary>
     static Entry MarkMetalUpscaling(Entry row)
     {
-        if (row is not { Label: MetalUseUpscalingSlider, Slider: { } slider }) return row;
+        if (row is not { Label: MetalUseUpscalingSlider, Slider: { } slider } || slider.Get() >= 0.5f) return row;
 
-        var shown = row with { Slider = null, Toggle = new(row.Label, () => slider.Get() >= 0.5f, _ => { }, OnOff: true) };
+        var shown = row with { Slider = null, Toggle = new(row.Label, () => false, _ => { }, OnOff: true) };
         return HostRuledRows.Locked(shown, "Does nothing on iPhone yet");
     }
 
