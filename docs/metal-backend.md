@@ -829,7 +829,7 @@ default.
   to 1200 pixels tall (1080p class), which renders at its own size; on elsewhere (a larger one-pixel-per-point screen, or a screen AppKit does
   not name: `MetalDisplay.ScreenPixels`, the window's `NSScreen` frame times its backing scale). MetalFX costs too much for a Retina screen's
   output: upscaling 1080p to 4K took 30-40% of the GPU time (**Observed**, M6). With the switch on, MetalFX temporal at render scale
-  0.50 is the default. The switch turns itself off when MetalFX is unavailable; a choice in the game or the launcher is saved (`metalUpscaler`
+  0.50 is the default. The switch turns itself off when MetalFX is unavailable, as on iOS (`MetalFxRuntime.Available`), where its row is greyed and tagged; a choice in the game or the launcher is saved (`metalUpscaler`
   keeps the upscaler while the switch is off), a start never saves it. Layout 6 drops `metalUseUpscaling` and `metalRenderDivisor` from a
   file that has all four display keys at the earlier defaults (on, MetalFX temporal, 0.50, division 1), which every game-written file had. A file of layout 2 or older with `metalUpscaler` 0 (the released Native) migrates to the switch off, without `metalUpscaler` and
   `metalRenderScale`. TAA remains available for comparison; MEP-1

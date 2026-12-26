@@ -13543,3 +13543,6 @@ msgstr "Здесь нет места. Переместите элемент уп
 
 msgid "The layout could not be saved. The log says why."
 msgstr "Не удалось сохранить раскладку. Причина указана в журнале."
+
+msgid "Does nothing on iPhone yet"
+msgstr "Пока не действует"

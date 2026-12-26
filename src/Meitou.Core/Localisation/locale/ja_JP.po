@@ -13527,3 +13527,6 @@ msgstr "ここには空きがありません。ボタンを動かすか、小さ
 
 msgid "The layout could not be saved. The log says why."
 msgstr "配置を保存できませんでした。理由はログにあります。"
+
+msgid "Does nothing on iPhone yet"
+msgstr "iPhoneではまだ効果なし"

@@ -5,15 +5,16 @@ This is an early test version of Meitou for the iPhone, based on Meitou v0.52.0.
 ## Seen on the iPhone
 
 - **It slows down when the phone gets hot.** In a busy town, Meitou's benchmark ran at 61 frames a second on a cool phone and 39 on a hot one. If the phone gets hot, lower Settings > Display > Frame limit, or take a break.
-- **Short stops at the fastest game speed.** On a hot phone, 5x speed near a town caused stops of up to about a second. We don't know the cause yet. At 2x in that town there were none.
+- **Short stops at the fastest game speed.** On a hot phone, 5x speed near a town caused stops of up to 1.3 seconds. We don't know the cause yet. At 2x in that town there were none.
 - **The graphics are basic.** The app starts on Potato, the lowest preset. That is the only one tested.
 - **It uses a lot of memory.** Play has used up to 5 of the 6 GB that iOS allows. iOS can close an app that goes over the limit, so save often.
 - **Odd shapes in Shark.** From one angle, a black shape and a white streak showed up in this swamp town.
 - **The game runs on as soon as you come back to the app.** Pause before you leave if you're in danger.
-- **At Christmas, a message can hide its own OK button** while the game is paused. Unpause to reach it.
+- **At Christmas, other notes can cover the OK button of the Christmas message** while the game is paused. Unpause to reach it.
 
 ## Doesn't work
 
+- **Use Metal upscaling (MetalFX)** in Settings > Display. It is greyed out, because it does nothing on the iPhone yet.
 - **Multiplayer and voice chat.** Neither is supported yet. An iPhone can't host a game, and joining one was never tried.
 
 ## Never tried
@@ -25,7 +26,7 @@ These may work or not. If you try one, tell us how it went.
 - **Languages other than English.** The game uses the language set in the copy of Kenshi you put on the phone.
 - **Long sessions and large bases.** The longest measured session was 12 minutes. Battery use has not been measured.
 - **Saves from your PC.**
-- **Higher graphics presets.**
+- **Higher graphics presets, and any Render resolution but the default**, which is half the screen's.
 
 ## Protect your saves
 

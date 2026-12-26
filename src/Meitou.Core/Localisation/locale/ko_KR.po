@@ -13527,3 +13527,6 @@ msgstr "여기에는 자리가 없습니다. 버튼을 옮기거나 더 작게 �
 
 msgid "The layout could not be saved. The log says why."
 msgstr "배치를 저장하지 못했습니다. 이유는 로그에 있습니다."
+
+msgid "Does nothing on iPhone yet"
+msgstr "iPhone에서는 아직 효과 없음"

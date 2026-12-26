@@ -14325,3 +14325,6 @@ msgstr "这里没有空位。请移动某个控件，或将其缩小。"
 
 msgid "The layout could not be saved. The log says why."
 msgstr "无法保存布局。原因见日志。"
+
+msgid "Does nothing on iPhone yet"
+msgstr "在 iPhone 上暂无效果"

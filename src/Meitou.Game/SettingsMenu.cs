@@ -1481,17 +1481,31 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
             Toggle: new(DownshiftName, () => Config.Downshift, v => Config.Downshift = v, OnOff: true),
             Raw: "downshift"));
 
-        if (!OperatingSystem.IsMacOS())
+        if (LauncherSchema.VulkanDisplayRows)
         {
             result.Add(new("Frame generation", FrameGenerationHint(), Choice: new(() => FrameGenerationChoices, () => (int)Config.FrameGenerationMethod,
                 i => Config.FrameGenerationMethod = (FrameGenerationMethod)i), Raw: "frameGeneration"));
             AddHdrRows(result);
         }
 
+        if (OperatingSystem.IsIOS()) result = [.. result.Select(MarkMetalUpscaling)];
+
         result.RemoveAll(e => !ShownNow(e));
         result = [.. result.OrderBy(e => RowOrder(e.Raw ?? ""))];
 
         return [.. result.SelectMany(row => Modes.ModeEntries(row, SliderValue)).Select(Restarting)];
+    }
+
+    /// <summary>
+    /// The Use Metal upscaling row greyed, with a tag that says so: MetalFX does not start on iOS (docs/metal-backend.md "Upscaling"). Any other
+    /// row as it is.
+    /// </summary>
+    static Entry MarkMetalUpscaling(Entry row)
+    {
+        if (row is not { Label: MetalUseUpscalingSlider, Slider: { } slider }) return row;
+
+        var shown = row with { Slider = null, Toggle = new(row.Label, () => slider.Get() >= 0.5f, _ => { }, OnOff: true) };
+        return HostRuledRows.Locked(shown, "Does nothing on iPhone yet");
     }
 
     /// <summary>

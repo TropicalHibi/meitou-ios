@@ -13536,3 +13536,6 @@ msgstr "Hier ist kein Platz. Verschiebe ein Bedienelement oder mach eins kleiner
 
 msgid "The layout could not be saved. The log says why."
 msgstr "Die Anordnung konnte nicht gespeichert werden. Der Grund steht im Protokoll."
+
+msgid "Does nothing on iPhone yet"
+msgstr "Noch ohne Wirkung"
