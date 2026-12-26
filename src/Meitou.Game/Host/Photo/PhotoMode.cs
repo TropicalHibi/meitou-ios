@@ -1128,8 +1128,10 @@ sealed class PhotoMode
 
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = folder, UseShellExecute = true })?.Dispose();
         }
+        // iOS starts no other program: PlatformNotSupportedException.
         catch (Exception e)
-            when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+            when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException
+                or PlatformNotSupportedException)
         {
             Say($"Cannot open {folder}: {e.Message}");
         }

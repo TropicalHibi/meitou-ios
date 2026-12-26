@@ -206,7 +206,9 @@ static class GameRelaunch
             if (started is null && releasedLog) Host.GameConsole.ReopenLog();
             return started;
         }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        // iOS starts no other program: PlatformNotSupportedException.
+        catch (Exception e)
+            when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or PlatformNotSupportedException)
         {
             if (releasedLog) Host.GameConsole.ReopenLog();   // before the line below, so it reaches log.txt
             Console.Error.WriteLine($"multiplayer  could not start {info.FileName}: {e.Message}");
