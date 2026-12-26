@@ -383,6 +383,8 @@ internal sealed class MeitouBuildWindow
             DrawActionsPlate(canvas, player, actionsR, canvas.Scale, interactive);
             if (interactive && player.Build.BuildMessage is { Length: > 0 } msg)
                 DrawErrorBanner(canvas, msg, actionsR, canvas.Scale);
+            else if (interactive && player.Build.DecayWarning is { Length: > 0 } warn)
+                DrawWarningBanner(canvas, warn, actionsR, canvas.Scale);
         }
 
         canvas.Renderer.PopOpacity();
@@ -859,7 +861,7 @@ internal sealed class MeitouBuildWindow
         int matCount = Math.Max(1, building.Materials.Count);
         float timeRowH = 20f * s;
         float statsPad = 6f * s;
-        float statsH = statsPad * 2f + matCount * matRowH + timeRowH + 4f * s;
+        float statsH = statsPad * 2f + matCount * matRowH + timeRowH * StatRows(player, building) + 4f * s;
         float maxStatsH = (r.Y + r.Height - y - pad) * 0.62f;
         statsH = MathF.Min(statsH, maxStatsH);
 
@@ -892,6 +894,18 @@ internal sealed class MeitouBuildWindow
     }
 
     /// <summary>
+    /// The lines under the materials: the build time, and those of <see cref="HasStorageRow"/> and the decay where they apply.
+    /// </summary>
+    static int StatRows(PlayerInterface player, BuildingBuildData building) =>
+        1 + (HasStorageRow(building) ? 1 : 0) + (Building.SiteExpiry.ShowsBuildWarning(player, building) ? 1 : 0);
+
+    /// <summary>
+    /// Whether the building's storage size or capacity is shown.
+    /// </summary>
+    static bool HasStorageRow(BuildingBuildData building) =>
+        building.HasInventory && (building.StorageCapacity > 0 || building.StorageWidth > 0 && building.StorageHeight > 0);
+
+    /// <summary>
     /// Draws each material requirement with its borderless aspect-preserved item icon alongside estimated build time. In the phone layout they
     /// scroll where the well is too low for them.
     /// </summary>
@@ -910,7 +924,7 @@ internal sealed class MeitouBuildWindow
 
         var well = r;
         bool phone = player.MobileHud;
-        float contentH = pad * 2f + Math.Max(1, building.Materials.Count) * rowH + 4f * s + timeH;
+        float contentH = pad * 2f + Math.Max(1, building.Materials.Count) * rowH + 4f * s + timeH * StatRows(player, building);
         float scroll = phone ? canvas.Input.Scroll(IdMaterialsScroll, well, contentH, stepPx: rowH, barPadY: 4f * s, barHitW: 14f * s) : 0f;
         if (phone && contentH > well.Height + 1f) r = r with { Width = r.Width - 9f * s };
         float y = r.Y + pad - scroll;
@@ -953,6 +967,28 @@ internal sealed class MeitouBuildWindow
         string timeLabel = canvas.Renderer.FitText(Loc.Tr("Estimated build time:"), phone ? labelMaxW : float.MaxValue, px);
         canvas.Renderer.DrawText(timeLabel, r.X + pad, y + (timeH - lh) * 0.5f, px, t.GreyedBright);
         canvas.DrawRightText(hrsText, new UiRect(r.X + pad, y, r.Width - pad * 2f, timeH), px, t.PaperLight);
+
+        if (HasStorageRow(building))
+        {
+            y += timeH;
+            string label = building.StorageCapacity > 0 ? Loc.Tr("Max capacity:") : Loc.Tr("Storage size:");
+            string value = building.StorageCapacity > 0
+                ? building.StorageCapacity.ToString(CultureInfo.InvariantCulture)
+                : Loc.Tr("{1,num} x {2,num}", building.StorageWidth, building.StorageHeight);
+            canvas.Renderer.DrawText(label, r.X + pad, y + (timeH - lh) * 0.5f, 11.5f * s, t.GreyedBright);
+            canvas.DrawRightText(value, new UiRect(r.X + pad, y, r.Width - pad * 2f, timeH), 11.5f * s, t.PaperLight);
+        }
+
+        if (Building.SiteExpiry.ShowsBuildWarning(player, building))
+        {
+            y += timeH;
+            var decayR = new UiRect(r.X + pad, y, r.Width - pad * 2f, timeH);
+            if (canvas.Input.Hovers(decayR)) canvas.Input.SetTooltip(decayR, Building.SiteExpiry.BuildTooltip());
+
+            var amber = UiTokens.Hex(0xe8b04b);
+            canvas.Renderer.DrawText(Loc.Tr("Decay:"), decayR.X, decayR.Y + (timeH - lh) * 0.5f, 11.5f * s, amber);
+            canvas.DrawRightText(Loc.Tr("{1,num} game hrs", Building.SiteExpiry.DecayHours), decayR, 11.5f * s, amber);
+        }
 
         canvas.Renderer.PopClip();
         if (phone) canvas.Scrollbar(IdMaterialsScroll, well, contentH, insetRight: 3f, padY: 4f);
@@ -1434,6 +1470,23 @@ internal sealed class MeitouBuildWindow
         canvas.Renderer.Rect(r, t.BadBright with { W = 0.14f }, 6f * s, t.BadBright with { W = 0.72f }, 1.2f * s);
         string fitted = canvas.Renderer.FitText(message, r.Width - 16f * s, px);
         canvas.DrawCenteredText(fitted, r, px, UiTokens.Hex(0xf2907e));
+    }
+
+    /// <summary>
+    /// Draws a compact amber decay warning banner floating right above the actions plate when placing standalone furniture or camp items.
+    /// </summary>
+    static void DrawWarningBanner(KitCanvas canvas, string message, UiRect actionsR, float s)
+    {
+        float px = 11.5f * s;
+        float h = 28f * s;
+        var r = new UiRect(actionsR.X, actionsR.Y - h - 8f * s, actionsR.Width, h);
+        var amber = UiTokens.Hex(0xe8b04b);
+        canvas.Plate(r, 6f, dropShadow: true);
+        canvas.Renderer.Rect(r, amber with { W = 0.14f }, 6f * s, amber with { W = 0.72f }, 1.2f * s);
+        string fitted = canvas.Renderer.FitText(message, r.Width - 16f * s, px);
+        if (fitted != message && canvas.Input.Hovers(r)) canvas.Input.SetTooltip(r, message);
+
+        canvas.DrawCenteredText(fitted, r, px, UiTokens.Hex(0xf5cf7d));
     }
 
     #endregion

@@ -31,6 +31,8 @@ In `src/Meitou.iOS/Trimming/SilencedWarnings.xml`, one code in one class or meth
 | --- | --- | --- | --- | --- |
 | `ContainerSave` | `IL2026` | Saves containers as JSON | Our own types, not trimmed; the app's JSON check runs it | |
 | `HouseMarketFile.ReadLedger` `HouseMarketFile.ReadAccounts` `HouseMarketFile.WriteUpkeep` | `IL2026` | Property payments in a save, as JSON | Our own types, not trimmed; only a dedicated server fills them | |
+| `DismantleStash.EncodeJson` `DismantleStash.DecodeJson` | `IL2026` | Materials of buildings that a server's admin removed, in a save, as JSON | Our own type, not trimmed; only a dedicated server fills it | |
+| `FeedbackActivity.LoadUnlocked` `FeedbackActivity.SaveUnlocked` | `IL2026` | The list of feedback the player sent, as JSON | Our own type, not trimmed | |
 | `EconomyMonitor.BuildJson` `GdpReport.Command` | `IL2026` | A dedicated server's economy report | Our own types, not trimmed; never made in singleplayer | |
 | `ChatChannelsFile.Reload` `ChatChannelsFile.Save` `HubChatChannels.ListRcon` `ModerationFile` | `IL2026` | A server's chat channels and bans, as JSON | Our own types, not trimmed | |
 | `UserConfig` `PhotoPresets` `WorldSettingsProfiles` `HudLayoutConfig` `Cinema` `HardwareProbe` | `IL2026` | The player's settings, layouts and presets, camera tours and hardware details, as JSON | Our own types, not trimmed | |

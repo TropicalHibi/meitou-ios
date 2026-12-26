@@ -111,10 +111,10 @@ sealed class GameLoop(GameHost host)
     HashSet<string> _runOnly = [];
 
     /// <summary>
-    /// The command line sets Faithful / Meitou switches for this run (<see cref="RunOnlySettings.SetsSwitches"/>): the saved quality preset is left as
-    /// saved.
+    /// The command line overrides a switch or quality-preset key for this run (<see cref="RunOnlySettings.LeavesPresetAlone"/>): the saved quality
+    /// preset is left as saved.
     /// </summary>
-    bool _switchesRunOnly;
+    bool _presetRunOnly;
 
     /// <summary>
     /// The saved look (<see cref="UserConfig.FaithfulLook"/>), Given when <c>--meitou</c> / <c>--faithful</c> chose this run's
@@ -669,7 +669,7 @@ sealed class GameLoop(GameHost host)
         _lowEnd = Environment.GetCommandLineArgs().Contains("--low-end") || host.GameOptions.BenchmarkBaseline
             || host.GameOptions.Benchmark is not null;
         _runOnly = RunOnlySettings.Keys(_switches);
-        _switchesRunOnly = RunOnlySettings.SetsSwitches(_switches);
+        _presetRunOnly = RunOnlySettings.LeavesPresetAlone(_switches, _runOnly);
         if (_overlay is null) return;
         var values = WorldFrame.CreateSettingsPanel(_overlay, host.Gpu, host.Render,
             getHour: () => (float)host.Session.Clock.HourOfDay,
@@ -703,25 +703,12 @@ sealed class GameLoop(GameHost host)
     }
 
     /// <summary>
-    /// Whether the command line overrode the texture quality slider <paramref name="label"/> for this run.
-    /// </summary>
-    internal static bool TextureQualityOverridden(string label, string[] args) => label switch
-    {
-        WorldFrame.CharacterTextureQualitySlider => args.Contains("--character-texture-quality") || args.Contains("--texture-quality"),
-        WorldFrame.TerrainTextureQualitySlider => args.Contains("--terrain-texture-quality") || args.Contains("--texture-quality"),
-        WorldFrame.ObjectTextureQualitySlider => args.Contains("--object-texture-quality") || args.Contains("--texture-quality"),
-        WorldFrame.TextureQualitySlider => args.Contains("--texture-quality"),
-        _ => false,
-    };
-
-    /// <summary>
     /// Whether the command line overrides <paramref name="label"/> for this run, so neither saved graphics values nor the saved quality preset
     /// should move it.
     /// </summary>
-    bool SliderOverridden(string label, string[] args) =>
+    bool SliderOverridden(string label) =>
         _runOnly.Contains(label)
-        || (host.WorldOptions.Post.Upscale.Explicit && WorldFrame.UpscalerSliders.Contains(label))
-        || TextureQualityOverridden(label, args);
+        || (host.WorldOptions.Post.Upscale.Explicit && WorldFrame.UpscalerSliders.Contains(label));
 
     /// <summary>
     /// The saved sliders, the look the command line chose, then the saved switches and preset.
@@ -733,7 +720,7 @@ sealed class GameLoop(GameHost host)
             foreach (var slider in _panel.Sliders)
                 // the saved one was applied before the boot (Program); the technique choices set switches, so they come after the switches below,
                 // and not at all when the command line chose the look (a saved GTAO choice would turn --faithful's occlusion back on)
-                if (!WorldFrame.ChoiceSliders.Contains(slider.Label) && !SliderOverridden(slider.Label, args)
+                if (!WorldFrame.ChoiceSliders.Contains(slider.Label) && !SliderOverridden(slider.Label)
                         && host.Config.Graphics.TryGetValue(slider.Label, out float v))
                     slider.Set(Math.Clamp(v, slider.Min, slider.Max));
         ApplyCommandLineLook();
@@ -774,7 +761,7 @@ sealed class GameLoop(GameHost host)
                 choice.Set(Math.Clamp(c, choice.Min, choice.Max));
         }
 
-        if (!RunOnlySettings.SwitchesOnCommandLine(args)) _panel.Tiers.ApplySavedPreset(label => SliderOverridden(label, args));
+        if (!RunOnlySettings.SwitchesOnCommandLine(args)) _panel.Tiers.ApplySavedPreset(SliderOverridden);
     }
 
     /// <summary>
@@ -1138,6 +1125,7 @@ sealed class GameLoop(GameHost host)
         if (host.Transitions.Covered)
         {
             if (k is SilkKey.Escape or SilkKey.Space) host.Transitions.SkyArrival?.Skip();
+            if (k is SilkKey.Left or SilkKey.Right) host.Loader.Screen?.StepSlide(k == SilkKey.Right ? 1 : -1);
             host.Loader.Screen?.SkipSplash();
             return;
         }
@@ -1153,16 +1141,14 @@ sealed class GameLoop(GameHost host)
     /// </summary>
     bool ModalKey(Silk.NET.Input.IKeyboard keyboard, SilkKey k)
     {
-        // Insert or Ctrl+` opens the dev console, which then takes every key (the settings panel's, the animation list's and the debug menu's too)
-        // until it closes.
-        if (DevConsoleHost.IsConsoleToggle(k, CtrlDown(keyboard)))
-        {
-            host.DevConsoleHost.ToggleConsole();
-            return true;
-        }
+        var held = InputBindings.Modifiers(CtrlDown(keyboard), _shiftDown, AltDown(keyboard));
+        // While the dev console is open it takes every key (except its own toggle binding, which closes it).
         if (host.DevConsoleHost.ConsoleOpen)
         {
-            host.DevConsoleHost.ConsoleKey(keyboard, k);
+            if (KeyMap.Map(k) is { } consoleKey && host.DevConsoleHost.IsConsoleToggle(consoleKey, held))
+                host.DevConsoleHost.ToggleConsole();
+            else
+                host.DevConsoleHost.ConsoleKey(keyboard, k);
             return true;
         }
         host.Player.UiVisible = PanelLive() && !host.GameOptions.NoPopulation;
@@ -1180,9 +1166,16 @@ sealed class GameLoop(GameHost host)
             if (ModalKeyOf(k) is { } pickerKey) host.Sandbox.SandboxPicker.KeyDown(pickerKey);
             return true;
         }
-        // F10 (rebindable) opens the debug menu, which then takes every key until it closes.
-        if (KeyMap.Map(k) is { } mapped && DebugMenuBinding(mapped, InputBindings.Modifiers(CtrlDown(keyboard), _shiftDown, AltDown(keyboard))))
-            return true;
+        // ToggleConsole (rebindable, default Insert / Ctrl+`) opens the dev console; F10 (when enabled in Advanced settings) opens the debug menu.
+        if (KeyMap.Map(k) is { } mapped)
+        {
+            if (host.DevConsoleHost.IsConsoleToggle(mapped, held))
+            {
+                host.DevConsoleHost.ToggleConsole();
+                return true;
+            }
+            if (DebugMenuBinding(mapped, held)) return true;
+        }
         // The debug menu takes every key while its selection takes typed text, else only the navigation and activation keys; the rest are the game's.
         if (host.DebugMenu.DebugMenuOpen)
         {
@@ -1511,21 +1504,35 @@ sealed class GameLoop(GameHost host)
     /// </summary>
     bool HostButton(EngineButton button)
     {
-        if (host.Input.ClickButton(button) || host.DevConsoleHost.ConsoleOpen || _panel?.Modal == true) return false;
-        if (host.Sandbox.SandboxPicker is { Open: true }) return false;
+        if (host.Input.ClickButton(button)) return false;
 
         var held = ButtonModifiers();
+        if (host.DevConsoleHost.ConsoleOpen)
+        {
+            if (!host.DevConsoleHost.IsConsoleToggle(button, held)) return false;
+
+            host.DevConsoleHost.ToggleConsole();
+            return true;
+        }
+        if (_panel?.Modal == true || host.Sandbox.SandboxPicker is { Open: true }) return false;
+
+        if (host.DevConsoleHost.IsConsoleToggle(button, held))
+        {
+            host.DevConsoleHost.ToggleConsole();
+            return true;
+        }
         if (DebugMenuBinding(button, held)) return true;
         if (PhotoHears() && PhotoCanTake() && _photo.ButtonDown(button, held)) return true;
         return !_photo.Active && !host.Player.UiEditing && host.Input.ToggleInterface(button, held);
     }
 
     /// <summary>
-    /// <paramref name="binding"/> pressed with <paramref name="held"/> is the debug menu's key (F10, rebindable): opens or closes the menu.
+    /// <paramref name="binding"/> pressed with <paramref name="held"/> is the debug menu's key (F10, rebindable, enabled in Advanced settings):
+    /// opens or closes the menu.
     /// </summary>
     bool DebugMenuBinding(Binding binding, KeyModifiers held)
     {
-        if (!host.Session.Bindings.Matches(InputAction.ToggleDebugMenu, binding, held)) return false;
+        if (!host.Config.DebugMenu || !host.Session.Bindings.Matches(InputAction.ToggleDebugMenu, binding, held)) return false;
 
         host.DebugMenu.ToggleMenu();
         return true;
@@ -2867,7 +2874,7 @@ sealed class GameLoop(GameHost host)
                     host.Config.Graphics[SwitchKey(toggle.Label)] = toggle.Get() ? 1 : 0;
             }
 
-            if (!_switchesRunOnly) _panel.Tiers.SavePreset();
+            if (!_presetRunOnly) _panel.Tiers.SavePreset();
         }
         host.Config.Bindings = host.Session.Bindings.ToDictionary();
         host.Config.ModBindings = host.Session.Bindings.ModChanges(host.Config.ModBindings);

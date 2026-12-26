@@ -150,9 +150,25 @@ public sealed class PlayerRoster
     /// </summary>
     internal bool IsInactive(PlayerFaction faction, long now, float days)
     {
-        if (days <= 0 || faction.LastOnlineUtc <= 0 || HasOnlineMember(faction)) return false;
+        if (days <= 0 || faction.LastOnlineUtc <= 0) return false;
 
-        return now - faction.LastOnlineUtc >= (long)(days * TimeSpan.SecondsPerDay);
+        return now - faction.LastOnlineUtc >= (long)(days * TimeSpan.SecondsPerDay) && !HasOnlineMember(faction);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="faction"/> has exactly one human member (including offline bindings) and no active permanent treaty ally or coalition
+    /// mate.
+    /// </summary>
+    internal bool IsSoloWithoutAllies(PlayerFaction faction)
+    {
+        if (!faction.Exists || faction.Dissolved || HumanMembersOf(faction) != 1) return false;
+
+        foreach (var other in SideOf(faction.Index))
+        {
+            if (other != faction && other.Exists && !other.Dissolved) return false;
+        }
+
+        return true;
     }
 
     /// <summary>

@@ -1,7 +1,8 @@
 > **Unofficial iOS port, early work in progress.** This is a fork of
 > [MeitouClient](https://github.com/VlcekM/MeitouClient) that aims to run
 > it on iPhone. **Early version:** singleplayer runs on an iPhone 18 Pro, with
-> rough edges. It needs your own copy of Kenshi and includes no game files.
+> rough edges, and is based on Meitou v0.50.0. It needs your own copy of Kenshi
+> and includes no game files.
 > Not affiliated with Lo-Fi Games or the MeitouClient team. Please don't
 > report iOS problems to them.
 > [Status](https://github.com/TropicalHibi/meitou-ios/issues/18) ·

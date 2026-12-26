@@ -39,6 +39,20 @@
     </attribute>
   </assembly>
   <assembly fullname="Meitou.Simulation">
+    <!-- JSON of our own record, which is not trimmed; reflection is kept on. Only a server's admin fills it. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Simulation.Construction.DismantleStash.EncodeJson</property>
+    </attribute>
+    <!-- JSON of our own record, which is not trimmed; reflection is kept on. Only a server's admin fills it. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Simulation.Construction.DismantleStash.DecodeJson(System.String)</property>
+    </attribute>
     <!-- JSON of our own records, which are not trimmed; reflection is kept on. -->
     <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
       <argument>Trimming</argument>
@@ -220,6 +234,20 @@
     </attribute>
   </assembly>
   <assembly fullname="MeitouClient">
+    <!-- JSON by reflection of our own type, which is not trimmed; reflection is kept on. The list of feedback the player sent. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Game.Host.FeedbackActivity.LoadUnlocked</property>
+    </attribute>
+    <!-- JSON by reflection of our own type, which is not trimmed; reflection is kept on. The list of feedback the player sent. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Game.Host.FeedbackActivity.SaveUnlocked(System.Collections.Generic.List{Meitou.Game.Host.FeedbackActivity.TrackedIssue})</property>
+    </attribute>
     <!-- JSON of our own types, which are not trimmed; reflection is kept on. Only a dedicated server's economy report runs it. -->
     <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
       <argument>Trimming</argument>

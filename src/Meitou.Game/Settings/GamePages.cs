@@ -35,6 +35,11 @@ sealed class GamePages(SettingsMenu menu)
     internal const string MaxFactionSizeLabel = "Max faction size", MaxSquadSizeLabel = "Max squad size", MaxSquadsLabel = "Max squads";
 
     /// <summary>
+    /// The bed and bedroll healing sliders' labels (Advanced settings).
+    /// </summary>
+    internal const string BedHealRateLabel = "Bed healing", BedrollHealRateLabel = "Bedroll healing";
+
+    /// <summary>
     /// The Main menu transition speed slider (the sky flight's speed from the title).
     /// </summary>
     readonly Slider _mainMenuTransitionSpeed = new("Main menu transition speed", SkyArrival.MinSpeed, SkyArrival.MaxSpeed,
@@ -115,6 +120,11 @@ sealed class GamePages(SettingsMenu menu)
     /// The healing rate slider, made on first use.
     /// </summary>
     Slider? _healingRateSlider;
+
+    /// <summary>
+    /// The bed and bedroll healing sliders, made on first use.
+    /// </summary>
+    Slider? _bedHealRateSlider, _bedrollHealRateSlider;
 
     /// <summary>
     /// The skills' own Squad XP sliders, in <see cref="SkillXp.Skills"/>' order, made on first use.
@@ -381,6 +391,30 @@ sealed class GamePages(SettingsMenu menu)
     }
 
     /// <summary>
+    /// The raised-bed healing slider, marked at the game's rate; a change reaches the running world at once.
+    /// </summary>
+    Slider BedHealRateSlider => _bedHealRateSlider ??=
+        BedRate(BedHealRateLabel, nameof(UserConfig.BedHealRate), c => c.BedHealRate, (c, v) => c.BedHealRate = v);
+
+    /// <summary>
+    /// The bedroll healing slider, marked at the game's rate; a change reaches the running world at once.
+    /// </summary>
+    Slider BedrollHealRateSlider => _bedrollHealRateSlider ??=
+        BedRate(BedrollHealRateLabel, nameof(UserConfig.BedrollHealRate), c => c.BedrollHealRate, (c, v) => c.BedrollHealRate = v);
+
+    /// <summary>
+    /// A bed healing multiplier slider (0.25x to 10x, marked at the game's 1x), applied to the running world at once.
+    /// </summary>
+    Slider BedRate(string label, string setting, Func<UserConfig, float> get, Action<UserConfig, float> set) =>
+        new(label, Simulation.ServerScaling.MinBedHealRate, Simulation.ServerScaling.MaxBedHealRate, () => get(menu.WorldConfig),
+            v =>
+            {
+                float rate = Math.Clamp(MathF.Round(v * 100) / 100, Simulation.ServerScaling.MinBedHealRate, Simulation.ServerScaling.MaxBedHealRate);
+                menu.SetWorldSetting(setting, c => set(c, rate));
+            },
+            "0.##", Text: v => $"{v:0.##}x", Faithful: 1, Step: 0.25f);
+
+    /// <summary>
     /// The skills' own Squad XP sliders, folded under Squad XP (<see cref="FeatureGrouping.FeatureGroups"/>).
     /// </summary>
     Slider[] SkillXpSliders => _skillXpSliders ??= [.. SkillXp.Skills.Select(s => SkillXpRate(s.Label, SkillXp.Key(s.Stat)))];
@@ -573,6 +607,11 @@ sealed class GamePages(SettingsMenu menu)
             result.Add(new(PlayerTagRangeSlider.Label,
                 "How far horizontally from your characters other players' overhead name tags show in multiplayer. Off hides them.",
                 Slider: PlayerTagRangeSlider, Depth: 1));
+            result.Add(new("Player tag style",
+                "Faction tag shows the 3-letter faction tag in front of player names in multiplayer. Classic shows only the player name, or the "
+                + "full faction name for clans of two or more.",
+                Choice: new(() => ["Faction tag", "Classic"], () => menu.Config.ShowFactionTag ? 0 : 1,
+                    i => menu.Player.ShowFactionTag = menu.Config.ShowFactionTag = i == 0), Depth: 1));
         }
         result.Add(new("Show mod information",
             "The mods an item or building comes from, shown at the bottom of the item tooltip and the building description.",
@@ -613,9 +652,19 @@ sealed class GamePages(SettingsMenu menu)
         result.Add(new("Discord Rich Presence", "Share your region, combat, day and squad or player count on Discord.",
             Toggle: new("Discord Rich Presence", () => menu.Config.DiscordPresence, v => menu.Config.DiscordPresence = v, OnOff: true)));
         result.Add(new("Feedback button",
-            "The FEEDBACK button at the top right during play. Off, it still shows on the title screen and in the Esc menu.",
-            Toggle: new("Feedback button", () => menu.Config.FeedbackButton, v => menu.Player.FeedbackButtonInPlay = menu.Config.FeedbackButton = v,
-                OnOff: true)));
+            "The FEEDBACK button during play (movable in HUD layout edit). Off, it still shows on the title screen and in the Esc menu.",
+            Toggle: new("Feedback button", () => menu.Config.FeedbackButton, v =>
+            {
+                menu.Player.FeedbackButtonInPlay = menu.Config.FeedbackButton = v;
+                if (menu.Config.HudLayout?.Docks.TryGetValue(Ui.Hud.HudLayoutConfig.FeedbackButtonId, out var cfgDock) == true)
+                    cfgDock.Visible = v;
+                if (menu.Player.HudComposer?.Layout.Docks.TryGetValue(Ui.Hud.HudLayoutConfig.FeedbackButtonId, out var liveDock) == true)
+                    liveDock.Visible = v;
+            }, OnOff: true)));
+        result.Add(new("Check my feedback for activity",
+            "On the main menu, check your submitted GitHub feedback issues for new comments or status changes.",
+            Toggle: new("Check my feedback for activity", () => menu.Config.FeedbackCheckActivity,
+                v => menu.Player.FeedbackCheckActivity = menu.Config.FeedbackCheckActivity = v, OnOff: true)));
         result.Add(new("Chat pings",
             "A multiplayer chat message with @ and your name plays a sound and flashes the chat. Off, only an admin's still does.",
             Toggle: new("Chat pings", () => menu.Config.ChatPings, v => menu.Player.Chat.Pings.Enabled = menu.Config.ChatPings = v, OnOff: true)));
@@ -988,6 +1037,8 @@ sealed class GamePages(SettingsMenu menu)
             + "uses more memory).",
             Toggle: new("Fast zone hopping", () => (menu.WorldConfig.Gameplay ??= new()).FastZoneHopping,
                 v => SetGameplay((menu.WorldConfig.Gameplay ?? new()) with { FastZoneHopping = v }), OnOff: true)));
+        result.Add(new("Blood", "Shows blood pools, smears, splashes and weapon/clothing blood (seeded from settings.cfg; the game: on).",
+            Toggle: new("Blood", () => menu.Config.Blood != false, v => menu.Config.Blood = v, OnOff: true)));
         result.Add(new("Tutorials", "Shows the tutorial hints as you play (the game: on).",
             Toggle: new("Tutorials", () => menu.Config.Tutorials != false, v => { menu.Config.Tutorials = v; menu.TutorialsChanged?.Invoke(v); },
                 OnOff: true)));
@@ -1233,6 +1284,11 @@ sealed class GamePages(SettingsMenu menu)
             + "In the game, clicking Talk does nothing until the speaker finishes talking.",
             Toggle: new("Talk past ambient speech", () => menu.WorldConfig.FixTalkOverStarter,
                 v => menu.SetWorldSwitch(WorldSwitch.TalkOverStarter, v), Remaster: true, OnOff: true)));
+        result.Add(new("Hide robot replies from organics",
+            "Hides player replies to robot-only lines when the talker is neither a robot nor fitted with a robot limb. "
+            + "In the game, an organic talker whose squad includes a skeleton can say robot repair lines.",
+            Toggle: new("Hide robot replies from organics", () => menu.WorldConfig.FixRobotReply,
+                v => menu.SetWorldSwitch(WorldSwitch.RobotReply, v), Remaster: true, OnOff: true)));
         result.Add(new("Freed prisoners always thank you",
             "A prisoner you free right after talking to them thanks you, and joins you if they offer to. "
             + "In the game they stay silent while their last line is still showing, and stand where they were freed.",
@@ -1558,6 +1614,12 @@ sealed class GamePages(SettingsMenu menu)
             "How fast every character recovers: treated wounds heal, stun wears off and lost blood comes back this many times faster (the game: 1x). "
             + "Bleeding, untreated wounds and repair beds are unchanged.",
             Slider: HealingRateSlider));
+        result.Add(new(BedHealRateSlider.Label,
+            "What a bed's healing bonus is multiplied by (the game: 1).",
+            Slider: BedHealRateSlider));
+        result.Add(new(BedrollHealRateSlider.Label,
+            "What a bedroll's healing bonus is multiplied by (the game: 1).",
+            Slider: BedrollHealRateSlider));
         result.Add(new(MaxFactionSizeSlider.Label,
             "The faction's recruitment limit: how many characters and animals your faction may hold (the game: 30). Existing members stay if you lower "
             + "it. Click the number to type an exact value.",
@@ -1719,6 +1781,13 @@ sealed class GamePages(SettingsMenu menu)
             "Off follows the normal dye rules. Per item lets you enable dye on extra player gear with a colour map. "
             + "On dyes it by default. Use the drop under the eye to override the default for everyone who sees the item.",
             Choice: new(() => ["Off", "Per item", "On"], DyeMode, SetDyeMode)));
+        result.Add(new("Debug menu",
+            "Enable the F10 (Ctrl+F10 on macOS) debug menu shortcut for developer tools and world repair. Off by default.",
+            Toggle: new("Debug menu", () => menu.Config.DebugMenu, v =>
+            {
+                menu.Config.DebugMenu = v;
+                menu.DebugMenuChanged?.Invoke(v);
+            }, OnOff: true)));
     }
 
     /// <summary>
@@ -1820,6 +1889,8 @@ sealed class GamePages(SettingsMenu menu)
         (menu.Config.FollowCameraRaise, menu.Config.FollowCameraSide) = (FollowFocus.DefaultRaise, 0);
         (menu.Config.HideHats, menu.Config.HideHatsOfOthers) = (HideHats.Off, false);
         SetDyeMode(0);
+        menu.Config.DebugMenu = false;
+        menu.DebugMenuChanged?.Invoke(false);
     }
 
     /// <summary>
@@ -1832,7 +1903,8 @@ sealed class GamePages(SettingsMenu menu)
             + "loaded.",
             Toggle: new("Splash screens", () => !menu.Config.SplashScreens, v => menu.Config.SplashScreens = !v, Remaster: true)));
         result.Add(new("Mod loading screens",
-            "Faithful shows only the game's loading screen pictures. Meitou also shows the pictures that enabled mods add (Meitou UI).",
+            "Faithful shows only the game's loading screen pictures and replaces tips with the last mod's tips.txt. Meitou also shows mod pictures "
+            + "and merges tips from every enabled mod's tips.txt.",
             Toggle: new("Mod loading screens", () => menu.Config.ModLoadingScreens, v => menu.Config.ModLoadingScreens = v, Remaster: true)));
         result.Add(new("Main menu scene transitions", "Sky flight to/from the main menu (Meitou main menu).",
             Toggle: new("Main menu scene transitions", () => menu.Config.MainMenuTransitions, v => menu.Config.MainMenuTransitions = v)));

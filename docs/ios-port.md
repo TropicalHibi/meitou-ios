@@ -69,14 +69,17 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
   `MEITOU_...=value` is an environment variable, single quotes keep double ones inside (`--exec 'gfx "Grass density x" 1'`), and a line that starts
   with # is left out. It is read when the app starts.
 - A first start writes the settings file with the Potato preset and without Discord (`Start/FirstSettings`); without a file the game takes High.
-- `--phone-fps <n>` in that file is the app's own: at most `n` frames a second. The game's frame limit does nothing on Metal with vsync, which is always
-  on here.
+- `--fps-limit <n>` in that file is the [frame limit](#the-platforms-parts) at the start, 0 for none; the game saves it like one chosen
+  in its settings. The benchmark always runs without one.
 - `--metal-gpu-budget` is a third of the memory iOS lets the app use, at least 1024 MB: the game's default is made for Macs.
 - `Logs/log.txt` gets the time, shader time and memory of each loading step, the frame times with iOS's heat level, a line whenever the memory use
   changed by 128 MB, and the battery's charge and the heat level at the start, the end, every 5 minutes and when the heat changes.
 - `phone-test.ps1` reads the battery's temperature over the cable once a minute: `summary.txt` has each step's first, highest and last one,
   `numbers.txt` all.
 - The screen stays on while the game is in front.
+- An error that ends the game is in `log.txt` as `the game failed`. A catch filter writes it (`Start/GameThread`), before the error releases anything on
+  its way out: in the middle of a frame a Metal encoder is open, and Metal aborts the app when the frame's autorelease pool goes with it.
+  **Observed** in four crash reports of PR #22's build (`MTLReportFailure` under `-[_MTLCommandEncoder dealloc]`), whose logs had no error.
 - .NET on iOS has no `Process.TotalProcessorTime`, console input or process start: they throw `PlatformNotSupportedException` (**Verified** in 11.0.1's
   `Process.iOS.cs` and with the platform analyzer). `GameConsole.CloseLog` reads the console again, so the app takes its log off the console instead
   before the game opens `log.txt` anew (`Start/AppLog`): with both, two writers would write over each other (**Verified** on Linux). Don't set
@@ -128,6 +131,19 @@ PR #22's build, commit 66b268425, with the early collections below, **Observed**
 | Play by hand, two places | 4812 MB, no iOS warning | 7 early ones |
 | Meitou's benchmark at Shark, 109 s | 5047 MB, 15 iOS warnings | 6 early ones; 30 of all stop the game for more than 60 ms, and all together for 8.3 s |
 
+The same build's benchmark with other settings from the environment, 90 s each in this order, **Observed** in one run each. Each run waited for a battery of
+38 °C, but the first began at 31.5 °C. The longest pause includes the benchmark's settling; the frame rate is that of the flight after it.
+
+| Conserve memory, new objects | Flight | Pauses in all, longest | Highest logged | Battery at the end |
+| --- | --- | --- | --- | --- |
+| 5, 16 MB (the app's) | 56 frames a second | 0.7 s, 54 ms | 4752 MB | 38.6 °C |
+| 0, 16 MB | 54 | 1.6 s, 616 ms | 4776 MB | 41.7 °C |
+| 5, 64 MB | 53 | 0.7 s, 117 ms | 4700 MB | 43.1 °C |
+| 0, 64 MB | 49 | 1.3 s, 393 ms | 4842 MB | 43.4 °C |
+
+None of the four had an iOS warning. The run of 109 s above, with the app's settings and the battery at 42.6 to 48.2 °C, had 48 frames a second in the flight,
+and 22 full collections instead of 5.
+
 - `Start/MemoryPressure` asks for a collection beside the running game when iOS gives less than 2048 MB more and the managed heap grew by 256 MB
   since its smallest size. The log's `collecting` lines have the memory and the total time that collections paused the game.
 - **Observed** on Linux with the app's settings, 1300 MB of live objects, 40 MB/s that live for 3 s and 80 MB/s that die at once, 60 s, two runs each:
@@ -163,7 +179,11 @@ the game's entry point. The rules each class follows are in the interfaces' comm
 - **Background:** iOS [refuses GPU work](https://developer.apple.com/documentation/metal/preparing-your-metal-app-to-run-in-the-background) that is not
   scheduled when the app goes to the background. Every command buffer goes through `IMetalDisplay.Commit`, where `BackgroundGate` holds it, from any
   thread, until the app is back; the main thread waits until those sent before are scheduled. Between two frames the gate holds the game thread itself.
-- **Frame rate:** iOS keeps the app at 60 without `CADisableMinimumFrameDurationOnPhone` in `Info.plist`.
+- **Frame rate:** the game's Frame limit, 60 at first and at most 120, is the rate `Display/ScreenLink` asks of the screen, and a frame starts at each
+  of its ticks (`Display/FrameTicks`, `IMetalDisplay.LimitFrames`). An iPhone's ProMotion screen has 120, 80, 60, 48, 40, 30 and less; a limit between two
+  takes the nearer, and one above 120 (Restore defaults asks for 240) becomes 60. Above 60 needs `CADisableMinimumFrameDurationOnPhone` in `Info.plist`, and iOS shows fewer in Low Power Mode or on a hot phone
+  ([Apple](https://developer.apple.com/documentation/quartzcore/optimizing-iphone-and-ipad-apps-to-support-promotion-displays)). `Start/FrameSettings`
+  makes a saved limit outside 30 to 120 the default at each start: the game's own is 150.
 - **Input:** a Bluetooth keyboard and [touch](#touch), which post to the same `PhoneInput`.
 - **Sound:** an Apple audio queue, without OpenAL. The ring switch mutes it. The voice chat microphone is off: it uses OpenAL directly.
 - **Files:** .NET's per-user data folder is the app's Documents, so settings and saves are in `Documents/Meitou`, seen in the Files app and backed up.
@@ -388,3 +408,17 @@ no crash. Locking the phone, turning the camera with two fingers and placing a b
 | Play by hand | the longest frame 0.36 s, just after loading |
 | Meitou's benchmark at Shark, Potato | 41 to 56 frames a second on average in its four parts, battery 48.2 °C, heat Serious |
 | Water, grass, and ten times the grass | drawn |
+
+**Verified** by hand and with `phone-test.ps1` on the same phone (PR #26, commit 4e642df19, on Meitou v0.50.0): "Check all shaders" passed 191 and refused 0,
+all 22 checks pass, no crash. Choosing and scrolling the starts under New game, saving under a new name and loading that save, which PR #22's build could
+crash in, work in three fresh starts. The build window's storage line was not seen: it needs research.
+
+| What | Result |
+| --- | --- |
+| New game in The Hub, and Continue, Potato | 16.68 ms a frame at the end; 4639 and 4255 MB at most |
+| Leaving the app | saved in 0.27 and 0.45 s |
+| Frame limit | all six rates can be chosen; 30 is even; 40 is kept over a restart; 120 stays smooth after the Home Screen |
+| Frame limit at 120, Potato | 8.33 to 8.35 ms a frame for over a minute, heat Nominal; also smooth at 5x speed |
+| Play at 5x speed on the way into Squin, heat Serious | 26.5 ms a frame, with stops of up to 1.3 s; none noticed at 2x in Squin |
+| Meitou's benchmark at Shark, Potato, cool phone | 61.5 frames a second in the flight; battery 30.7 to 38.8 °C; 4777 MB at most, no iOS warning |
+| The same after five other steps | 39.5 frames a second; battery 38.0 to 44.2 °C; 5038 MB at most, 13 iOS warnings |

@@ -279,6 +279,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         _sceneRead = host.LoadScene is { } readScene ? Task.Run(readScene) : null;
         _display = GamePlatform.Current.OpenDisplay(host.WorldOptions.Width, host.WorldOptions.Height, vsync);
         _desktop = _display as IDesktopWindow;
+        _fpsLimit = _display.LimitFrames(_fpsLimit);
 
         _runFullScreen = StartsFullScreen();
         if (_headless) ShowNothing();
@@ -1196,11 +1197,24 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     /// </summary>
     bool HostButton(EngineButton button)
     {
-        if (_hud is null || host.Input.ClickButton(button) || host.DevConsoleHost.ConsoleOpen || _settings?.Modal == true) return false;
-        if (host.Sandbox.SandboxPicker is { Open: true }) return false;
+        if (_hud is null || host.Input.ClickButton(button)) return false;
 
         var held = InputBindings.Modifiers(Ctrl(), _shiftDown, Alt());
-        if (host.Session.Bindings.Matches(InputAction.ToggleDebugMenu, button, held))
+        if (host.DevConsoleHost.ConsoleOpen)
+        {
+            if (!host.DevConsoleHost.IsConsoleToggle(button, held)) return false;
+
+            host.DevConsoleHost.ToggleConsole();
+            return true;
+        }
+        if (_settings?.Modal == true || host.Sandbox.SandboxPicker is { Open: true }) return false;
+
+        if (host.DevConsoleHost.IsConsoleToggle(button, held))
+        {
+            host.DevConsoleHost.ToggleConsole();
+            return true;
+        }
+        if (host.Config.DebugMenu && host.Session.Bindings.Matches(InputAction.ToggleDebugMenu, button, held))
         {
             host.DebugMenu.ToggleMenu();
             return true;
@@ -1298,7 +1312,9 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             FixFloaterRange = host.Config.FixFloaterRange,
             FixReplaceTargetWindow = host.Config.FixReplaceTargetWindow,
             FeedbackButtonInPlay = host.Config.FeedbackButton,
+            FeedbackCheckActivity = host.Config.FeedbackCheckActivity,
             PlayerTagRange = host.Config.PlayerTagRange,
+            ShowFactionTag = host.Config.ShowFactionTag,
             ItemComparison = host.Config.ItemComparison,
             ItemComparisonDeltas = host.Config.ItemComparisonDeltas,
             ShowWorldRoads = host.Config.ShowWorldRoads,
@@ -1435,7 +1451,9 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         {
             host.Loader.Screen = LoadingScreen.Create(_overlay, host.Assets.Find, host.Install.DataDirectory,
                 (host.GameOptions.UiMode ?? host.Config.UiMode) == Meitou.Data.Ui.UiMode.Faithful, host.Loader.Pictures,
-                host.Config.ShowsLoadingPicture);
+                host.Config.ShowsLoadingPicture, Meitou.Data.LoadOrder.FromInstall(host.Install).Entries, host.Assets.Configured,
+                () => host.Config.ModLoadingScreens);
+            host.Loader.Screen.SetMultiplayerSlides(host.Replica?.Latest?.Current);
         }
         catch (Exception e)
         {
@@ -1518,6 +1536,12 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     HashSet<string>? _runOnly;
 
     /// <summary>
+    /// Whether this run uses a preset for this run alone (<c>--low-end</c>, <c>--benchmark-baseline</c>, <c>--benchmark</c>), so saved graphics
+    /// values and the saved preset are neither applied nor overwritten.
+    /// </summary>
+    bool SkipSavedGraphics => host.GameOptions.LowEnd || host.GameOptions.BenchmarkBaseline || host.GameOptions.Benchmark is not null;
+
+    /// <summary>
     /// The keys this run neither reads from nor writes to meitou.user.json (<see cref="RunOnlySettings.Keys"/>), made the first time they are asked.
     /// </summary>
     HashSet<string> RunOnly => _runOnly ??= RunOnlySettings.Keys(LiveSwitches);
@@ -1530,7 +1554,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         QualityTiers.MetalTiers = true;   // the presets' Metal rows (QualityTiers.AllPresetToggles)
         _settingsValues = CreateMetalSettings();
         _settings = new SettingsMenu(hud, _settingsValues, host.Session.Bindings, SaveSettings,
-            new Slider("Frame limit", 0, 360, () => _fpsLimit, v => _fpsLimit = (int)MathF.Round(v), "0",
+            new Slider("Frame limit", 0, 360, () => _fpsLimit, v => _fpsLimit = _display.LimitFrames((int)MathF.Round(v)), "0",
                 Text: v => v <= 0 ? "Unlimited" : $"{v:0} fps"), host.Config)
         {
             UpscalerStatus = _upscaling.UpscalerStatusText,
@@ -1555,10 +1579,8 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             SettingsMenu.MetalUiResolutionSlider,
         };
         var args = Environment.GetCommandLineArgs();
-        bool KeepSlider(string label) =>
-            RunOnly.Contains(label) || metalDisplayKeys.Contains(label) || GameLoop.TextureQualityOverridden(label, args);
-        bool skipSaved = host.GameOptions.LowEnd || host.GameOptions.BenchmarkBaseline || host.GameOptions.Benchmark is not null;
-        if (!skipSaved)
+        bool KeepSlider(string label) => RunOnly.Contains(label) || metalDisplayKeys.Contains(label);
+        if (!SkipSavedGraphics)
         {
             foreach (var slider in settingsValues.Sliders)
                 if (!KeepSlider(slider.Label) && !WorldFrame.ChoiceSliders.Contains(slider.Label)
@@ -1899,7 +1921,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             host.Config.UiMode = _hud.UiMode;   // --low-end's Faithful UI is for the run
         host.Config.Bindings = host.Session.Bindings.ToDictionary();
         host.Config.ModBindings = host.Session.Bindings.ModChanges(host.Config.ModBindings);
-        if (_settingsValues is not null)
+        if (_settingsValues is not null && !SkipSavedGraphics)
         {
             foreach (var slider in _settingsValues.Sliders)
             {
@@ -1913,7 +1935,9 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             foreach (var toggle in _settingsValues.Toggles)
                 if (!RunOnly.Contains(SettingsMenu.SwitchKeyPrefix + toggle.Label))
                     host.Config.Graphics[SettingsMenu.SwitchKeyPrefix + toggle.Label] = toggle.Get() ? 1 : 0;
-            if (!RunOnlySettings.SetsSwitches(LiveSwitches)) _settings?.Tiers.SavePreset();   // switches set for the run would read as another preset
+
+            // Values or switches set for the run would read as another preset.
+            if (!RunOnlySettings.LeavesPresetAlone(LiveSwitches, RunOnly)) _settings?.Tiers.SavePreset();
         }
         host.Config.Save();
     }
@@ -2079,6 +2103,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         if (host.Transitions.Covered)
         {
             if (key is SilkKey.Escape or SilkKey.Space) host.Transitions.SkyArrival?.Skip();
+            if (key is SilkKey.Left or SilkKey.Right) host.Loader.Screen?.StepSlide(key == SilkKey.Right ? 1 : -1);
             return;
         }
         // Command is the Mac's editing modifier: in a text field it is Ctrl to everything below, and elsewhere its chords are the system's.
@@ -2119,20 +2144,17 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     }
 
     /// <summary>
-    /// Insert or Ctrl+` opens the dev console, which then takes every key (the settings dialog's, the animation list's and the debug menu's too)
-    /// until it closes (true: taken).
+    /// While the dev console is open it takes every key (except its own toggle binding, which closes it; true: taken).
     /// </summary>
     bool ConsoleKey(SilkKey key, bool ctrl)
     {
-        if (_hud is null) return false;
-        if (DevConsoleHost.IsConsoleToggle(key, ctrl))
-        {
-            host.DevConsoleHost.ToggleConsole();
-            return true;
-        }
+        if (_hud is null || !host.DevConsoleHost.ConsoleOpen) return false;
 
-        if (!host.DevConsoleHost.ConsoleOpen) return false;
-        host.DevConsoleHost.ConsoleKey(key, ctrl, () => _input.Clipboard);
+        var held = InputBindings.Modifiers(Ctrl(), _shiftDown, Alt());
+        if (KeyMap.Map(key) is { } mapped && host.DevConsoleHost.IsConsoleToggle(mapped, held))
+            host.DevConsoleHost.ToggleConsole();
+        else
+            host.DevConsoleHost.ConsoleKey(key, ctrl, () => _input.Clipboard);
         return true;
     }
 
@@ -2163,6 +2185,12 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             if (ModalKeyOf(key) is { } pickerKey) host.Sandbox.SandboxPicker.KeyDown(pickerKey);
             return true;
         }
+        if (_hud is not null && KeyMap.Map(key) is { } consoleKey
+            && host.DevConsoleHost.IsConsoleToggle(consoleKey, InputBindings.Modifiers(Ctrl(), _shiftDown, Alt())))
+        {
+            host.DevConsoleHost.ToggleConsole();
+            return true;
+        }
         if (_hud is not null && DebugToggle(key))
         {
             host.DebugMenu.ToggleMenu();
@@ -2179,7 +2207,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         if (ToolMenuKey(key)) return true;
         // Photo mode takes the settings keys as it takes every other (they open the window again once it is left).
         if (_photo is { Active: true }) return false;
-        if (key == SilkKey.F10 && _settings is not null)
+        if (key == SilkKey.F10 && !ctrl && _settings is not null)
         {
             _settings.Toggle();
             return true;
@@ -2604,12 +2632,12 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     bool Alt() => Held(SilkKey.AltLeft, SilkKey.AltRight);
 
     /// <summary>
-    /// Metal keeps F10 for its settings; the shared debug menu is on Ctrl+F10 (or another binding, except F10).
+    /// Metal keeps F10 for its settings; the shared debug menu is on Ctrl+F10 (or another binding, except F10) when enabled in Advanced settings.
     /// </summary>
-    bool DebugToggle(SilkKey key) => key == SilkKey.F10
+    bool DebugToggle(SilkKey key) => host.Config.DebugMenu && (key == SilkKey.F10
         ? Ctrl()
         : KeyMap.Map(key) is { } mapped && mapped != EngineKey.F10 &&
-          host.Session.Bindings.Matches(InputAction.ToggleDebugMenu, mapped, InputBindings.Modifiers(Ctrl(), _shiftDown, Alt()));
+          host.Session.Bindings.Matches(InputAction.ToggleDebugMenu, mapped, InputBindings.Modifiers(Ctrl(), _shiftDown, Alt())));
 
     #endregion
 
