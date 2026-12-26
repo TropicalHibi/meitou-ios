@@ -15,6 +15,7 @@ This is an early test version of Meitou for the iPhone, based on Meitou v0.52.0.
 ## Doesn't work
 
 - **Multiplayer and voice chat.** Neither is supported yet. An iPhone can't host a game, and joining one was never tried.
+- **Some Display settings do nothing:** Frame generation and the HDR settings have no effect, and Use Metal upscaling turns itself off again.
 - **Web links in the menus** do nothing. Only the Feedback button opens Safari, with a report for this project.
 
 ## Never tried
@@ -26,7 +27,7 @@ These may work or not. If you try one, tell us how it went.
 - **Languages other than English.** The game uses the language set in the copy of Kenshi you put on the phone.
 - **Long sessions and large bases.** The longest measured session was 12 minutes. Battery use has not been measured.
 - **Saves from your PC.**
-- **Higher graphics presets.**
+- **Higher graphics presets, and any Render resolution but the default**, which is half the screen's.
 
 ## Protect your saves
 
