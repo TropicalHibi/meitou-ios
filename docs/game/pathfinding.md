@@ -280,12 +280,14 @@ Every move of the nav agent, the animation-driven one (root motion, mode 3) incl
   for a body already touching it (**Verified**, decompile `FUN_1401445d0`: the end-point test is nested in the closing test). **Observed** (#2151, headless probe, Stack's Storm House `19.29:16-Newwworld-INGAME`, four player characters ordered up and down its stair):
   tested by the nearest point instead, a walker pushed by one coming up onto a bend of the stair's side edge at -55451,1199,-12582 touched both edges there; its step
   down closed on the one, its slide along that one closed on the bend's corner of the other, every step came out zero and it stood on the stair for good; with the rule it walks on.
-- <a id="walking-through-walls"></a>Meitou path walking (`MovementSystem.CrossesWall`, `OffTheWall`): a walker's step that crosses one of those walls (swept with a circle of
+- <a id="walking-through-walls"></a>Meitou path walking and combat footwork (`MovementSystem.CrossesWall`, `OffTheWall`, `SteerOffTheWall`): a step that crosses one of those walls (swept with a circle of
   `CutClearance` 0.05, engine choice: at the agent's radius Meitou's paths, which run nearer the walls than that, left 21 of 58 squad orders short) keeps to its side as the
-  original's agent does: a step pushed through it is the walker's own step alone, and a walker whose own step crosses a wall that its path's current leg (from
-  `CharacterCold.PathStart` or the point before, the `LegReach` 4 beside the walker) does not slides along it, or stands and asks for its path again where the slide gains
-  nothing toward the point. A leg that crosses the wall too (the walls within `SnapRange` take in the ground beside a stair) keeps the step as before, and so does a
-  fighter's footwork (the edge band below, engine choices). **Observed** (#1602; zone 33.29, the Metal
+  original's agent does: a path walker pushed through a wall takes its own step alone, and when its own step crosses a wall that its path's current leg (from
+  `CharacterCold.PathStart` or the point before, the `LegReach` 4 beside the walker) does not, it slides along it or stands and asks for its path again where the slide gains
+  nothing toward the point. A leg that crosses the wall too (the walls within `SnapRange` take in the ground beside a stair) keeps the step as before. A steering fighter keeps
+  the step only when it walks across a connected surface (`IsOnSurface` and `LineOfSight`, e.g. a stair over a lower ground edge); otherwise it slides along the wall (falling
+  back to its unpushed step if pinned dead-on) or holds, so footwork and separation cannot push fighters through thin walls, closed doors, or into the edge band behind a wall
+  where subsequent steps and root motion no longer see the wall. **Observed** (#1602; zone 33.29, the Metal
   Wallhouses west of Black Desert City, whose thin walls have the floor inside and the ground outside 1 to 2 apart in both meshes, e.g. 581.5 outside and 583.7 inside at
   7935,-13389 by Wallhouse `1395-Newwworld-INGAME`; headless, a new game's save there): in eight fights of 8 Dust Bandits a side against the walls and stairs (four spots, two seeds,
   3,000 ticks each), characters knocked or pushed off their path's leg, onto a floor beside it, walked straight at the next point through the wall onto ground 117 to 267
@@ -307,9 +309,9 @@ Every move of the nav agent, the animation-driven one (root motion, mode 3) incl
 
 **Observed/engine choice:** the original's Y is the height it stands at, in water the seabed; Meitou keeps a character on the navmesh's flat water surface (Y about 100), so the depth is read from
 what it stands on while Y is within 2 of the water level (a deck above that is dry): a walkable collision surface within 5 under it (`WaterBed`; a building floor under the water level, Observed 97.7 at the Lost Armory, #345, wades in state 1 as the original's stand height gives), else the terrain, and size is taken as 1. Only the drawn height follows the original's idea (`World.DrawnPosition`,
-`Speed.WadingHeight`): the seabed, and for a swimmer never below 100 - 15g = 85, exactly where the deep state begins, so wading and swimming join without a jump. A carried body is lowered by its carrier's drop. **Observed** (`male_skeleton`): the swim clips' `Bip01` sits
-about 12 above the origin (`swim2` +2 over the 9.99 binding height), so a swimmer whose origin is on the surface floats; at 85 its pelvis is about 3 under the surface. A deck within 2 of the water level counts as shallow water, as the original's stand height would.
-**Unknown:** what `+0x2f8` (nonzero returns 0) and `+0x3d4` (carried) of the character are exactly; swim offset (`+0x68`) use; the HUD/AI `me swim` gating
+`Speed.WadingHeight`): the seabed, and for a swimmer never below 100 - 15g = 85, exactly where the deep state begins, so wading and swimming join without a jump. A carried body is lowered by its carrier's drop.
+**Swimming node height** (**Verified**, decompile and RTTI on Kenshi 1.0.68): `AnimationClassHuman` slot `0x38` (`FUN_1405b5590`) overrides the body node's Y (replacing `GroundOffset` and `FeetLift`) whenever the character is not in a bed or cage (`+0x2f8 == 0`) and is in deep water (state 3): starting from the seabed (`+0x698`), for a visible character of a swimming race with `Bip01 Head` it computes `floatY = 100 - headY` (the bone's derived Y), blends `(1 - w) * seabed + w * floatY` by the summed weight `w` of category 4 layers on the upper manager (`FUN_1405b29e0`), and clamps `y >= floatY` so `Bip01 Head` never drops under 100 (then lerps toward `y` while ragdolled). `AnimationClassAnimal` slot `0x38` (`FUN_1405b57d0`) runs for water state >= 2, sums ancestor local X positions to `Bip01 Head` times node scale Y, and raises `y` so that plus `y` is at least `100 +` race `swim offset` (`+0x68`). **Verified** (`male_skeleton` / `female_skeleton` `swim`, `swim2`, `swim idle`, `swim carry`, `swim carry left`): at movement scale 1.5, the standing ground offset and scaled clip root pushed `Bip01 Head` to 104.8-108.7 (above 100); `FUN_1405b5590` keeps `Bip01 Head` at 100.0 regardless of height, leg length or footwear lift. Meitou: `CharacterFeed.SwimOf`, `CharacterInstance.Swim`, `CharacterRenderer.ApplySwimHeight` (with the drawn wave surface in place of flat 100). A deck within 2 of the water level counts as shallow water, as the original's stand height would.
+**Unknown:** what `+0x2f8` (nonzero returns 0) and `+0x3d4` (carried) of the character are exactly; the HUD/AI `me swim` gating
 ([ai-tasks.md](ai-tasks.md)) and animals' swimming.
 
 Disabled legs,
@@ -1526,6 +1528,7 @@ above the mesh, over the finished picture and fainter where the scene hides it. 
 yellow; roads amber ribbons with gold centrelines (plus red clearance strips when `noRoadBuilding` is active). Original: polygons magenta, ends orange, edges joined to the next tile violet. Rebuilt on a worker when the world or view changes.
 **Observed** (Hub, zone 20.32): the original's polygons are large and simplified, building footprints are holes (interiors separate), and rock and cliff
 cuts follow the blocky 36-unit terrain grid (generator inputs, terrain). The original has no such view (`rebuild_navmesh` Ctrl+Shift+F11 only rebuilds).
+Each step is named on screen. Meitou has no rebuild key and takes Ctrl+Shift+F11 without doing anything, so that the habit does not open the view (on macOS it still does).
 
 F11's `[ ] paths` checkbox (`DebugOverlays`) draws, over everything and still with F11 closed, the path of each selected or inspected character
 (`CharacterSnapshot.Path`, from its feet): navmesh legs green, the provisional long-range part (`PathExact`) orange, the next waypoint white, the end red.

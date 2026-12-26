@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Meitou.Game.DevTools;
 using Meitou.Game.Scenarios;
 using Meitou.Join;
@@ -22,6 +23,12 @@ sealed class GameOptions
     /// Prevent hostile campaigns against offline factions.
     /// </summary>
     public bool NoOfflineRaids { get; set; }
+
+    /// <summary>
+    /// Prevent NPCs from breaking into offline factions' buildings, gates or walls (<c>--no-offline-break-ins</c>, default on;
+    /// <see cref="Simulation.ServerScaling.NoOfflineBreakIns"/>).
+    /// </summary>
+    public bool NoOfflineBreakIns { get; set; } = Simulation.ServerScaling.Default.NoOfflineBreakIns;
 
     /// <summary>
     /// Spawn hostile raids outside the target player outpost after the countdown. Null uses the mode of the running world.
@@ -170,7 +177,7 @@ sealed class GameOptions
 
     /// <summary>
     /// Daily percentage upkeep charged per in-game day on player-owned NPC-town real estate (<c>--town-property-upkeep</c>, with <c>--server</c>;
-    /// default 1, 0 disables).
+    /// default 2, 0 disables).
     /// </summary>
     public float TownPropertyUpkeep { get; set; } = Simulation.ServerScaling.Default.TownPropertyUpkeepPercent;
 
@@ -178,6 +185,26 @@ sealed class GameOptions
     /// Daily cats per tier, or null to follow the server mode.
     /// </summary>
     public Simulation.OutpostPrices? OutpostUpkeep { get; set; }
+
+    /// <summary>
+    /// Charge property and outpost upkeep at midnight even when the faction has no online member (<c>--offline-upkeep</c>).
+    /// </summary>
+    public bool OfflineUpkeep { get; set; }
+
+    /// <summary>
+    /// Skip recurring house lease and inn rental charges when the tenant has no online member (<c>--no-offline-rent</c>).
+    /// </summary>
+    public bool NoOfflineRent { get; set; }
+
+    /// <summary>
+    /// Game hours an overdue house lease or inn rental rent is retried before ending (<c>--rent-grace-hours</c>); null: the default (24).
+    /// </summary>
+    public float? RentGraceHours { get; set; }
+
+    /// <summary>
+    /// Bill property upkeep, outpost upkeep, house leases and inn rentals per real UTC day instead of per in-game day (<c>--real-day-billing</c>).
+    /// </summary>
+    public bool RealDayBilling { get; set; }
 
     /// <summary>
     /// Share of the NPC town's house price paid to sellers, in percent.
@@ -246,6 +273,12 @@ sealed class GameOptions
     /// (<c>--bar-recruit-respawn</c>, with <c>--server</c>; <see cref="Simulation.ServerScaling.BarRecruitRespawnHours"/>); 0: never.
     /// </summary>
     public float BarRecruitRespawn { get; set; } = Simulation.ServerScaling.Default.BarRecruitRespawnHours;
+
+    /// <summary>
+    /// Unhired generic bar recruits in living non-player towns despawn after this many game hours to free their slot
+    /// (<c>--bar-recruit-despawn</c>, with <c>--server</c>; <see cref="Simulation.ServerScaling.BarRecruitDespawnHours"/>); 0: never.
+    /// </summary>
+    public float BarRecruitDespawn { get; set; } = Simulation.ServerScaling.Default.BarRecruitDespawnHours;
 
     /// <summary>
     /// An NPC whose worn gear a player took gets new gear in the emptied slots after this many game hours
@@ -385,9 +418,9 @@ sealed class GameOptions
 
     /// <summary>
     /// The most houses one human faction may own or rent in one town (<c>--max-houses-per-town</c>, with <c>--server</c>;
-    /// <see cref="Simulation.ServerScaling.MaxHousesPerTown"/>); 0: no cap.
+    /// <see cref="Simulation.ServerScaling.MaxHousesPerTown"/>); default 1, 0: no cap.
     /// </summary>
-    public int MaxHousesPerTown { get; set; }
+    public int MaxHousesPerTown { get; set; } = Simulation.ServerScaling.DefaultMaxHousesPerTown;
 
     /// <summary>
     /// Characters each player in a faction adds to its character cap in Clans mode (<c>--characters-per-player</c>, with <c>--server</c>;
@@ -901,10 +934,9 @@ sealed class GameOptions
     /// </summary>
     public bool NoPrecompile;
     /// <summary>
-    /// The renderer for the whole frame: <c>vulkan</c> (the default) or <c>metal</c> (macOS: the scene, HUD and faithful panels, the port's current
-    /// slice).
+    /// The renderer for the whole frame: <c>vulkan</c> or <c>metal</c> (macOS only); <see cref="DefaultRenderer"/> unless <c>--renderer</c> names one.
     /// </summary>
-    public string Renderer = "vulkan";
+    public string Renderer = DefaultRenderer();
     /// <summary>
     /// <c>--metal-gpu-budget &lt;MB&gt;</c>: the Metal memory guard's ceiling for this run, over <c>MEITOU_METAL_GPU_BUDGET_MB</c> (the launcher's
     /// setting); null: that, else the default.
@@ -935,6 +967,17 @@ sealed class GameOptions
     /// </summary>
     public string? SceneTown;
 
+    /// <summary>
+    /// Metal in the Mac's ARM build, which then needs nothing installed; Vulkan in every other, the Mac's Intel build included.
+    /// </summary>
+    static string DefaultRenderer()
+    {
+#if MEITOU_METAL
+        if (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64) return "metal";
+#endif
+        return "vulkan";
+    }
+
     #endregion
 
     #region Command line
@@ -959,6 +1002,7 @@ sealed class GameOptions
           --local-raid-spawns [on|off]  Spawn raids outside player outposts after the countdown (default on in clans only).
           --raid-scaling <outposts|tier|off>  Clans: scale raid size by outpost count (default), by target tier or leave it unchanged.
           --no-offline-raids         Prevent hostile campaigns against offline factions.
+          --no-offline-break-ins [on|off]  Clans: stop NPCs breaking into offline clans' bases (default on).
           --no-offline-war           with --server: prevent declaring war on offline human factions
           --offline-cages-open       with --server: an offline clan's locked cages, poles and peelers do not hold other clans' player characters
           --no-camera-leash          Let clients' cameras leave their squads (by default only admins' may).
@@ -984,8 +1028,12 @@ sealed class GameOptions
           --market-order-expiry <d>  with --server: expire inactive player shop buy orders after d real days, 0-3650 (default 0: off, proposed 7)
           --hide-unfunded-buy-orders with --server: hide unfunded buy orders and cap advertised counts to affordable units
           --suspend-abandoned-shops  with --server: suspend shops of inactive or dissolved factions using --abandoned-house-reclaim days
-          --outpost-upkeep <a,b,c,d> with --server: daily cats per outpost tier 0-3 (Clans default 100,200,400,800, otherwise 0)
-          --town-property-upkeep <pct> with --server: daily % upkeep on player-owned NPC-town real estate, 0-100 (default 1, 0 disables)
+          --outpost-upkeep <a,b,c,d> with --server: daily cats per outpost tier 0-3 (Clans default 250,500,1000,2000, otherwise 0)
+          --town-property-upkeep <pct> with --server: daily % upkeep on player-owned NPC-town real estate, 0-100 (default 2, 0 disables)
+          --offline-upkeep           with --server: charge property and outpost upkeep even when the faction is offline
+          --no-offline-rent          with --server: skip recurring house and inn rent while the tenant is offline
+          --rent-grace-hours <hours> with --server: game hours an overdue rent is retried before ending, 0-2400 (default 24, 0 immediate)
+          --real-day-billing         with --server: bill property upkeep, outpost upkeep and player rent per real UTC day instead of per game day
           --town-house-buyback <pct> with --server: NPC town buyback percentage of house price, 0-100 (default 75, 0 disables)
           --per-player-vendor-cats   with --server: each player faction trades with its own share of a trader's purse (docs/simulation.md)
           --boss-attack-slots <n>   with --server: simultaneous melee attackers per NPC boss, 1-5 (default 1)
@@ -1007,7 +1055,7 @@ sealed class GameOptions
           --no-landlords             with --server: no selling houses of outposts on their own, no eminent domain, no renting (docs/simulation.md)
           --no-road-building         with --server: blocks placing or moving exterior buildings within 25 m of a road (docs/replication.md)
           --no-meitou-chat-highlight with --listen: do not highlight chat names of players carrying a Meitou weapon in yellow (default: on)
-          --max-houses-per-town <n>  with --server: the most houses one clan may own or rent in one town, 0-1000 (default 0: no cap)
+          --max-houses-per-town <n>  with --server: the most houses one clan may own or rent in one town, 0-1000 (default 1, 0: no cap)
           --characters-per-player <n> with --server: characters per player in a faction in Clans mode, 1-2048 (default 10)
           --coop-faction-size <n>    with --server: total character limit of the shared faction in Co-op mode, 1-2048 (default 30)
           --coop-squad-size <n>      with --server: maximum members in one squad in Co-op mode, 1-2048 (default 20)
@@ -1114,7 +1162,7 @@ sealed class GameOptions
           --screenshot-out <png>     where --screenshot-after saves (default ./meitou-shot.png)
           --load <save folder>       start in a save, Meitou's or the original game's (%LOCALAPPDATA%\kenshi\save\<name>), loaded as the game menu's Load does; works with --screenshot
           --continue                 start in the newest save of Meitou's and the original game's save folders, as --load would
-          --renderer <vulkan|metal>  the renderer for the whole frame: vulkan (the default) or metal (macOS: the scene, HUD and faithful panels, the port's current slice)
+          --renderer <vulkan|metal>  the renderer for the whole frame: metal (macOS only, the default on Apple silicon) or vulkan (the default elsewhere)
           --yaw/--pitch/--distance   start view: heading, pitch above the horizon and boom (Kenshi: 30 degrees, boom 150; clamped to 10..2000)
           world options as meitou-viewer --world: --at, --zone, --town, --radius, --time, --screenshot, --size, --no-foliage, ...
         Keys: W/A/S/D or arrows move (or the pointer at a screen edge), Q/E rotate, Comma/Period tilt, wheel or Home/End zoom, PageUp/PageDown floor up/down (lens in the free camera), middle drag or Ctrl orbit, left click or drag selects, right click moves (shift queues), 1..9, 0 / ` select, [ / ] previous / next squad member, R stops,
@@ -1378,6 +1426,9 @@ sealed class GameOptions
             case "--no-offline-raids":
                 g.NoOfflineRaids = true;
                 break;
+            case "--no-offline-break-ins":
+                g.NoOfflineBreakIns = !HasOptionalValue(args, i) || ParseOnOff(Next(), a);
+                break;
             case "--no-offline-war":
                 g.NoOfflineWar = true;
                 break;
@@ -1462,6 +1513,18 @@ sealed class GameOptions
             case "--town-property-upkeep":
                 g.TownPropertyUpkeep = ParseTaxPercent(Next(), a);
                 break;
+            case "--offline-upkeep":
+                g.OfflineUpkeep = true;
+                break;
+            case "--no-offline-rent":
+                g.NoOfflineRent = true;
+                break;
+            case "--rent-grace-hours":
+                g.RentGraceHours = ParseRespawnHours(Next(), a);
+                break;
+            case "--real-day-billing":
+                g.RealDayBilling = true;
+                break;
             case "--town-house-buyback":
                 g.TownHouseBuyback = ParseTaxPercent(Next(), a);
                 break;
@@ -1501,6 +1564,9 @@ sealed class GameOptions
                 break;
             case "--bar-recruit-respawn":
                 g.BarRecruitRespawn = ParseRespawnHours(Next(), a);
+                break;
+            case "--bar-recruit-despawn":
+                g.BarRecruitDespawn = ParseRespawnHours(Next(), a);
                 break;
             case "--npc-redress":
                 g.NpcRedress = ParseRespawnHours(Next(), a);
@@ -1914,6 +1980,7 @@ sealed class GameOptions
         {
             FreezeOffline = FreezeOffline,
             NoOfflineRaids = NoOfflineRaids,
+            NoOfflineBreakIns = NoOfflineBreakIns,
             LocalRaidSpawnsOverride = LocalRaidSpawns,
             RaidScaling = RaidScaling,
             NoOfflineWar = NoOfflineWar,
@@ -1936,6 +2003,10 @@ sealed class GameOptions
             SuspendAbandonedShops = SuspendAbandonedShops,
             TownPropertyUpkeepPercent = TownPropertyUpkeep,
             OutpostUpkeep = OutpostUpkeep,
+            OfflineUpkeep = OfflineUpkeep,
+            NoOfflineRent = NoOfflineRent,
+            RentGraceHours = RentGraceHours ?? defaults.RentGraceHours,
+            RealDayBilling = RealDayBilling,
             TownHouseBuybackPercent = TownHouseBuyback,
             PerPlayerVendorCats = PerPlayerVendorCats,
             BossAttackSlots = BossAttackSlots,
@@ -1945,6 +2016,7 @@ sealed class GameOptions
             LootRespawnHours = LootRespawn,
             UniqueRespawnHours = UniqueRespawn,
             BarRecruitRespawnHours = BarRecruitRespawn,
+            BarRecruitDespawnHours = BarRecruitDespawn,
             NpcRedressHours = NpcRedress,
             BossRegearHours = BossRegear,
             TownGuardRespawnHours = TownGuardRespawn,

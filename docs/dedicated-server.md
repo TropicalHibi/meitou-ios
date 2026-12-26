@@ -53,7 +53,8 @@ address is public while it is listed; `docker stop` leaves it listed for up to 3
 `src/Meitou.Game/Host/ListenFailure.cs`.
 
 Every 10 seconds the hub writes two lines. The `hub` line holds the clients, the bytes sent, the capture, encode, fan-out and pump times, the
-sends and frames, the routes, and ends with `world tick <ms> ms`, the smoothed tick time. The `tickprof` line follows it: the world's tick profile
+sends and frames, the routes, the players' chat since the start (`chat <lines> lines <characters> characters`, [Server load](#web-administration)),
+and ends with `world tick <ms> ms`, the smoothed tick time. The `tickprof` line follows it: the world's tick profile
 (`TickProfile`, kept on while the hub runs) summed since the last one, as ms a tick by phase, by system, by system in the slow world phase and by
 part (marks inside a system's time and the parallel phases' `cpu` and `slow`), each list biggest first, entries under 0.01 ms a tick left out.
 There is no `tickprof` line when no tick ran, as on a server paused while empty. Measuring costs a few clock reads per system and phase a tick
@@ -96,14 +97,15 @@ three ticks, about 10 updates per second near 15 TPS and 8 at 12 TPS. A lower `s
 or pass `--adaptive-send-rate off` to use only the usual send deadlines. This leaves simulation speed and pause controls unchanged.
 
 Keys: `listen`, `listenBind`, `transport`, `playerMode`, `maxPlayers`, `public`, `serverName`, `publicPort`, `pauseWhenEmpty`, `adminPauseKey`, `releaseNormalSpeed`, `slowshift`, `sendRate`, `adaptiveSendRate`, `motd`, `freezeOffline`,
-`allowNonLatinNames`, `noOfflineRaids`, `localRaidSpawns`, `raidScaling`, `noOfflineWar`, `offlineCagesOpen`, `forceCameraLeash`, `noCameraLeash`, `freeBuildingMoves`, `localHiddenSlots`, `sharedHiddenSlots`, `dyeAllGear`, `mutualWar`, `pvpZone`, `learnInPlace`,
+`allowNonLatinNames`, `noOfflineRaids`, `noOfflineBreakIns`, `localRaidSpawns`, `raidScaling`, `noOfflineWar`, `offlineCagesOpen`, `forceCameraLeash`, `noCameraLeash`, `freeBuildingMoves`, `localHiddenSlots`, `sharedHiddenSlots`, `dyeAllGear`, `mutualWar`, `pvpZone`, `learnInPlace`,
 `interactionTime`, `navPrebake`, `navPrebakeRadius`, `ragdollProxy`, `animationProxy`, `simThreads`, `pinCores`, `hugePages`, `vendorRespawn`, `dailyRestock`,
 `dailyNpcWages`, `npcShoppingAllowance`, `npcConsumePurchases`, `npcPriceCeiling` ([NPC shopping](simulation.md#npc-shopping)),
 `marketOrderExpiry`, `hideUnfundedBuyOrders`, `suspendAbandonedShops` ([player market cleanup](simulation.md#player-market-cleanup)),
-`outpostUpkeep` (a string of four daily prices in tier order, e.g. `"100,200,400,800"`, or `0` to disable),
-`townPropertyUpkeep`, `townHouseBuyback` ([property upkeep and house returns](simulation.md#property-upkeep)),
+`outpostUpkeep` (a string of four daily prices in tier order, e.g. `"250,500,1000,2000"`, or `0` to disable),
+`townPropertyUpkeep`, `offlineUpkeep`, `townHouseBuyback` ([property upkeep and house returns](simulation.md#property-upkeep)),
+`noOfflineRent`, `rentGraceHours`, `realDayBilling` ([renting](simulation.md#renting)),
 `perPlayerVendorCats`, `bossAttackSlots`, `bossRespawn`, `bossLeash`, `bossGuards`, `bossGuardRespawn`,
-`nestRespawn`, [`relocateNests`](simulation.md#nest-respawn-meitou-only), `lootRespawn`, `uniqueRespawn`, `barRecruitRespawn`, `npcRedress`, `bossRegear`,
+`nestRespawn`, [`relocateNests`](simulation.md#nest-respawn-meitou-only), `lootRespawn`, `uniqueRespawn`, `barRecruitRespawn`, `barRecruitDespawn`, `npcRedress`, `bossRegear`,
 `townGuardRespawn`, `policeRespawn`, `civilianRespawn`, `npcProsthetics`, `npcReturnHome`, `prisonerDecay`, `freeOrphanedSlaves` ([town recovery](simulation.md#town-recovery)),
 `npcGateRepair`, `npcDoorRepair`, `npcBuildingRepair`, `npcTurretRepair`, `abandonedHouseReclaim`, `abandonedBuildingDismantle`, `removeEmptyOutposts` ([infrastructure maintenance](simulation.md#infrastructure-maintenance)), `reclaimNotice`, `noLandlords`, `noRoadBuilding`, `noMeitouChatHighlight`, `blueprintRecovery`, `noTakeovers`, `npcRelationsChange`, `noBossAssassination`, `noPlayerShops`,
 `noFeedbackSaves`, `playerQuicksaves`, `playerChatChannels`, `globalChatOptOut`, `maxHousesPerTown`, `chatLocalRadius`, `noVoice`, `voiceRadius`, `charactersPerPlayer`, `coopFactionSize`, `coopSquadSize`, `coopMaxSquads`, `maxCoalitionFactions`, `bossLootClaimSeconds`, `noSparring`, `sparringXp`, `warOpenReinforcements`, `adminPort`, `adminBind`, `adminPassword`, `rconPort`, `rconBind`, `rconPassword`, `hostToken`, `pluginsDir` ([launch options](launch-options.md)).
@@ -142,7 +144,10 @@ Keep the default loopback binding and use an SSH tunnel for remote access. In Do
 with `-p 127.0.0.1:8080:8080` on a trusted container network. Framework-dependent builds require the ASP.NET Core 11 runtime.
 
 The dashboard has seven tabs (Overview, Economy, Map, Chat, Players, History and Server). Use the arrow keys on a tab to switch views.
-Server holds saves and the console. The address remembers the active tab.
+The dashboard starts in the first browser language the client supports, falling back to English. The language menu remembers
+your choice in this browser and reloads the current tab. It does not change the server language, chat text or console commands.
+Server holds saves and the console. Save archives can be downloaded (`GET /api/saves/download?name=<slot>`) or uploaded as `.zip` files
+(`POST /api/saves/upload?name=<slot>[&overwrite=1]` with `X-Meitou: admin`, up to 512 MiB compressed and 2 GiB extracted). The address remembers the active tab.
 
 The property filters apply to both map markers and list entries, per owner within each town. Abandoned means a dissolved clan.
 The list includes [today's property finances](simulation.md#property-upkeep) for each visible faction at that marker.
@@ -178,10 +183,14 @@ capture and excluding frame limiting. The dashed line is its current threshold a
 The live heading shows the switch condition and any time left to sustain it. With Slowshift off the same comparison controls background work.
 The other charts show mean simulation time per tick against the 1x budget, effective game speed against 1x and updates sent per second
 against the configured send rate.
+**Chat characters / sample** shows the characters of the players' chat lines delivered in each window, and its heading the lines and
+characters in the shown history: a line counts once whatever its audience, a refused one not at all, the server's own lines (announcements,
+notices) not at all, and each Unicode code point is one character, spaces included, as translation services bill them.
 Amber shading marks slowshift. Each tick contributes its actual game duration (normally 33.3 ms, shifted 66.7 ms) to the window's
 mean budget and to effective speed (game seconds advanced per real second). A window without ticks shows a gap and zero speed.
 `GET /api/load` takes `since` (Unix seconds, exclusive). Rows give window end, simulation ms or null, sends/s, clients, budget ms, effective speed,
-loop work ms and threshold ms. The last two and `/api/live`'s `workload` are null while paused or before a measurement.
+loop work ms, threshold ms, chat lines and chat characters. Loop work, threshold and `/api/live`'s `workload` are null while paused or
+before a measurement.
 
 Overview shows live server figures (`ServerLive`) below the charts. While open it requests
 `GET /api/live` twice a second. The server samples at that rate between ticks while asked (the first request gets `204` and starts it),
@@ -282,6 +291,7 @@ frame thread. The web console runs the same commands:
 - `warnings [player|identity] [--json]`: every warning, the newest first, or one player's (a name of a seat or of an earlier warning); JSON `id`,
   `identity`, `name`, `reason`, `by`, `at` and `seen` (once confirmed)
 - `say <text...>`: announces to every player in chat and on screen (admins in game can also type `/announce <text>` or `/say <text>`)
+- `tell <player|identity> <text...>` (alias `whisper`): sends a private server message to one online player in chat and on screen (not published to the dashboard chat transcript)
 - `channels [--json] | add <name> [--default] [--no-opt-out] [--invite-only] [--password <pw>] | set <name> [--default on|off] [--opt-out on|off] [--invite-only on|off] [--password <pw>|off] | delete <name> | allow-players <on|off> | global-opt-out <on|off> | reload`: lists or manages persistent custom chat channels and Global chat opt-out (`multiplayer/channels.json`)
 - `kick <player|identity>`, `ban <player|identity> <minutes|0> [reason...] [--no-ip | --ip <address>]`, `unban <player|identity|ip>`, `mute <player|identity>`, `unmute <player|identity>`, `warn <player|identity> <reason...>`: accepts `key_...`/`steam_...` or an unambiguous player name (quote names with spaces); `ban` bans by both identity and IP by default (`--no-ip` for identity only, `--ip <address>` for an explicit IP) and `unban` also accepts a banned IP; a warning is shown to the player at once, or when they next join, until they type "I understand" ([moderation](replication.md#moderation))
 - `unstuck <player|identity> [character|--all] [--release]`: immediately relocates a player's selected, named or all living characters to the nearest safe walkable spot outside foreign player towns (`--release` also frees imprisoned characters, including orphaned holds whose cage is gone)
@@ -354,10 +364,11 @@ Seats are not saved: after a load a player is found only once they have joined a
   puts it back to 1x for the votes to set; not saved
 - `towns [text]`: numbers, names, owners and positions (no nest markers); `property <building id|town number|outpost name> <player>`: gives a
   house, outpost building or outpost to the player's faction, as an accepted offer does (refused while an offer, sale or reclaim holds it)
-- `reclaim <house id> | --player <player|clan> [town] [--list]`: reclaims town houses for their towns by
+- `reclaim <house id> | --player <player|clan> [town] [--list | --now]`: reclaims town houses for their towns by
   [eminent domain](simulation.md#eminent-domain), as an admin's Reclaim on the house panel: one house, or every house the player's faction (or a
   clan by id or name, for a player not seated since the load) holds in towns no human faction owns, in one town when named; the town pays the
-  holder the compensation after the server's `reclaimNotice`. `--list` lists them with ids and compensations instead
+  holder the compensation after the server's `reclaimNotice`. `--now` skips the notice and also completes already pending town reclaims at once;
+  `--list` lists them with ids and compensations instead
 - `ruin <house id>`: makes a town house no player holds a ruin again (a reclaimed one: a clan's rebuild site goes, as
   a code mod's `SetRuined` ruins one: fixtures, item slots and their contents with it); refused while a player holds it
 - `respawnvendor <town>|--all [--squads]` (`vendorRespawn` on): every shop of the town (`--all`: of every town) without its vendor skips the rest of its day

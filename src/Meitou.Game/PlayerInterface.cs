@@ -788,9 +788,10 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     public float PlayerTagRange { get; set; } = UserConfig.DefaultPlayerTagRange;
 
     /// <summary>
-    /// Shows the 3-letter faction tag in front of player names on multiplayer overhead tags (<see cref="UserConfig.ShowFactionTag"/>).
+    /// On-screen player character threshold above which overlapping multiplayer overhead name tags collapse to small faction dots
+    /// (<see cref="UserConfig.PlayerTagDots"/>).
     /// </summary>
-    public bool ShowFactionTag { get; set; } = true;
+    public int PlayerTagDots { get; set; } = UserConfig.DefaultPlayerTagDots;
 
     /// <summary>
     /// The <c>font size2</c> option: points added to every GUI font's default height (applied to the painter once it exists).
@@ -2391,7 +2392,13 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     }
 
     /// <summary>
-    /// Places the camera's pivot on a character, keeping the view, and follows it (unless <paramref name="follow"/> is false).
+    /// The character focused since the interior view last looked: its floor becomes the viewed floor (<see cref="Host.WorldSync.InteriorView"/>).
+    /// </summary>
+    internal CharacterId? FloorFocus { get; set; }
+
+    /// <summary>
+    /// Places the camera's pivot on a character, keeping the view, shows its floor and follows it. With <paramref name="follow"/> false (a dialogue's
+    /// cut to an announcer) only the pivot moves and the floor in view stays, as in the original (<c>FUN_1407f2ab0</c>).
     /// </summary>
     internal void CentreOn(CharacterId id, bool follow = true)
     {
@@ -2403,6 +2410,7 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
             : c.Position;
         Session.Camera.Place(new Vector2(pos.X, pos.Z), view.Yaw, view.Pitch, view.Distance, pos.Y);
         Follow = follow ? id : null;
+        if (follow) FloorFocus = id;
     }
 
     /// <summary>
