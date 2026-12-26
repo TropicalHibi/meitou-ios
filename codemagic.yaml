@@ -1,5 +1,5 @@
 # Builds the unsigned iOS .ipa on Codemagic, as .github/workflows/ios.yml does on GitHub (docs/ios-port.md): change the two together.
-# No signing, no secrets. Only a push to the branch "codemagic", which is used for nothing else, starts a build by itself: other branches, tags and pull
+# No certificate, no secrets. Only a push to the branch "codemagic", which is used for nothing else, starts a build by itself: other branches, tags and pull
 # requests use no Mac minutes. Any branch can still be built by hand.
 workflows:
   ios-unsigned:

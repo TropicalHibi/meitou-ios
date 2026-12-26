@@ -152,7 +152,7 @@ The game needs more memory than iOS gives an app by default, so the app asks for
 `codesign` write one without a certificate; the tool puts its own in its place. `check-ipa.sh` fails without the request, or with a certificate.
 
 - **Verified** in the source of iloader 2.4.1 to 2.4.8 (its library `isideload`): up to 2.4.5 it turns the higher limit on for every app, from 2.4.6 on
-  only for an app that asks. AltStore Classic (`FetchProvisioningProfilesOperation`) also goes by the app's request.
+  only for an app that asks. So does AltStore Classic 2.3 (`FetchProvisioningProfilesOperation`, AltSign's `ALTFeatureForEntitlement`).
 - **Verified** on Linux with iloader's signing library, `apple-codesign-quick` 0.2.0, on a small arm64 iOS executable signed this way by `rcodesign`: it
   finds the request there and none in an unsigned one. That version and 0.1.0, of iloader 2.4.1 to 2.4.5, replace the signature.
 - SideStore does not turn the limit on for a free Apple account (**Verified** in SideSign 752d1ef, `Feature.freeFeatures`).
