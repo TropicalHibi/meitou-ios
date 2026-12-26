@@ -76,6 +76,9 @@ To turn the camera, slide two fingers together over the world.
 
 In a menu, Keyboard and Magnify move to the left edge and the other dark buttons are away.
 
+For smoother motion, raise Settings > Display > Frame limit: 60 frames a second at first, 120 at most. Lower it, down to 30, if the phone gets hot.
+Close the settings window before you close the app, or the change is lost.
+
 To build, choose a building, tap where it goes, turn it with the two arrows at the left, and tap the building itself or Confirm.
 
 ## 4. Update without losing files

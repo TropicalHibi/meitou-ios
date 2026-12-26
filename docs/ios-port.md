@@ -398,3 +398,17 @@ no crash. Locking the phone, turning the camera with two fingers and placing a b
 | Play by hand | the longest frame 0.36 s, just after loading |
 | Meitou's benchmark at Shark, Potato | 41 to 56 frames a second on average in its four parts, battery 48.2 °C, heat Serious |
 | Water, grass, and ten times the grass | drawn |
+
+**Verified** by hand and with `phone-test.ps1` on the same phone (PR #26, commit 4e642df19, on Meitou v0.50.0): "Check all shaders" passed 191 and refused 0,
+all 22 checks pass, no crash. Choosing and scrolling the starts under New game, saving under a new name and loading that save, which PR #22's build could
+crash in, work in three fresh starts. The build window's storage line was not seen: it needs research.
+
+| What | Result |
+| --- | --- |
+| New game in The Hub, and Continue, Potato | 16.68 ms a frame at the end; 4639 and 4255 MB at most |
+| Leaving the app | saved in 0.27 and 0.45 s |
+| Frame limit | all six rates can be chosen; 30 is even; 40 is kept over a restart; 120 stays smooth after the Home Screen |
+| Frame limit at 120, Potato | 8.33 to 8.35 ms a frame for over a minute, heat Nominal; also smooth at 5x speed |
+| Play at 5x speed on the way into Squin, heat Serious | 26.5 ms a frame, with stops of up to 1.3 s; none noticed at 2x in Squin |
+| Meitou's benchmark at Shark, Potato, cool phone | 61.5 frames a second in the flight; battery 30.7 to 38.8 °C; 4777 MB at most, no iOS warning |
+| The same after five other steps | 39.5 frames a second; battery 38.0 to 44.2 °C; 5038 MB at most, 13 iOS warnings |
