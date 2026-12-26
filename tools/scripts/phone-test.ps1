@@ -12,6 +12,8 @@
 # stay the same.
 # "benchloose", "benchnew" and "benchboth" are the benchmark with other settings of .NET's memory cleanup, which replace the app's for that launch:
 # without packing the heap, with 64 instead of 16 MB of new objects between two cleanups, and both. Each benchmark waits until the battery is cool.
+# "defaults" opens the main menu as a first install would, with settings of its own that it throws away, and checks that Restore defaults brings the same
+# settings back. Your settings and saves are not touched.
 # "water" and "grass" take a picture of the swamp round Shark and of Okran's Pride, without people or interface, with any build that has the main menu.
 # "waterturned" is the swamp from another side, and "thickgrass" has ten times the grass of the lowest preset (from the shared build of Issues 11 and 14 on).
 # "stress" plays by itself for -StressMinutes (docs/ios-port.md "The long run"): five characters walk the streets of Mongrel, a third of the time with the
@@ -44,7 +46,8 @@ $appId = "com.tropicalhibi.meitou"
 # -File hands "picture,menu" over as one word.
 $Steps = @($Steps | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
 $known = @("shaders", "picture", "floor", "menu", "newgame", "leave", "continue", "benchmark", "trymenu", "trynoparticles", "tryashlands", "tryworld",
-    "trygame", "menuopen", "paused", "water", "waterturned", "grass", "thickgrass", "benchloose", "benchnew", "benchboth", "stress")
+    "trygame", "menuopen", "paused", "water", "waterturned", "grass", "thickgrass", "benchloose", "benchnew", "benchboth",
+    "defaults", "stress")
 $unknown = @($Steps | Where-Object { $_ -notin $known })
 if ($unknown.Count -gt 0) { Write-Host "Unknown step: $($unknown -join ', '). There are $($known -join ', ')."; exit 2 }
 if (-not (Get-Command uvx -ErrorAction SilentlyContinue)) { Write-Host "uv is missing: winget install --id=astral-sh.uv -e, then a new window."; exit 2 }
@@ -351,6 +354,7 @@ function Invoke-Step([string] $Step, [string] $Before) {
         "tryashlands" { Test-WithOptions $Step "--no-population --time 12 --camera-code $ashlands" "done" }
         "tryworld" { Test-WithOptions $Step "--no-gpu --new-game Wanderer --quit-after 300" "ended" }
         "trygame" { Test-WithOptions $Step "--new-game Wanderer" "done" }
+        "defaults" { Test-Step $Step $Step "done" "defaults  the same after Restore defaults" }
         "menuopen" { Test-Step "menu" $Step }
         "paused" { Test-WithOptions $Step "--new-game Wanderer --exec pause" "done" "console  paused" }
         "water" { Test-WithOptions $Step "--no-population --view swamp-low" "done" }

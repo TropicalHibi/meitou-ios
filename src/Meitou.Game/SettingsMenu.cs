@@ -395,12 +395,38 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// <summary>
     /// A drop-down: its options, the chosen one, what choosing does, and which options are shown greyed out and cannot be chosen (none when null).
     /// </summary>
-    internal sealed record Choice(Func<IReadOnlyList<string>> Options, Func<int> Current, Action<int> Choose, Func<int, bool>? Disabled = null)
+    internal sealed record Choice(Func<IReadOnlyList<string>> Options, Func<int> Current, Action<int> Choose, Func<int, bool>? Disabled = null,
+        TextField? Filter = null)
     {
         /// <summary>
         /// Whether option <paramref name="index"/> can be chosen.
         /// </summary>
         public bool Allows(int index) => Disabled?.Invoke(index) != true;
+
+        /// <summary>
+        /// A choice over fixed labels with a local text filter; filtered rows retain their original option indices.
+        /// </summary>
+        internal static Choice Searchable(IReadOnlyList<string> labels, Action<int> choose)
+        {
+            var filter = new TextField(64);
+            string previous = "";
+            int[] indices = [.. Enumerable.Range(0, labels.Count)];
+            IReadOnlyList<string> shown = labels;
+
+            IReadOnlyList<string> Options()
+            {
+                if (previous == filter.Text) return shown;
+
+                previous = filter.Text;
+                var query = previous.Trim();
+                indices = [.. Enumerable.Range(0, labels.Count)
+                    .Where(i => labels[i].Contains(query, StringComparison.CurrentCultureIgnoreCase))];
+                shown = [.. indices.Select(i => labels[i])];
+                return shown;
+            }
+
+            return new(Options, () => 0, i => choose(indices[i]), Filter: filter);
+        }
     }
 
     /// <summary>
@@ -1488,13 +1514,19 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
             AddHdrRows(result);
         }
 
-        if (OperatingSystem.IsIOS()) result = [.. result.Select(MarkMetalUpscaling)];
+        if (OperatingSystem.IsIOS()) result = PhoneRows(result);
 
         result.RemoveAll(e => !ShownNow(e));
         result = [.. result.OrderBy(e => RowOrder(e.Raw ?? ""))];
 
         return [.. result.SelectMany(row => Modes.ModeEntries(row, SliderValue)).Select(Restarting)];
     }
+
+    /// <summary>
+    /// The rows on iOS: without VSync and Full screen, which an app there cannot change.
+    /// </summary>
+    static List<Entry> PhoneRows(List<Entry> rows) =>
+        [.. rows.Where(row => row.Raw != CatalogueKey("VSync") && row.Raw != CatalogueKey("Full screen")).Select(MarkMetalUpscaling)];
 
     /// <summary>
     /// The Use Metal upscaling row greyed, with a tag that says so: MetalFX does not start on iOS (docs/metal-backend.md "Upscaling"). As it is
@@ -1798,6 +1830,16 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
             if (Page == ControlsPageIndex && KeybindOverview.Open && !Search.Active && KeybindOverview.Filter.PressIfHit(at)) return true;
         }
 
+        if (ActiveChoice is { Filter: { } filter } choice)
+        {
+            var box = Canvas.ChoiceFilterBounds(choice.Options().Count);
+            if (box.Contains(at.X, at.Y))
+            {
+                PressTextField(filter, box, at);
+                return true;
+            }
+        }
+
         if (GrabScrollBar(at)) return true;
 
         var hit = Hits.LastOrDefault(h => h.Bounds.Contains(at.X, at.Y));
@@ -1950,7 +1992,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         if (ActiveChoice is { } choice)
         {
             int count = choice.Options().Count;
-            track = Canvas.ChoiceScrollTrack(count);
+            track = Canvas.ChoiceScrollTrack(count, choice.Filter is not null);
             float row = SettingsCanvas.ChoiceRowHeight * Scale;
             max = Math.Max(0, count - SettingsCanvas.ChoiceVisibleRows) * row;
             offset = ChoiceScroll * row;
@@ -2021,7 +2063,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
                 ChoiceScroll = Math.Clamp(ChoiceSelection - 3, 0, Math.Max(0, choice.Options().Count - SettingsCanvas.ChoiceVisibleRows));
             }
 
-            if (key == Key.Enter && choice.Allows(ChoiceSelection))
+            if (key == Key.Enter && ChoiceSelection < choice.Options().Count && choice.Allows(ChoiceSelection))
             {
                 choice.Choose(ChoiceSelection);
                 ActiveChoice = null;
@@ -2065,6 +2107,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         if (!Modal) return false;
         _heldModifiers = InputBindings.Modifiers(ctrl, shift, alt);
         if (PresetNaming.Open) return PresetNaming.OnKey(key, shift, ctrl);
+        if (ActiveChoice?.Filter is { } filter) return ChoiceFilterKey(filter, key, shift, ctrl);
         if (Search.Focused) return Search.OnKey(key, shift, ctrl);
         if (ModsPage.FilterFocused) return ModsPage.OnFilterKey(key, shift, ctrl);
         if (Page == ControlsPageIndex && KeybindOverview.Filter.Focused)
@@ -2099,7 +2142,21 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     }
 
     /// <summary>
-    /// A typed character: to the preset name dialog, else to the search box, else to a typed value (digits and the number's signs).
+    /// The open choice's filter edits text; its navigation keys still act on the list.
+    /// </summary>
+    bool ChoiceFilterKey(TextField filter, Key key, bool shift, bool ctrl)
+    {
+        if (key is Key.Escape or Key.Enter or Key.Up or Key.Down) return KeyDown(key, shift);
+        if (key is Key.PageUp or Key.PageDown) return Scroll(key == Key.PageUp ? 5 : -5);
+
+        string before = filter.Text;
+        filter.OnKey(key, shift, ctrl, Player.ClipboardRead, Player.ClipboardWrite);
+        if (filter.Text != before) ChoiceSelection = ChoiceScroll = 0;
+        return true;
+    }
+
+    /// <summary>
+    /// A typed character: to the preset name dialog, drop-down filter, search box or a typed value (digits and the number's signs).
     /// </summary>
     public void TextInput(char value)
     {
@@ -2108,6 +2165,12 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         if (PresetNaming.Open)
         {
             PresetNaming.OnText(value);
+            return;
+        }
+
+        if (ActiveChoice?.Filter is { } filter)
+        {
+            if (!char.IsControl(value) && filter.Insert(value.ToString())) ChoiceSelection = ChoiceScroll = 0;
             return;
         }
 
@@ -2240,10 +2303,10 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         key is Key.LeftControl or Key.RightControl or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt;
 
     /// <summary>
-    /// Binds <paramref name="action"/> to <paramref name="binding"/>, taking it from the actions of its key map that have it; a reserved key is
+    /// Binds <paramref name="action"/> to <paramref name="binding"/>, taking it from other actions of its key map unless explicitly shared; a reserved key is
     /// refused with a notice.
     /// </summary>
-    internal void SetBinding(InputAction action, Binding binding, bool add = false)
+    internal void SetBinding(InputAction action, Binding binding, bool add = false, bool share = false)
     {
         if (RefusedBinding(action, binding, Bindings.ModAction(action) is not null) is { } refusal)
         {
@@ -2259,7 +2322,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         // A mouse button taken from another action is swapped: that action gets this one's old button, so the three buttons can be shuffled (the
         // buttons form a cycle otherwise).
         var previousMouse = replacing ?? (!add ? Bindings.Get(action).Where(b => b.IsMouse).Cast<Binding?>().FirstOrDefault() : null);
-        if (binding.IsMouse && conflicts.Length == 1 && previousMouse is { IsMouse: true } previous && previous != binding)
+        if (!share && binding.IsMouse && conflicts.Length == 1 && previousMouse is { IsMouse: true } previous && previous != binding)
         {
             var other = conflicts[0];
             Bindings.Set(other, [.. Bindings.Get(other).Where(b => b != binding).Append(previous).Distinct()]);
@@ -2269,10 +2332,13 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         }
 
         // A key taken from other actions leaves them: the original's binding map holds one action per key (docs/game/ui-input.md, Action table).
-        foreach (var other in conflicts) Bindings.Set(other, [.. Bindings.Get(other).Where(b => b != binding)]);
+        if (!share)
+            foreach (var other in conflicts) Bindings.Set(other, [.. Bindings.Get(other).Where(b => b != binding)]);
 
         FinishBinding(action, binding, replacing, add);
-        Notice = conflicts.Length == 0
+        if (share) Bindings.MarkShared(action, binding);
+
+        Notice = share || conflicts.Length == 0
             ? $"{Label(action)} bound to {binding.DisplayName()}."
             : $"{Label(action)} bound to {binding.DisplayName()}, taken from {string.Join(", ", conflicts.Select(Label))}.";
     }
@@ -2354,10 +2420,33 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     }
 
     /// <summary>
+    /// Every camera setting, mouse option and key binding back to its default, returning the footer notice.
+    /// </summary>
+    string ResetControls()
+    {
+        GamePages.CameraRotateSpeed.Set(Data.World.KenshiCamera.DefaultRotateSpeed);
+        Config.EdgeScroll = true;
+        Config.CameraSmoothing = true;
+        Config.ShiftPanBoost = true;
+        Config.ShiftPanMultiplier = UserConfig.DefaultShiftPanMultiplier;
+        Config.InvertX = false;
+        Config.InvertY = true;
+        Config.SwapMouseButtons = false;
+        KeyMap.SwapButtons = false;
+        Config.CameraMoveSpeed = Data.World.KenshiCamera.DefaultMoveSpeed;
+        Config.CameraZoomSpeed = Data.World.KenshiCamera.DefaultZoomSpeed;
+        CameraChanged?.Invoke();
+        Bindings.ResetToDefaults();
+        Config.KeyboardLayout = KeyboardLayoutMode.Auto;
+        Rebinding = null;
+        return "Controls restored to defaults.";
+    }
+
+    /// <summary>
     /// Restore defaults: every slider (but the time of day and speed) and switch to its value at start, the frame limit 240, the mods' settings and
     /// the other settings to their defaults.
     /// </summary>
-    void Reset()
+    internal void Reset()
     {
         for (int i = 0; i < Values.Sliders.Count; i++)
             if (Values.Sliders[i].Label is not ("Time of day" or "Time speed")) Values.Sliders[i].Set(Defaults[i]);
@@ -2406,16 +2495,6 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         GameplayChanged?.Invoke();
         Config.HardwareMouse = false;
         Config.EnhancedHardwareMouse = true;
-        GamePages.CameraRotateSpeed.Set(Data.World.KenshiCamera.DefaultRotateSpeed);
-        Config.EdgeScroll = true;
-        Config.CameraSmoothing = true;
-        Config.ShiftPanBoost = true;
-        Config.ShiftPanMultiplier = UserConfig.DefaultShiftPanMultiplier;
-        Config.InvertX = false;
-        Config.InvertY = true;
-        Config.CameraMoveSpeed = Data.World.KenshiCamera.DefaultMoveSpeed;
-        Config.CameraZoomSpeed = Data.World.KenshiCamera.DefaultZoomSpeed;
-        CameraChanged?.Invoke();
         Config.Tutorials = true;
         Player.MovementMarker = Player.RotationMarker = true;
         Config.MovementMarker = Config.RotationMarker = true;
@@ -2456,7 +2535,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         Player.ShowTownLimits = Config.ShowTownLimits = true;
         Player.WorldMap.SingleplayerMapPins = Config.SingleplayerMapPins = false;
         Player.PlayerTagRange = Config.PlayerTagRange = UserConfig.DefaultPlayerTagRange;
-        Player.ShowFactionTag = Config.ShowFactionTag = true;
+        Player.PlayerTagDots = Config.PlayerTagDots = UserConfig.DefaultPlayerTagDots;
         Player.PortraitBar.HighlightIdlePortraits = Config.HighlightIdlePortraits = false;
         Player.FeedbackButtonInPlay = Config.FeedbackButton = true;
         if (Config.HudLayout?.Docks.TryGetValue(Ui.Hud.HudLayoutConfig.FeedbackButtonId, out var fbDock) == true)
@@ -2469,16 +2548,48 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         Player.Chat.Pings.Enabled = Config.ChatPings = true;
         Config.TickAhead = TickAheadMode.Always;
         Config.Downshift = false;
-        Bindings.ResetToDefaults();
-        Config.KeyboardLayout = KeyboardLayoutMode.Auto;
+        ResetControls();
         Config.LookPreset = null;
         Config.FaithfulLook = false;
         Config.KeepAtLow.Clear();
         LookPresets.ChosenLook = null;
         Modes.CustomModes.Clear();
+        if (GamePlatform.Current.FirstSettings is { } change) RestoreFirstSettings(change);
+
         ResetPending = false;
         Notice = "Default settings restored.";
     }
+
+    /// <summary>
+    /// What <paramref name="change"/> makes of the defaults on this platform (<see cref="GamePlatform.FirstSettings"/>), after the game's own are back.
+    /// The Metal rows' values at start are the saved ones, so their defaults come from here too.
+    /// </summary>
+    void RestoreFirstSettings(Action<UserConfig> change)
+    {
+        var first = new UserConfig();
+        change(first);
+
+        Config.MetalUseUpscaling = first.MetalUseUpscaling;
+        Config.MetalUpscaler = first.MetalUpscaler;
+        Config.MetalRenderScale = first.MetalRenderScale;
+        Config.MetalRetinaResolution = first.MetalRetinaResolution;
+        Config.MetalRenderDivisor = first.MetalRenderDivisor;
+        Config.MetalUiAtScreenResolution = first.MetalUiAtScreenResolution;
+
+        frameLimit.Set(first.FpsLimit);
+        Player.InterfaceScale = Config.InterfaceScale = first.InterfaceScale;
+        Tiers.PresetEntry.Choice!.Choose(QualityTiers.SavedPresetIndex(first));
+    }
+
+    /// <summary>
+    /// The frame limit's slider.
+    /// </summary>
+    internal Slider FrameLimit => frameLimit;
+
+    /// <summary>
+    /// Writes the settings as they are now, as closing the menu does.
+    /// </summary>
+    internal void SaveNow() => save();
 
     #endregion
 
@@ -2785,6 +2896,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         Canvas.Text(Search.Active ? "Search results" : Pages[Page], Canvas.C(SettingsCanvas.CardPadX, TitleTop, cw - 200, TitleHeight), 15.5f,
             PaperInk.On(Player));
         DrawFoldButtons();
+        DrawControlsResetButton();
         float top = PageContentTop;
 
         if (Page == GraphicsPageIndex && !Search.Active)
@@ -2881,6 +2993,25 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
             Grouping.FoldAll(rows, false);
             ScrollOffset = ScrollTarget = 0;
         }, () => Grouping.FoldAll(rows, true));
+    }
+
+    /// <summary>
+    /// Reset controls button on the right end of the Controls page title strip while not searching.
+    /// </summary>
+    void DrawControlsResetButton()
+    {
+        if (Search.Active || Page != ControlsPageIndex) return;
+
+        Canvas.TitleButton("Reset controls", () =>
+        {
+            ResetPending = false;
+            ActiveChoice = null;
+            Rebinding = null;
+            Focus = -1;
+            ConfirmTitle = "Reset controls?";
+            Confirmation = "Restore all camera settings, mouse options and key bindings to their defaults?";
+            PendingAction = ResetControls;
+        });
     }
 
     /// <summary>
