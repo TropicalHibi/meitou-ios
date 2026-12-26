@@ -24,7 +24,7 @@
 # If Meitou closes by itself, a step waits its full time: -TimeoutMinutes sets it (15).
 # (Runs on PowerShell 7 and Windows PowerShell 5.1.)
 param(
-    [string[]] $Steps = @("shaders", "picture", "floor", "menu"),
+    [string[]] $Steps = @("shaders", "defaults", "picture", "floor", "menu"),
     [string] $Output = (Join-Path ([Environment]::GetFolderPath("MyDocuments")) "MeitouPhoneTest"),
     [int] $TimeoutMinutes = 15,
     # How long the real game, or a menu that is left open, goes on after its picture came.
@@ -343,7 +343,7 @@ function Invoke-Step([string] $Step, [string] $Before) {
         "tryashlands" { Test-WithOptions $Step "--no-population --time 12 --camera-code $ashlands" "done" }
         "tryworld" { Test-WithOptions $Step "--no-gpu --new-game Wanderer --quit-after 300" "ended" }
         "trygame" { Test-WithOptions $Step "--new-game Wanderer" "done" }
-        "defaults" { Test-Step $Step $Step "done" "defaults  the same after Restore defaults" }
+        "defaults" { Test-Step $Step $Step "ended" "defaults  the same after Restore defaults" }
         "menuopen" { Test-Step "menu" $Step }
         "paused" { Test-WithOptions $Step "--new-game Wanderer --exec pause" "done" "console  paused" }
         "water" { Test-WithOptions $Step "--no-population --view swamp-low" "done" }

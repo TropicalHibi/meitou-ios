@@ -24,7 +24,7 @@ internal static class GameStart
             + $"the GPU recommends {display.RecommendedMemory >> 20} MB");
         Console.WriteLine($"phone     .NET's memory settings: {RuntimeMemory.Describe()}");
         Environment.SetEnvironmentVariable(GameInstall.EnvironmentVariable, kenshi);
-        Action shown = () => Shown(step);
+        Action shown = () => Shown(step, display);
         display.Progress = new GameProgress(shown);
 
         if (step == StartStep.Picture)
@@ -38,7 +38,11 @@ internal static class GameStart
         if (FirstSettings.WriteIfMissing(UserConfig.DefaultPath)) Console.WriteLine($"phone     wrote the first settings to {UserConfig.DefaultPath}");
         if (TouchSettings.WriteOnce(UserConfig.DefaultPath, room)) Console.WriteLine($"phone     made the interface larger for {room}");
         if (FrameSettings.Correct(UserConfig.DefaultPath)) Console.WriteLine($"phone     set the frame limit to {FrameTicks.Default}");
-        string[] arguments = GameArguments.For(step, PhoneFolders.Caches, save, PhoneFolders.Benchmark, limit, room, options.Game);
+        if (step == StartStep.Defaults) DefaultsTest.TakeFirst(UserConfig.DefaultPath);
+
+        // The player's own options would change what a first start has.
+        IReadOnlyList<string> added = step == StartStep.Defaults ? [] : options.Game;
+        string[] arguments = GameArguments.For(step, PhoneFolders.Caches, save, PhoneFolders.Benchmark, limit, room, added);
         Console.WriteLine($"phone     options {string.Join(' ', arguments)}");
 
         AppLog.HandOver();
@@ -46,12 +50,16 @@ internal static class GameStart
     }
 
     /// <summary>
-    /// The picture is there. A benchmark is only over when the game ends.
+    /// The picture is there. A benchmark is only over when the game ends. The settings test ends the game, so that nobody plays on in its folder.
     /// </summary>
-    private static void Shown(StartStep step)
+    private static void Shown(StartStep step, PhoneDisplay display)
     {
         Console.WriteLine($"phone     shown, memory {MemoryUse.Describe()}");
-        if (step == StartStep.Defaults) DefaultsTest.Run();
-        if (step != StartStep.Benchmark) TestStatus.Write(step, TestStatus.Done);
+        if (step == StartStep.Defaults)
+        {
+            DefaultsTest.Run();
+            display.IsClosing = true;
+        }
+        else if (step != StartStep.Benchmark) TestStatus.Write(step, TestStatus.Done);
     }
 }

@@ -584,13 +584,14 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// A text or a number is being typed (<see cref="TextInput"/> takes it).
     /// </summary>
     internal bool Typing => Modal && (PresetNaming.Open || Search.Focused || ModsPage.FilterFocused || KeybindOverview.Filter.Focused
-        || TextEdit.Editing is not null || EditingNumber is not null);
+        || TextEdit.Editing is not null || EditingNumber is not null || ActiveChoice?.Filter is not null);
     /// <summary>
     /// Where the text being typed is, in pixels; null when only the field that was clicked knows.
     /// </summary>
     internal UiRect? TypingField => PresetNaming.Open ? PresetNaming.BoxBounds
         : TextEdit.Editing is not null ? TextEdit.Bounds
         : EditingNumber is not null ? NumberBounds
+        : ActiveChoice is { Filter: not null } choice ? Canvas.ChoiceFilterBounds(choice.Options().Count)
         : null;
 
     /// <summary>

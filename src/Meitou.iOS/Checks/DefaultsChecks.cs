@@ -51,6 +51,7 @@ internal static class DefaultsChecks
     private static void StaysAsAtFirst(string file, CheckLog log)
     {
         FirstSettings.WriteIfMissing(file);
+        DefaultsTest.TakeFirst(file);
         using WorldSession session = new(Vector3.Zero, (-100, -100, 100, 100), (_, _) => 0);
         List<string> wrong = DefaultsTest.Differences(Start(session, file), file);
         EngineChecks.Require(wrong.Count == 0, "Restore defaults differs from a first start: " + string.Join("; ", wrong));

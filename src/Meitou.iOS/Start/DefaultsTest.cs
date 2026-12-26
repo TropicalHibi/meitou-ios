@@ -23,6 +23,11 @@ internal static class DefaultsTest
     private static SettingsMenu? s_menu;
 
     /// <summary>
+    /// The settings that a first start writes without a value (null): they stand for their default, or for what Kenshi's own settings say.
+    /// </summary>
+    private static HashSet<string> s_unset = [];
+
+    /// <summary>
     /// Keeps the game's settings menu for the test.
     /// </summary>
     public static void Take(SettingsMenu menu) => s_menu = menu;
@@ -39,6 +44,11 @@ internal static class DefaultsTest
         DataFolder.Use(folder);
         Console.WriteLine($"defaults  a first start in {folder}");
     }
+
+    /// <summary>
+    /// Keeps which settings have no value in <paramref name="file"/>, just written by a first start: the game fills some in from Kenshi's own.
+    /// </summary>
+    public static void TakeFirst(string file) => s_unset = [.. Read(file).Where(value => value.Value == "null").Select(value => value.Key)];
 
     /// <summary>
     /// Runs the test on the running game, whose settings are those of a first start, and logs how it went. Game thread.
@@ -106,6 +116,14 @@ internal static class DefaultsTest
     private static Dictionary<string, string> Saved(SettingsMenu menu, string file)
     {
         menu.SaveNow();
+        return Read(file);
+    }
+
+    /// <summary>
+    /// The values in <paramref name="file"/>, each by its path.
+    /// </summary>
+    private static Dictionary<string, string> Read(string file)
+    {
         using JsonDocument document = JsonDocument.Parse(File.ReadAllText(file));
         Dictionary<string, string> values = [];
         Add(values, "", document.RootElement);
@@ -127,19 +145,18 @@ internal static class DefaultsTest
     }
 
     /// <summary>
-    /// Every value that is not the same in <paramref name="after"/>, as a line for the log. A setting without a value (null) stands for its default, or
-    /// for what Kenshi's own settings say, and Restore defaults writes the default instead: such ones are left out.
+    /// Every value that is not the same in <paramref name="after"/>, as a line for the log. Those in
+    /// <see cref="s_unset"/> are left out: Restore defaults writes the game's default there, which can differ from what Kenshi's settings say.
     /// </summary>
     private static List<string> Changed(Dictionary<string, string> before, Dictionary<string, string> after) =>
     [
         .. before.Keys.Union(after.Keys)
-            .Where(key => before.GetValueOrDefault(key) != after.GetValueOrDefault(key) && !IsUnset(before, key))
+            .Where(key => before.GetValueOrDefault(key) != after.GetValueOrDefault(key) && !IsUnset(key))
             .Select(key => $"{key} was {before.GetValueOrDefault(key, "not there")} and is {after.GetValueOrDefault(key, "not there")}"),
     ];
 
     /// <summary>
-    /// Whether <paramref name="key"/>, or the group it is in, has no value.
+    /// Whether <paramref name="key"/>, or the group it is in, has no value at a first start.
     /// </summary>
-    private static bool IsUnset(Dictionary<string, string> values, string key) =>
-        values.GetValueOrDefault(key) == "null" || key.LastIndexOf('/') is > 0 and int end && IsUnset(values, key[..end]);
+    private static bool IsUnset(string key) => s_unset.Contains(key) || key.LastIndexOf('/') is > 0 and int end && IsUnset(key[..end]);
 }
