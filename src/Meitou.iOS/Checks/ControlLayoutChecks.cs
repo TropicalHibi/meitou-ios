@@ -22,23 +22,40 @@ internal static class ControlLayoutChecks
         public UiRect Safe => new(Side, 0, Width - 2 * Side, Height - Bottom);
 
         /// <summary>
-        /// What the game tells in play: a rail 55 points wide and the card.
+        /// What the game tells in play, with the sizes that its phone layout draws with twelve characters: the rails, the row along the top, the card and
+        /// the portraits.
         /// </summary>
         public InterfaceNeeds Needs => new(false, false, null)
         {
-            LeftTop = 0.7f,
+            Parts =
+            [
+                Part(PartKind.Bar, new(Side, 8, 60, 346)), Part(PartKind.Bar, new(Width - Side - 60, 58, 60, 275)), Part(PartKind.Bar, new(0, 0, Width, 50)),
+                Part(PartKind.Bar, new(Side + 68, Height - Bottom - 101, 236, 101)),
+                Part(PartKind.Bar, new(Side + 310, Height - Bottom - 114, Width - 2 * Side - 394, 114)),
+            ],
             Keys = [new ScreenKey(new UiRect(Side / Width, 0, 55 / Width, 0.1f), null, KeyModifiers.Shift)],
         };
 
         /// <summary>
         /// The room for the player's controls.
         /// </summary>
-        public ControlRoom Room => new(Safe, UsualLayout.Taken(Needs, Safe, Width, Height));
+        public ControlRoom Room => RoomBeside(Needs);
 
         /// <summary>
         /// The usual places.
         /// </summary>
-        public Dictionary<ControlKind, UiRect> Usual => UsualLayout.Places(Needs, Safe, Width, Height, Side >= 50);
+        public Dictionary<ControlKind, UiRect> Usual => UsualLayout.Places(Needs, Safe, Width, Height, Side >= 50, PartKind.Bar);
+
+        /// <summary>
+        /// Something the game draws at <paramref name="place"/>, in points.
+        /// </summary>
+        public DrawnPart Part(PartKind kind, UiRect place) =>
+            new(new UiRect(place.X / Width, place.Y / Height, place.Width / Width, place.Height / Height), kind);
+
+        /// <summary>
+        /// The room beside the bars and plates of <paramref name="needs"/>.
+        /// </summary>
+        public ControlRoom RoomBeside(InterfaceNeeds needs) => new(Safe, [.. GameParts.Places(needs, Width, Height, PartKind.Bar, PartKind.Plate)]);
 
         /// <summary>
         /// An editor that starts with <paramref name="saved"/>.
@@ -121,9 +138,8 @@ internal static class ControlLayoutChecks
         EngineChecks.Require(editing.Places.ContainsKey(ControlKind.Hide), "Hide was removed, which opens the editor.");
 
         Tap(editing, ControlKind.RightClick);
-        EngineChecks.Require(!editing.Resize(1000) && editing.Places[ControlKind.RightClick].Width == 60, "A button grows over its neighbours.");
-        Drag(editing, new Vector2(706, 142), new Vector2(456, 200));
         EngineChecks.Require(editing.Resize(1000) && editing.Places[ControlKind.RightClick].Width == 88, "A button does not grow to its limit.");
+        RequireFree(Pro, editing.Places);
         Tap(editing, ControlKind.Stick);
         editing.Remove();
         EngineChecks.Require(!editing.Places.ContainsKey(ControlKind.Cursor) && !editing.Missing.Contains(ControlKind.Cursor), "Cursor stays without the stick.");
@@ -131,6 +147,8 @@ internal static class ControlLayoutChecks
 
         int added = editing.Missing.ToArray().Count(editing.Add);
         EngineChecks.Require(added > 6 && !editing.Add(ControlKind.Hide), $"Only {added} more controls have room.");
+        Tap(editing, ControlKind.Hide);
+        EngineChecks.Require(!editing.Resize(1000) && editing.Places[ControlKind.Hide].Width == 44, "A button grows on a full screen.");
         RequireFree(Pro, editing.Places);
 
         editing.Opacity = 0;
@@ -158,9 +176,17 @@ internal static class ControlLayoutChecks
         }
 
         Expect(layout.Arrange(Pro.Room)[ControlKind.RightClick], editing.Places[ControlKind.RightClick]);
-        ControlRoom building = new(Pro.Safe, UsualLayout.Taken(Pro.Needs with { Building = true, LeftTop = 0.5f }, Pro.Safe, Pro.Width, Pro.Height));
-        EngineChecks.Require(layout.Arrange(building).Values.All(place => place.Y + place.Height <= 201.1f), "A control covers build mode's plates.");
+
+        InterfaceNeeds building = Pro.Needs with { Building = true, Parts = [Pro.Part(PartKind.Plate, new(129, 201, 676, 180))] };
+        EngineChecks.Require(layout.Arrange(Pro.RoomBeside(building)).Values.All(place => place.Y + place.Height <= 201.1f), "A control covers build mode's plates.");
+        float stick = Bottom(UsualLayout.Places(building, Pro.Safe, Pro.Width, Pro.Height, true, PartKind.Bar, PartKind.Plate)[ControlKind.Stick]);
+        EngineChecks.Require(Math.Abs(stick - 197) < 0.01f, $"The stick ends at {stick}, not above build mode's plates.");
     }
+
+    /// <summary>
+    /// The lower edge of <paramref name="place"/>.
+    /// </summary>
+    private static float Bottom(UiRect place) => place.Y + place.Height;
 
     /// <summary>
     /// The file gives the same layout back. One that is damaged, or without Hide, is not used and stays; the usual layout has no file.

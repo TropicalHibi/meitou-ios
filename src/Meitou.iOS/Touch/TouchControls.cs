@@ -325,7 +325,7 @@ internal sealed class TouchControls : UIView
         _rightRow.Hidden = noRows || _needs.RightTaken;
         _menuMagnify.Hidden = _menuKeyboard.Hidden = !menu && !_needs.RightTaken || !HasSideRoom;
 
-        IReadOnlyDictionary<ControlKind, UiRect> places = Places();
+        Dictionary<ControlKind, UiRect> places = ShownPlaces();
         ShowStick(places);
         foreach ((ControlKind kind, UIButton button) in _buttons) ShowButton(kind, button, places);
 
@@ -340,7 +340,7 @@ internal sealed class TouchControls : UIView
     /// </summary>
     private void ShowStick(IReadOnlyDictionary<ControlKind, UiRect> places)
     {
-        bool shown = places.TryGetValue(ControlKind.Stick, out UiRect place) && IsShown(ControlKind.Stick, place);
+        bool shown = places.TryGetValue(ControlKind.Stick, out UiRect place);
         if (!shown) LetGoOfStick();
 
         bool pad = _cursorOn && _editor is null;
@@ -362,7 +362,7 @@ internal sealed class TouchControls : UIView
     /// </summary>
     private void ShowButton(ControlKind kind, UIButton button, IReadOnlyDictionary<ControlKind, UiRect> places)
     {
-        bool shown = places.TryGetValue(kind, out UiRect place) && IsShown(kind, place);
+        bool shown = places.TryGetValue(kind, out UiRect place);
         button.Hidden = !shown;
         if (shown)
         {
@@ -376,17 +376,26 @@ internal sealed class TouchControls : UIView
     }
 
     /// <summary>
-    /// Whether a control at <paramref name="place"/> covers nothing the player opened, and the player did not hide it. The editor shows them all.
+    /// The controls to show and where: those that cover nothing the player opened and that the player did not hide. The editor shows them all.
     /// </summary>
-    private bool IsShown(ControlKind kind, UiRect place)
+    private Dictionary<ControlKind, UiRect> ShownPlaces()
     {
-        if (_needs.MenuOpen) return false;
-        if (_editor is not null) return true;
-        if (_collapsed && kind != ControlKind.Hide) return false;
+        if (_needs.MenuOpen) return [];
+        if (_editing is not null) return new(_editing.Places);
 
-        bool left = place.X + place.Width / 2 < Bounds.Width / 2;
-        return left ? !_needs.LeftTaken : !_needs.RightTaken;
+        IReadOnlyDictionary<ControlKind, UiRect> home = Places(PartKind.Bar);
+        UiRect[] panels = [.. GameParts.Places(_needs, (float)Bounds.Width, (float)Bounds.Height, PartKind.Panel)];
+        return Places(PartKind.Bar, PartKind.Plate)
+            .Where(place => !_collapsed || place.Key == ControlKind.Hide)
+            .Where(place => !IsTaken(home.GetValueOrDefault(place.Key, place.Value)) && !panels.Any(panel => ControlRoom.Overlap(panel, place.Value)))
+            .ToDictionary();
     }
+
+    /// <summary>
+    /// Whether what the player opened takes the half of the screen with <paramref name="place"/>. A control goes by its place without a building's panel:
+    /// one that this moves over the middle does not appear there when its own half is taken.
+    /// </summary>
+    private bool IsTaken(UiRect place) => place.X + place.Width / 2 < Bounds.Width / 2 ? _needs.LeftTaken : _needs.RightTaken;
 
     #endregion
 
@@ -447,14 +456,13 @@ internal sealed class TouchControls : UIView
     private bool CanEdit => _file is not null && _editor is null && _needs is { Keys: not null, MenuOpen: false, Building: false };
 
     /// <summary>
-    /// Opens the editor, with the places of play: a building's panel that moves controls up for now must not be saved with them.
+    /// Opens the editor, with the places of play: a building's panel that moves controls for now must not be saved with them.
     /// </summary>
     private void Edit()
     {
-        InterfaceNeeds play = _needs with { LeftTop = 0 };
         LetGo();
         if (_collapsed) ToggleCollapsed();
-        _editing = new LayoutEditing(Room(play), UsualPlaces(play), _layout);
+        _editing = new LayoutEditing(Room(PartKind.Bar), UsualPlaces(PartKind.Bar), _layout);
         _editor = new ControlEditor(_editing)
         {
             Frame = Bounds,
@@ -478,25 +486,25 @@ internal sealed class TouchControls : UIView
 
         _layout = layout;
         CloseEditor();
-        if (_cursorOn && !Places().ContainsKey(ControlKind.Cursor)) ToggleCursor();
+        if (_cursorOn && !Places(PartKind.Bar).ContainsKey(ControlKind.Cursor)) ToggleCursor();
         return true;
     }
 
     /// <summary>
-    /// Where the controls go now.
+    /// Where the controls go beside the game's parts of these <paramref name="kinds"/>.
     /// </summary>
-    private IReadOnlyDictionary<ControlKind, UiRect> Places() => _editing?.Places ?? OwnLayout?.Arrange(Room(_needs)) ?? UsualPlaces(_needs);
+    private Dictionary<ControlKind, UiRect> Places(params PartKind[] kinds) => OwnLayout?.Arrange(Room(kinds)) ?? UsualPlaces(kinds);
 
     /// <summary>
     /// Where the controls go without a layout of the player's.
     /// </summary>
-    private Dictionary<ControlKind, UiRect> UsualPlaces(InterfaceNeeds needs) =>
-        UsualLayout.Places(needs, Safe, (float)Bounds.Width, (float)Bounds.Height, HasSideRoom);
+    private Dictionary<ControlKind, UiRect> UsualPlaces(params PartKind[] kinds) =>
+        UsualLayout.Places(_needs, Safe, (float)Bounds.Width, (float)Bounds.Height, HasSideRoom, kinds);
 
     /// <summary>
-    /// The room for the player's controls.
+    /// The room for the player's controls beside the game's parts of these <paramref name="kinds"/>.
     /// </summary>
-    private ControlRoom Room(InterfaceNeeds needs) => new(Safe, UsualLayout.Taken(needs, Safe, (float)Bounds.Width, (float)Bounds.Height));
+    private ControlRoom Room(params PartKind[] kinds) => new(Safe, [.. GameParts.Places(_needs, (float)Bounds.Width, (float)Bounds.Height, kinds)]);
 
     /// <summary>
     /// The part of the screen that the Dynamic Island, the round corners and the Home indicator leave.

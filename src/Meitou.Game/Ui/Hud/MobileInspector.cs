@@ -93,6 +93,16 @@ internal sealed class MobileInspector(MobileKeys keys)
     public UiRect CardBounds { get; private set; }
 
     /// <summary>
+    /// The place of the card this frame, also when a building's panel is there instead or there is no character to show.
+    /// </summary>
+    public UiRect CardPlace { get; private set; }
+
+    /// <summary>
+    /// The rail's screen rectangle as last drawn, build mode's included.
+    /// </summary>
+    public UiRect RailBounds { get; private set; }
+
+    /// <summary>
     /// The open panel's screen rectangle as last drawn, empty while none is open.
     /// </summary>
     public UiRect PanelBounds { get; private set; }
@@ -134,8 +144,9 @@ internal sealed class MobileInspector(MobileKeys keys)
         canvas.Scale = s;
 
         var (railR, buttonH) = RailLayout(player, 8, s);
+        CardPlace = PlaceCard(player, railR, s);
         if (drawRail) DrawRail(canvas, player, railR, buttonH, s, player.Lead() is not null);
-        if (lead is not null) DrawCard(canvas, player, lead, railR, s, katanaDecor);
+        if (lead is not null) DrawCard(canvas, player, lead, s, katanaDecor);
 
         canvas.Scale = prevScale;
 
@@ -224,6 +235,7 @@ internal sealed class MobileInspector(MobileKeys keys)
     {
         canvas.Plate(railR);
         canvas.Input.RegisterHitArea(railR);
+        RailBounds = railR;
         keys.Begin();
 
         float width = MobileHud.RailButton * s;
@@ -306,19 +318,26 @@ internal sealed class MobileInspector(MobileKeys keys)
     #region Card and panels
 
     /// <summary>
-    /// Draws the small card at the bottom, right of the rail.
+    /// The small card's rectangle: at the bottom, right of the rail.
     /// </summary>
-    void DrawCard(KitCanvas canvas, PlayerInterface player, CharacterSnapshot lead, UiRect railR, float s, bool katanaDecor)
+    static UiRect PlaceCard(PlayerInterface player, UiRect railR, float s)
     {
         var room = MobileHud.Room(player);
-        float gap = CardGap * s;
-        float height = (CardHead + CardBody) * s + gap;
-        var bounds = new UiRect(railR.X + railR.Width + MobileHud.Margin * s, room.Y + room.Height - height, CardWidth * s, height);
+        float height = (CardHead + CardBody + CardGap) * s;
+        return new UiRect(railR.X + railR.Width + MobileHud.Margin * s, room.Y + room.Height - height, CardWidth * s, height);
+    }
+
+    /// <summary>
+    /// Draws the small card at <see cref="CardPlace"/>.
+    /// </summary>
+    void DrawCard(KitCanvas canvas, PlayerInterface player, CharacterSnapshot lead, float s, bool katanaDecor)
+    {
+        var bounds = CardPlace;
         CardBounds = bounds;
         canvas.Input.RegisterHitArea(bounds);
 
         var headR = bounds with { Height = CardHead * s };
-        var bodyR = new UiRect(bounds.X, headR.Y + headR.Height + gap, bounds.Width, CardBody * s);
+        var bodyR = new UiRect(bounds.X, headR.Y + headR.Height + CardGap * s, bounds.Width, CardBody * s);
         InspectorDock.DrawMobileCard(canvas, player, lead, headR, bodyR, s, katanaDecor);
     }
 

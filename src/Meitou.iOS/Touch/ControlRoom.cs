@@ -64,5 +64,5 @@ internal sealed record ControlRoom(UiRect Safe, IReadOnlyList<UiRect> Taken)
     /// <summary>
     /// Whether two rectangles share more than an edge.
     /// </summary>
-    private static bool Overlap(UiRect one, UiRect other) => one.Intersect(other) is { Width: > 0.01f, Height: > 0.01f };
+    public static bool Overlap(UiRect one, UiRect other) => one.Intersect(other) is { Width: > 0.01f, Height: > 0.01f };
 }

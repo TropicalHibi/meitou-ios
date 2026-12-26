@@ -34,9 +34,9 @@ internal static class UsualLayout
     private const float BarsShare = 0.35f;
 
     /// <summary>
-    /// The least space between the stick and a building's panel or build mode's plates, which are higher than the card.
+    /// The least space between the stick and what the game draws under it.
     /// </summary>
-    private const float PanelSpace = 4;
+    private const float PartSpace = 4;
 
     /// <summary>
     /// The buttons' two rows, from the right.
@@ -49,12 +49,14 @@ internal static class UsualLayout
 
     /// <summary>
     /// The places on a screen <paramref name="height"/> high with the safe part <paramref name="safe"/>: clear of the rails, whose width follows the
-    /// Interface scale, and of what stands at the bottom. <paramref name="sideRoom"/>: the room beside the safe part has space for a button.
+    /// Interface scale, and of the parts of these <paramref name="kinds"/> at the bottom. <paramref name="sideRoom"/>: the room beside the safe part has
+    /// space for a button.
     /// </summary>
-    public static Dictionary<ControlKind, UiRect> Places(InterfaceNeeds needs, UiRect safe, float width, float height, bool sideRoom)
+    public static Dictionary<ControlKind, UiRect> Places(InterfaceNeeds needs, UiRect safe, float width, float height, bool sideRoom,
+        params PartKind[] kinds)
     {
         float side = RailWidth(needs, safe, width);
-        float stickBottom = Math.Min(height * (1 - BarsShare), needs.LeftTop > 0 ? height * needs.LeftTop - PanelSpace : height);
+        float stickBottom = StickBottom(GameParts.Places(needs, width, height, kinds), safe.X + side, height);
 
         // Without room at the side, the game's Feedback button is in the way at the top.
         float top = safe.Y + (needs.Building && sideRoom ? Space : TopRoom);
@@ -67,16 +69,16 @@ internal static class UsualLayout
     }
 
     /// <summary>
-    /// What the game's phone layout draws at the edges and at the bottom: controls of the player's keep clear of it.
+    /// The lower edge of the stick at <paramref name="left"/>: clear of the <paramref name="parts"/> that the game draws there in the lower half.
     /// </summary>
-    public static List<UiRect> Taken(InterfaceNeeds needs, UiRect safe, float width, float height)
+    private static float StickBottom(IEnumerable<UiRect> parts, float left, float height)
     {
-        float side = RailWidth(needs, safe, width);
-        float bars = Math.Min(height * (1 - BarsShare), needs.LeftTop > 0 ? height * needs.LeftTop : height);
-        List<UiRect> taken = [new(0, 0, safe.X + side, height), new(safe.X + safe.Width - side, 0, width, height), new(0, bars, width, height)];
-        if (!needs.Building) taken.Add(new(0, 0, width, safe.Y + TopRoom));
+        UiRect column = new(left, height / 2, ControlSizes.Stick, height / 2);
+        IEnumerable<float> tops = parts
+            .Where(part => ControlRoom.Overlap(part, column))
+            .Select(part => part.Y - PartSpace);
 
-        return taken;
+        return Math.Min(height * (1 - BarsShare), tops.DefaultIfEmpty(height).Min());
     }
 
     /// <summary>
