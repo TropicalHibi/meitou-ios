@@ -56,7 +56,7 @@ internal static class TouchSettings
     /// <summary>
     /// The Interface scale at which a bar's unit has <see cref="LeastUnit"/>, in steps of a tenth: 1.5 on an iPhone 18 Pro, 1 on an iPad.
     /// </summary>
-    private static float Scale(HudRoom room)
+    public static float Scale(HudRoom room)
     {
         // The game's formula (HudComposer.ComputeBaseScale) without its limits, which a phone's picture does not reach.
         float unit = Math.Min(room.Width / 1920, room.Height / 1080) * 1.11f;
