@@ -78,6 +78,10 @@ gives is skipped, so the command line wins. A switch set in the file cannot be t
 a file that is not JSON (comments and trailing commas are allowed) ends the start with exit code 2. A server the Host game window starts
 (`--stop-with-host`) does not read it. In the image, `--listen 27015` is always given, so the file's `listen` is skipped.
 
+**[Local raid spawns](replication.md#server-rules)** default on in Clans and off in Co-op, following the running world's mode.
+Set `localRaidSpawns` to `true` or `false` or pass `--local-raid-spawns on` or `off` to override it. The bare flag means on.
+In Clans, `raidScaling` selects `"outposts"` (default), `"tier"` or `"off"` independently of where raids spawn.
+
 **Admin pause shortcut** defaults off on dedicated servers. Set `"adminPauseKey": true` or pass `--admin-pause-key on` to enable the pause binding
 (Space by default) for logged-in admins. They can still click the HUD pause button or Shift+click to force a pause.
 
@@ -92,16 +96,17 @@ three ticks, about 10 updates per second near 15 TPS and 8 at 12 TPS. A lower `s
 or pass `--adaptive-send-rate off` to use only the usual send deadlines. This leaves simulation speed and pause controls unchanged.
 
 Keys: `listen`, `listenBind`, `transport`, `playerMode`, `maxPlayers`, `public`, `serverName`, `publicPort`, `pauseWhenEmpty`, `adminPauseKey`, `releaseNormalSpeed`, `slowshift`, `sendRate`, `adaptiveSendRate`, `motd`, `freezeOffline`,
-`allowNonLatinNames`, `noOfflineRaids`, `offlineCagesOpen`, `forceCameraLeash`, `noCameraLeash`, `freeBuildingMoves`, `localHiddenSlots`, `sharedHiddenSlots`, `dyeAllGear`, `mutualWar`, `pvpZone`, `learnInPlace`,
-`interactionTime`, `bedHealRate`, `bedrollHealRate`, `navPrebake`, `navPrebakeRadius`, `ragdollProxy`, `animationProxy`, `simThreads`, `pinCores`, `hugePages`, `vendorRespawn`, `dailyRestock`,
+`allowNonLatinNames`, `noOfflineRaids`, `localRaidSpawns`, `raidScaling`, `noOfflineWar`, `offlineCagesOpen`, `forceCameraLeash`, `noCameraLeash`, `freeBuildingMoves`, `localHiddenSlots`, `sharedHiddenSlots`, `dyeAllGear`, `mutualWar`, `pvpZone`, `learnInPlace`,
+`interactionTime`, `navPrebake`, `navPrebakeRadius`, `ragdollProxy`, `animationProxy`, `simThreads`, `pinCores`, `hugePages`, `vendorRespawn`, `dailyRestock`,
 `dailyNpcWages`, `npcShoppingAllowance`, `npcConsumePurchases`, `npcPriceCeiling` ([NPC shopping](simulation.md#npc-shopping)),
 `marketOrderExpiry`, `hideUnfundedBuyOrders`, `suspendAbandonedShops` ([player market cleanup](simulation.md#player-market-cleanup)),
+`outpostUpkeep` (a string of four daily prices in tier order, e.g. `"100,200,400,800"`, or `0` to disable),
 `townPropertyUpkeep`, `townHouseBuyback` ([property upkeep and house returns](simulation.md#property-upkeep)),
 `perPlayerVendorCats`, `bossAttackSlots`, `bossRespawn`, `bossLeash`, `bossGuards`, `bossGuardRespawn`,
 `nestRespawn`, [`relocateNests`](simulation.md#nest-respawn-meitou-only), `lootRespawn`, `uniqueRespawn`, `barRecruitRespawn`, `npcRedress`, `bossRegear`,
 `townGuardRespawn`, `policeRespawn`, `civilianRespawn`, `npcProsthetics`, `npcReturnHome`, `prisonerDecay`, `freeOrphanedSlaves` ([town recovery](simulation.md#town-recovery)),
-`npcGateRepair`, `npcDoorRepair`, `npcBuildingRepair`, `npcTurretRepair`, `abandonedHouseReclaim`, `removeEmptyOutposts` ([infrastructure maintenance](simulation.md#infrastructure-maintenance)), `reclaimNotice`, `noLandlords`, `noRoadBuilding`, `noMeitouChatHighlight`, `blueprintRecovery`, `noTakeovers`, `npcRelationsChange`, `noBossAssassination`, `noPlayerShops`,
-`noFeedbackSaves`, `playerQuicksaves`, `playerChatChannels`, `globalChatOptOut`, `maxHousesPerTown`, `chatLocalRadius`, `noVoice`, `voiceRadius`, `charactersPerPlayer`, `coopFactionSize`, `coopSquadSize`, `coopMaxSquads`, `maxCoalitionFactions`, `bossLootClaimSeconds`, `noSparring`, `warOpenReinforcements`, `adminPort`, `adminBind`, `adminPassword`, `rconPort`, `rconBind`, `rconPassword`, `hostToken`, `pluginsDir` ([launch options](launch-options.md)).
+`npcGateRepair`, `npcDoorRepair`, `npcBuildingRepair`, `npcTurretRepair`, `abandonedHouseReclaim`, `abandonedBuildingDismantle`, `removeEmptyOutposts` ([infrastructure maintenance](simulation.md#infrastructure-maintenance)), `reclaimNotice`, `noLandlords`, `noRoadBuilding`, `noMeitouChatHighlight`, `blueprintRecovery`, `noTakeovers`, `npcRelationsChange`, `noBossAssassination`, `noPlayerShops`,
+`noFeedbackSaves`, `playerQuicksaves`, `playerChatChannels`, `globalChatOptOut`, `maxHousesPerTown`, `chatLocalRadius`, `noVoice`, `voiceRadius`, `charactersPerPlayer`, `coopFactionSize`, `coopSquadSize`, `coopMaxSquads`, `maxCoalitionFactions`, `bossLootClaimSeconds`, `noSparring`, `sparringXp`, `warOpenReinforcements`, `adminPort`, `adminBind`, `adminPassword`, `rconPort`, `rconBind`, `rconPassword`, `hostToken`, `pluginsDir` ([launch options](launch-options.md)).
 
 `adminPassword`, `rconPassword` and `hostToken` (strings) are file-only (no command-line flags, so they are not logged or exposed in process
 arguments); `MEITOU_ADMIN_PASSWORD`, `MEITOU_RCON_PASSWORD` and `MEITOU_HOST_TOKEN` override them when set and non-empty. `worldSetting` (also `worldSettings`, object of
@@ -153,7 +158,7 @@ The mouse wheel zooms the map about the pointer (1x to 8x). Each nameplate sits 
 The map also shows the players' property (`GET /api/property`, sampled every 5 seconds once asked): an orange marker for each player town, at
 its centre and named after it, and a blue one for each town where player factions own houses, each house named with its owner. In the property list
 each is listed with its owner (or how many factions own houses there) and buildings (alike ones counted, `Wall ×12`); a name centres the map on it. Checkboxes show or hide the players, the
-player towns and the owned city buildings, remembered in the browser.
+player towns and the owned city buildings, remembered in the browser. A search box filters all map markers and property entries by marker name.
 
 Chat keeps the last 100 accepted lines in memory across channels, with local timestamps and the game's colours for names, channels,
 mentions and coordinates. Only Global is selected on page load. Toggle Global, Faction, Local, Coalition and Other (custom channels)
@@ -366,5 +371,8 @@ Seats are not saved: after a load a player is found only once they have joined a
 - `build "<building>" <x> <z> --player <p> [--yaw <deg>]`: a finished building owned by the player's faction, as the level editor places one;
   `dismantle <building id>`: confirmed dismantle of a player-built building at once with material refund (follows a wall piece to its root,
   destroys interior furniture, refuses level buildings, town-built sites, active leases and non-furniture mounted children);
+  `dismantle --all [--player <player|clan>]` or `dismantle <place> --radius <m> [--player <player|clan>]`: dismantles matching player-built
+  buildings (children before parents, skipping leased and ineligible mounted sites), puts refunded ingredients into each owner faction's
+  persistent claimable stash (accessible anywhere from the top HUD banner), and notifies players immediately and on login;
   `unbuild <building id>`: removes a player-built one and what is mounted in it, without refund
 - `restartclan <player>` (free clans): restarts the player in a new clan, as the title menu's restart does; a clan they were alone in dies and is dissolved

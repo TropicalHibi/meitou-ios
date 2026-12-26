@@ -872,6 +872,11 @@ public sealed class ReplicaSession : ClientSession
     }
 
     /// <summary>
+    /// The tick the character <paramref name="id"/> was last shown fighting at; <see cref="long.MinValue"/> for never.
+    /// </summary>
+    internal long FoughtTick(CharacterId id) => _derived?.FoughtTick(id) ?? long.MinValue;
+
+    /// <summary>
     /// Verification: the server sends the derived kinds too and the derived events are only logged, to be paired with them.
     /// </summary>
     public bool ComparingEvents
@@ -981,9 +986,9 @@ public sealed class ReplicaSession : ClientSession
             else if (command is OrderCommand { Queued: false })
             {
                 _prediction = prediction is null ? null : (prediction, _connection.SendPing(), Stopwatch.GetTimestamp());
-                if (prediction is not null) _walk.Begin(prediction, _frame.Current);
-                else if (command is MoveOrder) _walk.HoldAll();
-                else _walk.CancelAll();
+                // Visual forward walk prediction slid characters in idle pose from standstill (#3741) and onto in-reach pickup targets (#3732);
+                // keep corridor routing and path preview while letting authoritative server interpolation drive character motion smoothly.
+                _walk.CancelAll();
 
                 _shown = null;
             }

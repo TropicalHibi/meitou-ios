@@ -269,6 +269,7 @@ sealed class GameBoot(GameHost host, NewGameStart? start) : IDisposable
     internal void ConfigureWorldSession()
     {
         WorldSwitch.ApplyAll(host.Config, host.LocalSession.World);
+        host.FrameRunner.SyncAutoSlowshift();
         host.LocalSession.GroundItemLimit = host.Config.GroundItemLimit;
         host.LocalSession.World.ActionLog = host.ActionLogs.Log;
         if (host.ServerHub?.Economy is { } economy)
@@ -477,6 +478,7 @@ sealed class GameBoot(GameHost host, NewGameStart? start) : IDisposable
         host.Player.ShowTownLimits = host.Config.ShowTownLimits;
         host.Player.WorldMap.SingleplayerMapPins = host.Config.SingleplayerMapPins;
         host.Player.PlayerTagRange = host.Config.PlayerTagRange;
+        host.Player.ShowFactionTag = host.Config.ShowFactionTag;
         host.Player.PortraitBar.HighlightIdlePortraits = host.Config.HighlightIdlePortraits;
         host.Player.Floaters = host.Config.Floaters;
         host.Player.GreyUnavailableVerbs = host.Config.GreyUnavailableVerbs;
@@ -491,6 +493,7 @@ sealed class GameBoot(GameHost host, NewGameStart? start) : IDisposable
         host.Player.FixFloaterRange = host.Config.FixFloaterRange;
         host.Player.FixReplaceTargetWindow = host.Config.FixReplaceTargetWindow;
         host.Player.FeedbackButtonInPlay = host.Config.FeedbackButton;
+        host.Player.FeedbackCheckActivity = host.Config.FeedbackCheckActivity;
         host.Player.MemoryWarning.GuardActive = () => host.Gpu?.Guard?.Active == true;
         host.Player.MemoryWarning.Enabled = host.Config.MemoryWarning;
         host.Player.Chat.Pings.Enabled = host.Config.ChatPings;

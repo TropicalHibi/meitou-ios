@@ -32,6 +32,7 @@ static class SettingsLink
         menu.CameraChanged = () => host.Config.ApplyCamera(host.Session.Camera.Settings);
         menu.TutorialsChanged = on => { if (host.Saves.Tutorials is { } t) t.Enabled = on; };
         menu.ResetTutorials = () => host.Saves.Tutorials?.Reset();
+        menu.DebugMenuChanged = on => { if (!on) host.DebugMenu.DebugMenuOpen = false; };
 
         if (host.Scene.Database is { } data) menu.LoadedAttackSlots = Simulation.Combat.CombatSystem.LoadedAttackSlots(data);
 
@@ -58,6 +59,8 @@ static class SettingsLink
         [nameof(UserConfig.SquadSkillXp)] = ApplyGameplay,
         [nameof(UserConfig.OthersXp)] = ApplyGameplay,
         [nameof(UserConfig.HealingRate)] = ApplyGameplay,
+        [nameof(UserConfig.BedHealRate)] = ApplyGameplay,
+        [nameof(UserConfig.BedrollHealRate)] = ApplyGameplay,
         [nameof(UserConfig.AttackSlots)] = Combat((combat, config) => combat.UseAttackSlots(config.AttackSlotsOption)),
         [nameof(UserConfig.FixGunnerFacing)] = Combat((combat, config) => combat.GunnerFacesBarrel = config.FixGunnerFacing),
         [nameof(UserConfig.FixPunchReach)] = Combat((combat, config) => combat.PunchReachFix = config.FixPunchReach),
@@ -176,6 +179,7 @@ static class SettingsLink
         ApplyCameraRotateSpeed(host, host.Config.CameraRotateSpeed);
         host.Config.EdgeScroll ??= Audio.AudioSystem.Setting(host.Install, "Edge scrolling", 1) != 0;
         host.Config.Tutorials ??= Audio.AudioSystem.Setting(host.Install, "tutorials", 1) != 0;
+        host.Config.Blood ??= Audio.AudioSystem.Setting(host.Install, "Blood", 1) != 0;
         host.Config.SeedCamera(host.Install);
         host.Config.ApplyCamera(host.Session.Camera.Settings);
         KeyMap.SwapButtons = host.Config.SwapMouseButtons == true;
