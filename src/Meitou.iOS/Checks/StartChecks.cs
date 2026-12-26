@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Meitou.Game.Host;
 using Meitou.Game.Rendering.Frame;
 using Meitou.Game.Settings;
@@ -26,8 +27,8 @@ internal static class StartChecks
             GameTakesTheOptions(folder);
             StepsStartTheRightGame(folder);
             OptionsFileIsRead(folder);
-            FrameLimitIsRead(folder);
-            FramesKeepTheirPace();
+            FrameLimitFitsTheScreen(folder);
+            FramesFollowTheTicks();
             FirstSettingsAreRead(folder);
         }
         finally
@@ -119,39 +120,47 @@ internal static class StartChecks
     }
 
     /// <summary>
-    /// The app takes its frame limit out of the options file, and leaves one without a number for the game to refuse.
+    /// A limit the phone cannot use becomes the default, the player's own stays, and the screen gets the nearest rate it has.
     /// </summary>
-    private static void FrameLimitIsRead(string folder)
+    private static void FrameLimitFitsTheScreen(string folder)
     {
-        string file = Path.Combine(folder, LaunchOptions.FileName);
-        File.WriteAllText(file, "--no-foliage --phone-fps 30 --no-water");
-        LaunchOptions read = LaunchOptions.Read(["Meitou"], folder);
-        EngineChecks.Require(read.FramesPerSecond == 30, "The frame limit is " + read.FramesPerSecond + ".");
-        EngineChecks.Require(read.Game.SequenceEqual(["--no-foliage", "--no-water"]), "The options are " + string.Join('|', read.Game) + ".");
+        string file = Path.Combine(folder, "frames", UserConfig.FileName);
+        EngineChecks.Require(FrameSettings.Correct(file) && UserConfig.Load(file).FpsLimit == 60, "The game's own default stays without a file.");
+        EngineChecks.Require(!FrameSettings.Correct(file), "A right limit is written again.");
 
-        File.WriteAllText(file, "--phone-fps many");
-        LaunchOptions wrong = LaunchOptions.Read(["Meitou"], folder);
-        EngineChecks.Require(wrong.FramesPerSecond is null && wrong.Game.Count == 2, "A frame limit without a number was taken.");
+        File.WriteAllText(file, """{"fpsLimit": 0}""");
+        EngineChecks.Require(FrameSettings.Correct(file) && UserConfig.Load(file).FpsLimit == 60, "No limit stays.");
+
+        File.WriteAllText(file, """{"fpsLimit": 120}""");
+        EngineChecks.Require(!FrameSettings.Correct(file) && UserConfig.Load(file).FpsLimit == 120, "The player's limit was replaced.");
+
+        int[] rates = [.. new[] { 0, 1, 34, 35, 55, 60, 71, 101, 360 }.Select(FrameTicks.Nearest)];
+        EngineChecks.Require(rates.SequenceEqual([0, 30, 30, 30, 60, 60, 80, 120, 120]), "The rates are " + string.Join(", ", rates) + ".");
     }
 
     /// <summary>
-    /// Quick frames wait for their turn, a slow one does not, and after a long pause the pace starts anew instead of catching up.
+    /// A frame waits for a tick, one tick lets one frame go however many came, and without a limit none waits.
     /// </summary>
-    private static void FramesKeepTheirPace()
+    private static void FramesFollowTheTicks()
     {
-        HandClock clock = new();
-        FramePace pace = new(30, clock);
-        TimeSpan first = pace.Next();
-        clock.Now += TimeSpan.FromMilliseconds(10);
-        TimeSpan quick = pace.Next();
-        EngineChecks.Require(first == TimeSpan.Zero && Math.Abs(quick.TotalMilliseconds - 23.3) < 0.1, "A quick frame waits " + quick + ".");
+        FrameTicks ticks = new() { Limit = 60 };
+        ticks.Tick();
+        ticks.Tick();
+        EngineChecks.Require(!Waits(ticks), "A late frame waits.");
+        EngineChecks.Require(Waits(ticks), "Missed ticks add up.");
 
-        clock.Now += TimeSpan.FromMilliseconds(63.4);
-        EngineChecks.Require(pace.Next() == TimeSpan.Zero, "A slow frame waits.");
+        ticks.Limit = 0;
+        EngineChecks.Require(!Waits(ticks), "A frame without a limit waits.");
+    }
 
-        clock.Now += TimeSpan.FromSeconds(60);
-        pace.Next();
-        EngineChecks.Require(pace.Next() > TimeSpan.FromMilliseconds(30), "The frames catch up after a pause.");
+    /// <summary>
+    /// Whether a frame waits when no tick comes: it goes on after 100 ms.
+    /// </summary>
+    private static bool Waits(FrameTicks ticks)
+    {
+        long started = Stopwatch.GetTimestamp();
+        ticks.Wait();
+        return Stopwatch.GetElapsedTime(started) > TimeSpan.FromMilliseconds(50);
     }
 
     /// <summary>

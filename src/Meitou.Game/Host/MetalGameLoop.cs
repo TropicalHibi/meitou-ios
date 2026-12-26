@@ -279,6 +279,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         _sceneRead = host.LoadScene is { } readScene ? Task.Run(readScene) : null;
         _display = GamePlatform.Current.OpenDisplay(host.WorldOptions.Width, host.WorldOptions.Height, vsync);
         _desktop = _display as IDesktopWindow;
+        _fpsLimit = _display.LimitFrames(_fpsLimit);
 
         _runFullScreen = StartsFullScreen();
         if (_headless) ShowNothing();
@@ -1530,7 +1531,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         QualityTiers.MetalTiers = true;   // the presets' Metal rows (QualityTiers.AllPresetToggles)
         _settingsValues = CreateMetalSettings();
         _settings = new SettingsMenu(hud, _settingsValues, host.Session.Bindings, SaveSettings,
-            new Slider("Frame limit", 0, 360, () => _fpsLimit, v => _fpsLimit = (int)MathF.Round(v), "0",
+            new Slider("Frame limit", 0, 360, () => _fpsLimit, v => _fpsLimit = _display.LimitFrames((int)MathF.Round(v)), "0",
                 Text: v => v <= 0 ? "Unlimited" : $"{v:0} fps"), host.Config)
         {
             UpscalerStatus = _upscaling.UpscalerStatusText,

@@ -72,6 +72,12 @@ internal interface IMetalDisplay : IDisposable
     double PresentPeriod { get; set; }
 
     /// <summary>
+    /// Asks for at most <paramref name="perSecond"/> frames a second (0: no limit); the limit that applies. A display that paces the frames itself holds
+    /// them in <see cref="HandleEvents"/> and may take the nearest rate its screen has. The others leave the limit to the loop.
+    /// </summary>
+    int LimitFrames(int perSecond) => perSecond;
+
+    /// <summary>
     /// How long the last <see cref="TryNextDrawable"/> waited, in ms.
     /// </summary>
     double LastDrawableWaitMilliseconds { get; }

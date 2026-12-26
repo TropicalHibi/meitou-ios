@@ -23,6 +23,9 @@
     <string>UIInterfaceOrientationLandscapeLeft</string>
     <string>UIInterfaceOrientationLandscapeRight</string>
   </array>
+  <!-- Without it iOS keeps the app at 60 frames a second. -->
+  <key>CADisableMinimumFrameDurationOnPhone</key>
+  <true/>
   <key>UILaunchScreen</key>
   <dict/>
   <key>UIApplicationSceneManifest</key>

@@ -69,8 +69,7 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
   `MEITOU_...=value` is an environment variable, single quotes keep double ones inside (`--exec 'gfx "Grass density x" 1'`), and a line that starts
   with # is left out. It is read when the app starts.
 - A first start writes the settings file with the Potato preset and without Discord (`Start/FirstSettings`); without a file the game takes High.
-- `--phone-fps <n>` in that file is the app's own: at most `n` frames a second. The game's frame limit does nothing on Metal with vsync, which is always
-  on here.
+- `--fps-limit <n>` in that file is the [frame limit](#the-platforms-parts) for one run, 0 for none. The benchmark always runs without one.
 - `--metal-gpu-budget` is a third of the memory iOS lets the app use, at least 1024 MB: the game's default is made for Macs.
 - `Logs/log.txt` gets the time, shader time and memory of each loading step, the frame times with iOS's heat level, a line whenever the memory use
   changed by 128 MB, and the battery's charge and the heat level at the start, the end, every 5 minutes and when the heat changes.
@@ -176,7 +175,11 @@ the game's entry point. The rules each class follows are in the interfaces' comm
 - **Background:** iOS [refuses GPU work](https://developer.apple.com/documentation/metal/preparing-your-metal-app-to-run-in-the-background) that is not
   scheduled when the app goes to the background. Every command buffer goes through `IMetalDisplay.Commit`, where `BackgroundGate` holds it, from any
   thread, until the app is back; the main thread waits until those sent before are scheduled. Between two frames the gate holds the game thread itself.
-- **Frame rate:** iOS keeps the app at 60 without `CADisableMinimumFrameDurationOnPhone` in `Info.plist`.
+- **Frame rate:** the game's Frame limit, 60 at first and at most 120, is the rate `Display/ScreenLink` asks of the screen, and a frame starts at each
+  of its ticks (`Display/FrameTicks`, `IMetalDisplay.LimitFrames`). An iPhone's ProMotion screen has 120, 80, 60, 48, 40, 30 and less; a limit between two
+  takes the nearer. Above 60 needs `CADisableMinimumFrameDurationOnPhone` in `Info.plist`, and iOS shows fewer in Low Power Mode or on a hot phone
+  ([Apple](https://developer.apple.com/documentation/quartzcore/optimizing-iphone-and-ipad-apps-to-support-promotion-displays)). `Start/FrameSettings`
+  makes a saved limit outside 30 to 120 the default at each start: the game's own is 150.
 - **Input:** a Bluetooth keyboard and [touch](#touch), which post to the same `PhoneInput`.
 - **Sound:** an Apple audio queue, without OpenAL. The ring switch mutes it. The voice chat microphone is off: it uses OpenAL directly.
 - **Files:** .NET's per-user data folder is the app's Documents, so settings and saves are in `Documents/Meitou`, seen in the Files app and backed up.

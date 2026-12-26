@@ -513,7 +513,10 @@ static class LauncherSchema
             new()
             {
                 Key = Key(nameof(UserConfig.FpsLimit)), Kind = SettingKind.Slider, Name = "Frame limit",
-                Description = SettingHints.SliderHint("Frame limit"), Default = defaults.FpsLimit, Shown = defaults.FpsLimit, Min = 0, Max = 360,
+                // An iPhone's screen shows 30 to 120 and always waits for its refresh, so the hint about vertical sync would mislead there.
+                Description = OperatingSystem.IsIOS() ? "" : SettingHints.SliderHint("Frame limit"),
+                Default = defaults.FpsLimit, Shown = defaults.FpsLimit,
+                Min = OperatingSystem.IsIOS() ? 30 : 0, Max = OperatingSystem.IsIOS() ? 120 : 360,
                 Step = 1, Suffix = " fps", OffBelow = 1, OffText = "Unlimited",
             },
             .. (!OperatingSystem.IsMacOS() ? FrameGenerationSettings(defaults) : []),

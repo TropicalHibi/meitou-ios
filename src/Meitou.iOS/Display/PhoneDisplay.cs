@@ -62,6 +62,16 @@ internal sealed class PhoneDisplay : IMetalDisplay
     private readonly BackgroundGate _gate = new();
 
     /// <summary>
+    /// Starts the frames with the screen's refresh.
+    /// </summary>
+    private readonly FrameTicks _ticks = new();
+
+    /// <summary>
+    /// The screen's refresh, which gives <see cref="_ticks"/> its ticks.
+    /// </summary>
+    private readonly ScreenLink _link;
+
+    /// <summary>
     /// The sizes the main thread posted, in points and pixels.
     /// </summary>
     private readonly ConcurrentQueue<(Vector2D<int> Points, Vector2D<int> Pixels)> _sizes = new();
@@ -77,7 +87,7 @@ internal sealed class PhoneDisplay : IMetalDisplay
     private long _presentStamp;
 
     /// <summary>
-    /// Takes over the view's layer and the input that belongs to the same screen.
+    /// Takes over the view's layer and the input that belongs to the same screen. Main thread.
     /// </summary>
     public PhoneDisplay(CAMetalLayer layer, Metal.IMTLDevice device, Metal.IMTLCommandQueue queue, PhoneInput input)
     {
@@ -85,6 +95,7 @@ internal sealed class PhoneDisplay : IMetalDisplay
         _device = device;
         _queue = queue;
         _input = input;
+        _link = new ScreenLink(_ticks.Tick);
         Device = new SharpMetal.Metal.MTLDevice((nint)device.Handle);
         Queue = new SharpMetal.Metal.MTLCommandQueue((nint)queue.Handle);
     }
@@ -110,9 +121,9 @@ internal sealed class PhoneDisplay : IMetalDisplay
     public (int Width, int Height)? ScreenPixels => FramebufferSize.X > 0 ? (FramebufferSize.X, FramebufferSize.Y) : null;
 
     /// <summary>
-    /// iOS keeps an iPhone app at 60 unless Info.plist has CADisableMinimumFrameDurationOnPhone.
+    /// The rate that is asked of the screen, which follows it; without a limit nothing is asked, and iOS shows 60.
     /// </summary>
-    public double RefreshRate => 60;
+    public double RefreshRate => _ticks.Limit > 0 ? _ticks.Limit : FrameTicks.Default;
 
     /// <summary>
     /// Never: iOS ends the app, not the game.
@@ -151,11 +162,6 @@ internal sealed class PhoneDisplay : IMetalDisplay
     /// Follows what the game does, from the names it handles the events under; null while the test screen runs.
     /// </summary>
     public GameProgress? Progress { get; set; }
-
-    /// <summary>
-    /// Holds the game's frames back to fewer than the screen shows; null: it does not.
-    /// </summary>
-    public FramePace? Pace { get; set; }
 
     #region Main thread
 
@@ -198,6 +204,21 @@ internal sealed class PhoneDisplay : IMetalDisplay
 
     #region Game thread
 
+    /// <summary>
+    /// Asks the screen for the nearest rate it has. iOS may show fewer, as in Low Power Mode or when the phone is hot; the frames then follow that.
+    /// </summary>
+    public int LimitFrames(int perSecond)
+    {
+        int limit = FrameTicks.Nearest(perSecond);
+        if (limit == _ticks.Limit) return limit;
+
+        _ticks.Limit = limit;
+        _link.Ask(limit);
+        Console.WriteLine($"display   frame limit {limit} (0: none)");
+
+        return limit;
+    }
+
     /// <inheritdoc/>
     public void HandleEvents(string during) => HandleEvents(during, newFrame: true);
 
@@ -209,7 +230,7 @@ internal sealed class PhoneDisplay : IMetalDisplay
         using GamePool pool = new();
 
         // Before the input is taken, so that the frame has the newest. Loading screens are not held back.
-        if (during == GameProgress.Frame && Pace is { } pace) Thread.Sleep(pace.Next());
+        if (during == GameProgress.Frame) _ticks.Wait();
 
         TakePosted(newFrame);
 
