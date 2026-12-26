@@ -35,7 +35,6 @@ If you try another iPhone, please [tell us how it runs](https://github.com/Tropi
 
 - **Use Metal upscaling (MetalFX)** in Settings > Display. It is greyed out, because it does nothing on the iPhone yet.
 - **Multiplayer and voice chat.** Neither is supported yet. An iPhone can't host a game, and joining one was never tried.
-- **Some Display settings do nothing:** Frame generation and the HDR settings have no effect, and Use Metal upscaling turns itself off again.
 
 ## Never tried
 
