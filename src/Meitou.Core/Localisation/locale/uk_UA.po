@@ -13533,6 +13533,9 @@ msgstr "Тут немає місця. Перемістіть елемент ке
 msgid "The layout could not be saved. The log says why."
 msgstr "Не вдалося зберегти розкладку. Причину вказано в журналі."
 
+msgid "Does nothing on iPhone yet"
+msgstr "Поки не діє"
+
 msgid "For a fair result, let the phone cool down, unplug it and turn off Low Power Mode."
 msgstr "Для чесного результату дайте iPhone охолонути, від'єднайте його від зарядки й вимкніть режим енергозбереження."
 

@@ -13528,6 +13528,9 @@ msgstr "ここには空きがありません。ボタンを動かすか、小さ
 msgid "The layout could not be saved. The log says why."
 msgstr "配置を保存できませんでした。理由はログにあります。"
 
+msgid "Does nothing on iPhone yet"
+msgstr "iPhoneではまだ効果なし"
+
 msgid "For a fair result, let the phone cool down, unplug it and turn off Low Power Mode."
 msgstr "正しく比べるために、iPhoneを冷まし、充電ケーブルを抜き、低電力モードをオフにしてください。"
 

@@ -14326,6 +14326,9 @@ msgstr "这里没有空位。请移动某个控件，或将其缩小。"
 msgid "The layout could not be saved. The log says why."
 msgstr "无法保存布局。原因见日志。"
 
+msgid "Does nothing on iPhone yet"
+msgstr "在 iPhone 上暂无效果"
+
 msgid "For a fair result, let the phone cool down, unplug it and turn off Low Power Mode."
 msgstr "为了得到可比较的结果，请先让 iPhone 冷却，拔掉充电线，并关闭低电量模式。"
 

@@ -13528,6 +13528,9 @@ msgstr "여기에는 자리가 없습니다. 버튼을 옮기거나 더 작게 �
 msgid "The layout could not be saved. The log says why."
 msgstr "배치를 저장하지 못했습니다. 이유는 로그에 있습니다."
 
+msgid "Does nothing on iPhone yet"
+msgstr "iPhone에서는 아직 효과 없음"
+
 msgid "For a fair result, let the phone cool down, unplug it and turn off Low Power Mode."
 msgstr "정확한 결과를 위해 iPhone을 식히고, 충전 케이블을 뽑고, 저전력 모드를 끄세요."
 

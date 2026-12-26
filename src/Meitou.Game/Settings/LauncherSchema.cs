@@ -369,6 +369,11 @@ static class LauncherSchema
     }
 
     /// <summary>
+    /// Whether the Display page has frame generation and HDR output, which only the Vulkan renderer draws: not on macOS, nor on iOS, which has no Vulkan.
+    /// </summary>
+    internal static bool VulkanDisplayRows => !OperatingSystem.IsMacOS() && !OperatingSystem.IsIOS();
+
+    /// <summary>
     /// Frame generation: the switch, and the provider (FSR 3, DLSS or FSR 4) as a slider of its own key.
     /// </summary>
     static SettingDescription[] FrameGenerationSettings(UserConfig defaults) =>
@@ -519,8 +524,8 @@ static class LauncherSchema
                 Min = OperatingSystem.IsIOS() ? 30 : 0, Max = OperatingSystem.IsIOS() ? 120 : 360,
                 Step = 1, Suffix = " fps", OffBelow = 1, OffText = "Unlimited",
             },
-            .. (!OperatingSystem.IsMacOS() ? FrameGenerationSettings(defaults) : []),
-            .. (!OperatingSystem.IsMacOS() ? HdrSettings(defaults) : []),
+            .. (VulkanDisplayRows ? FrameGenerationSettings(defaults) : []),
+            .. (VulkanDisplayRows ? HdrSettings(defaults) : []),
             new()
             {
                 Key = Key(nameof(UserConfig.TickAhead)), Kind = SettingKind.Slider, Name = "World tick alongside drawing",

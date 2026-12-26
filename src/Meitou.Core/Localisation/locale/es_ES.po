@@ -13536,6 +13536,9 @@ msgstr "Aquí no hay sitio. Mueve un control o haz uno más pequeño."
 msgid "The layout could not be saved. The log says why."
 msgstr "No se ha podido guardar el diseño. El registro indica el motivo."
 
+msgid "Does nothing on iPhone yet"
+msgstr "Aún sin efecto"
+
 msgid "For a fair result, let the phone cool down, unplug it and turn off Low Power Mode."
 msgstr "Para un resultado justo, deja que el iPhone se enfríe, desenchúfalo y desactiva el modo de bajo consumo."
 

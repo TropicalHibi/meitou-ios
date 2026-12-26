@@ -13537,6 +13537,9 @@ msgstr "Hier ist kein Platz. Verschiebe ein Bedienelement oder mach eins kleiner
 msgid "The layout could not be saved. The log says why."
 msgstr "Die Anordnung konnte nicht gespeichert werden. Der Grund steht im Protokoll."
 
+msgid "Does nothing on iPhone yet"
+msgstr "Noch ohne Wirkung"
+
 msgid "For a fair result, let the phone cool down, unplug it and turn off Low Power Mode."
 msgstr "Für ein faires Ergebnis: Lass das iPhone abkühlen, zieh das Ladekabel ab und schalte den Stromsparmodus aus."
 

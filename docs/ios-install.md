@@ -5,7 +5,8 @@ now and then, and the phone gets warm. What works so far is on the [progress pag
 
 ## What you need
 
-- An iPhone 18 Pro or later with iOS 27, with about 14 GB free. Other iPhones are not tested.
+- An iPhone 18 Pro with iOS 27, with about 14 GB free. Other iPhones are not tested, and older ones may not work:
+  [which iPhones may work](ios-known-problems.md#which-iphones-work).
 - A Windows PC with [iTunes](https://github.com/nab138/iloader#readme), which iloader needs to reach the iPhone, and a cable.
   The PC needs about 14 GB free for a clean copy of Kenshi.
 - Your own copy of Kenshi. The app brings no game files.

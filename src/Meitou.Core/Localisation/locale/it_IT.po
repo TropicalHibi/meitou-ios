@@ -13536,6 +13536,9 @@ msgstr "Qui non c'è spazio. Sposta un comando o rimpiccioliscine uno."
 msgid "The layout could not be saved. The log says why."
 msgstr "Impossibile salvare il layout. Il motivo è nel registro."
 
+msgid "Does nothing on iPhone yet"
+msgstr "Ancora senza effetto"
+
 msgid "For a fair result, let the phone cool down, unplug it and turn off Low Power Mode."
 msgstr "Per un risultato attendibile, lascia raffreddare l'iPhone, scollegalo e disattiva il risparmio energetico."
 
