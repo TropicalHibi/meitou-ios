@@ -36,7 +36,7 @@ internal enum StartStep
     Continue,
 
     /// <summary>
-    /// Meitou's own benchmark that needs no save, at the lowest quality; the game ends after it.
+    /// Meitou's own benchmark that needs no save; the game ends after it.
     /// </summary>
     Benchmark,
 }

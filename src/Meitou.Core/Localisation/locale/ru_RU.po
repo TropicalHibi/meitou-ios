@@ -13543,3 +13543,84 @@ msgstr "Здесь нет места. Переместите элемент уп
 
 msgid "The layout could not be saved. The log says why."
 msgstr "Не удалось сохранить раскладку. Причина указана в журнале."
+
+msgid "For a fair result, let the phone cool down, unplug it and turn off Low Power Mode."
+msgstr "Для честного результата дайте iPhone остыть, отключите его от зарядки и выключите режим энергосбережения."
+
+msgid "The run takes about three minutes. Don't leave the app or lock the phone meanwhile."
+msgstr "Тест длится около трёх минут. Не выходите из приложения и не блокируйте iPhone в это время."
+
+msgid "Low and Medium need more memory, so the app may close during the run. Your own settings stay as they are."
+msgstr "Низкому и среднему уровням нужно больше памяти, поэтому приложение может закрыться во время теста. Ваши настройки не изменятся."
+
+msgid "Low Power Mode is on now."
+msgstr "Сейчас включён режим энергосбережения."
+
+msgid "The phone is plugged in now."
+msgstr "iPhone сейчас подключён к питанию."
+
+msgid "The phone is warm now."
+msgstr "iPhone сейчас нагрет."
+
+msgid "Preset: {1}"
+msgstr "Пресет: {1}"
+
+msgid "Average: {1} frames a second"
+msgstr "В среднем: {1} кадров в секунду"
+
+msgid "Longest stop: {1} s"
+msgstr "Самая долгая остановка: {1} с"
+
+msgid "Heat level: {1} at the start, {2} at most"
+msgstr "Уровень нагрева: в начале {1}, максимум {2}"
+
+msgid "The benchmark always draws {1} pixels, so your own game can run faster or slower."
+msgstr "Тест всегда рисует {1} пикселей, поэтому ваша игра может идти быстрее или медленнее."
+
+msgid "You left the app during the run, so this result can't be compared. Please run it again."
+msgstr "Вы вышли из приложения во время теста, поэтому этот результат нельзя сравнивать. Запустите тест ещё раз."
+
+msgid "The app closed during the last benchmark. iOS does that when an app needs more memory than the phone can give."
+msgstr "Во время прошлого теста приложение закрылось. iOS делает это, когда приложению нужно больше памяти, чем может дать iPhone."
+
+msgid "That is worth sharing too: it shows which iPhones can't run the game yet."
+msgstr "Этим тоже стоит поделиться: так видно, на каких iPhone игра пока не работает."
+
+msgid "Highest memory use: {1} of {2} GB"
+msgstr "Максимум памяти: {1} из {2} ГБ"
+
+msgid "Highest memory use: {1} GB"
+msgstr "Максимум памяти: {1} ГБ"
+
+msgid "Share result opens a form on GitHub, which needs an account. Nothing is sent until you submit it there."
+msgstr "Кнопка «Поделиться результатом» открывает форму на GitHub, для неё нужна учётная запись. Ничего не отправляется, пока вы не отправите форму сами."
+
+msgid "Your launch-options.txt changes the benchmark, so its result can't be compared."
+msgstr "Ваш launch-options.txt меняет тест, поэтому его результат нельзя сравнивать."
+
+msgid "normal"
+msgstr "обычный"
+
+msgid "slightly raised"
+msgstr "слегка повышенный"
+
+msgid "high"
+msgstr "высокий"
+
+msgid "very high"
+msgstr "очень высокий"
+
+msgid "Last result"
+msgstr "Прошлый результат"
+
+msgid "The benchmark did not finish"
+msgstr "Тест не завершился"
+
+msgid "Benchmark result"
+msgstr "Результат теста"
+
+msgid "To play, close the app and open it again."
+msgstr "Чтобы играть, закройте приложение и откройте его снова."
+
+msgid "Share result"
+msgstr "Поделиться результатом"

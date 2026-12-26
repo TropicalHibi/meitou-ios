@@ -3,6 +3,7 @@ using Meitou.Game.Host;
 using Meitou.Game.Rendering.Frame;
 using Meitou.Game.Settings;
 using Meitou.Game.Ui;
+using Meitou.Ios.Bench;
 using Meitou.Ios.Display;
 using Meitou.Ios.Start;
 using Meitou.Ios.Touch;
@@ -104,7 +105,7 @@ internal static class StartChecks
     /// </summary>
     private static (GameOptions Game, WorldOptions World) Parse(StartStep step, string folder, string[] added)
     {
-        (GameOptions game, string[] rest) = GameOptions.Split(GameArguments.For(step, folder, "the save", "the results", 6000L << 20,
+        (GameOptions game, string[] rest) = GameOptions.Split(GameArguments.For(step, BenchmarkPreset.Potato, folder, "the save", "the results", 6000L << 20,
             new HudRoom(874, 402, 62, 21), added));
         WorldOptions? world = WorldOptions.Parse(rest);
         EngineChecks.Require(world is not null, "The game refused the options.");

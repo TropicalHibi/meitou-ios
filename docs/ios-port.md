@@ -60,7 +60,7 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
 | Main menu | `menu` | The game's normal start |
 | New game | `newgame` | `--new-game Wanderer` |
 | Continue | `continue` | `--load` with the newest whole save, Meitou's or one in the Kenshi folder; off without one |
-| Benchmark | `benchmark` | `--benchmark potato` with `shark-flyby`; results in `Documents/Benchmark`, then the game ends |
+| Benchmark | `benchmark` | `--benchmark` with `shark-flyby` at the chosen preset, by itself always `potato`; results in `Documents/Benchmark`, then the game ends ([more](#the-benchmark)) |
 
 - `--start <step>` among the app's launch arguments starts a step by itself. `Logs/test-status.txt` says how far it is: `waiting`, then `Floor: done` or
   `Floor: ended`. `tools/scripts/phone-test.ps1` uses both to go through the steps from a Windows PC; its `leave` step
@@ -84,6 +84,23 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
   `Process.iOS.cs` and with the platform analyzer). `GameConsole.CloseLog` reads the console again, so the app takes its log off the console instead
   before the game opens `log.txt` anew (`Start/AppLog`): with both, two writers would write over each other (**Verified** on Linux). Don't set
   `MEITOU_LOG_TIMES` there.
+
+### The benchmark
+
+The button first shows a hint, with what does not fit now (Low Power Mode, plugged in, warm), and the choice of Potato, Low or Medium. `Bench/BenchmarkScreen`
+reads the heat level and the memory use once a second and shows the result when the game has ended.
+
+- The numbers are the `flight` group of the game's `result.json`: the average and longest frame time without the 15 seconds in which the town settles.
+  Meitou's launcher shows the same group. The app adds its own highest memory use, loading included, and the heat level at the start and at most.
+- The scene is always 1920x1080 without a frame limit ([bench](bench.md)); play draws at the player's Render resolution.
+- The game neither reads nor writes the player's settings in a benchmark (`UserConfig.ForBenchmark`), so the preset is never kept, however the run ends.
+- An app gets no temperature from iOS ([Apple](https://developer.apple.com/forums/thread/696700)), only four
+  [levels](https://developer.apple.com/documentation/foundation/processinfo/thermalstate-swift.enum).
+- **Share result** opens the form `.github/ISSUE_TEMPLATE/benchmark.yml` in the browser with the phone's model, the versions of iOS and the app, and the
+  numbers (`Bench/BenchmarkReport`, `Start/IssueForm`). The app sends nothing itself. It is not offered when the player left the app during the run, which
+  stops the game, or when `launch-options.txt` changed it.
+- `Documents/Benchmark/phone.json` holds the run from its start. One without a result at the next start means that the app closed meanwhile: the start
+  screen says so once, and that can be shared too. A run that the player left is forgotten instead, since they may have closed the app.
 
 ### Saves
 
@@ -425,5 +442,5 @@ crash in, work in three fresh starts. The build window's storage line was not se
 | Frame limit | all six rates can be chosen; 30 is even; 40 is kept over a restart; 120 stays smooth after the Home Screen |
 | Frame limit at 120, Potato | 8.33 to 8.35 ms a frame for over a minute, heat Nominal; also smooth at 5x speed |
 | Play at 5x speed on the way into Squin, heat Serious | 26.5 ms a frame, with stops of up to 1.3 s; none noticed at 2x in Squin |
-| Meitou's benchmark at Shark, Potato, cool phone | 61.5 frames a second in the flight; battery 30.7 to 38.8 °C; 4777 MB at most, no iOS warning |
-| The same after five other steps | 39.5 frames a second; battery 38.0 to 44.2 °C; 5038 MB at most, 13 iOS warnings |
+| Meitou's benchmark at Shark, Potato, cool phone | 58.9 frames a second in the flight, 61.5 with the settling before it; battery 30.7 to 38.8 °C; 4777 MB at most, no iOS warning |
+| The same after five other steps | 31.4 frames a second in the flight, 39.5 with the settling; battery 38.0 to 44.2 °C; 5038 MB at most, 13 iOS warnings |

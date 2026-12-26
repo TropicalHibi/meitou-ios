@@ -13527,3 +13527,84 @@ msgstr "여기에는 자리가 없습니다. 버튼을 옮기거나 더 작게 �
 
 msgid "The layout could not be saved. The log says why."
 msgstr "배치를 저장하지 못했습니다. 이유는 로그에 있습니다."
+
+msgid "For a fair result, let the phone cool down, unplug it and turn off Low Power Mode."
+msgstr "정확한 결과를 위해 iPhone을 식히고, 충전 케이블을 뽑고, 저전력 모드를 끄세요."
+
+msgid "The run takes about three minutes. Don't leave the app or lock the phone meanwhile."
+msgstr "측정에는 약 3분이 걸립니다. 그동안 앱을 나가거나 iPhone을 잠그지 마세요."
+
+msgid "Low and Medium need more memory, so the app may close during the run. Your own settings stay as they are."
+msgstr "낮음과 중간은 메모리를 더 많이 쓰므로 측정 중에 앱이 닫힐 수 있습니다. 내 설정은 그대로 유지됩니다."
+
+msgid "Low Power Mode is on now."
+msgstr "저전력 모드가 켜져 있습니다."
+
+msgid "The phone is plugged in now."
+msgstr "iPhone이 전원에 연결되어 있습니다."
+
+msgid "The phone is warm now."
+msgstr "iPhone이 따뜻한 상태입니다."
+
+msgid "Preset: {1}"
+msgstr "프리셋: {1}"
+
+msgid "Average: {1} frames a second"
+msgstr "평균: 초당 {1}프레임"
+
+msgid "Longest stop: {1} s"
+msgstr "가장 긴 멈춤: {1}초"
+
+msgid "Heat level: {1} at the start, {2} at most"
+msgstr "발열 단계: 시작할 때 {1}, 최고 {2}"
+
+msgid "The benchmark always draws {1} pixels, so your own game can run faster or slower."
+msgstr "벤치마크는 항상 {1}픽셀로 그리므로 실제 게임은 더 빠르거나 느릴 수 있습니다."
+
+msgid "You left the app during the run, so this result can't be compared. Please run it again."
+msgstr "측정 중에 앱을 나갔으므로 이 결과는 비교할 수 없습니다. 다시 실행해 주세요."
+
+msgid "The app closed during the last benchmark. iOS does that when an app needs more memory than the phone can give."
+msgstr "지난 벤치마크 도중 앱이 닫혔습니다. 앱에 필요한 메모리가 iPhone이 줄 수 있는 것보다 많으면 iOS가 앱을 닫습니다."
+
+msgid "That is worth sharing too: it shows which iPhones can't run the game yet."
+msgstr "이 결과도 공유할 가치가 있습니다. 아직 게임을 실행할 수 없는 iPhone을 알려 주기 때문입니다."
+
+msgid "Highest memory use: {1} of {2} GB"
+msgstr "최대 메모리 사용량: {2}GB 중 {1}GB"
+
+msgid "Highest memory use: {1} GB"
+msgstr "최대 메모리 사용량: {1}GB"
+
+msgid "Share result opens a form on GitHub, which needs an account. Nothing is sent until you submit it there."
+msgstr "결과 공유를 누르면 GitHub 양식이 열리며 계정이 필요합니다. 그곳에서 제출하기 전에는 아무것도 전송되지 않습니다."
+
+msgid "Your launch-options.txt changes the benchmark, so its result can't be compared."
+msgstr "launch-options.txt가 벤치마크를 바꾸므로 결과를 비교할 수 없습니다."
+
+msgid "normal"
+msgstr "보통"
+
+msgid "slightly raised"
+msgstr "약간 높음"
+
+msgid "high"
+msgstr "높음"
+
+msgid "very high"
+msgstr "매우 높음"
+
+msgid "Last result"
+msgstr "지난 결과"
+
+msgid "The benchmark did not finish"
+msgstr "벤치마크가 끝나지 않았습니다"
+
+msgid "Benchmark result"
+msgstr "벤치마크 결과"
+
+msgid "To play, close the app and open it again."
+msgstr "게임을 하려면 앱을 닫았다가 다시 여세요."
+
+msgid "Share result"
+msgstr "결과 공유"

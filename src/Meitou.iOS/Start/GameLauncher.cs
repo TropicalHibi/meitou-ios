@@ -1,4 +1,5 @@
 using Meitou.Game.Host;
+using Meitou.Ios.Bench;
 using Meitou.Ios.Checks;
 using Meitou.Ios.Display;
 using Meitou.Ios.Touch;
@@ -22,6 +23,11 @@ internal sealed class GameLauncher
     /// The panel with the buttons.
     /// </summary>
     private readonly FilesPanel _panel;
+
+    /// <summary>
+    /// The hint before the benchmark and its result.
+    /// </summary>
+    private readonly BenchmarkScreen _benchmark;
 
     /// <summary>
     /// The thread the game runs on; null without Metal, when nothing can start.
@@ -76,12 +82,12 @@ internal sealed class GameLauncher
     /// <summary>
     /// Connects the panel's buttons.
     /// </summary>
-    public GameLauncher(GameView view, FilesPanel panel, GameThread? thread, LaunchOptions options)
+    public GameLauncher(GameView view, FilesPanel panel, BenchmarkScreen benchmark, GameThread? thread, LaunchOptions options)
     {
-        (_view, _panel, _thread, _options) = (view, panel, thread, options);
+        (_view, _panel, _benchmark, _thread, _options) = (view, panel, benchmark, thread, options);
         _leaveSave = new LeaveSave(GamePlatform.Current, BackgroundTime.Begin, TimeProvider.System);
         TestStatus.Write(null, TestStatus.Waiting);
-        panel.StartChosen = Begin;
+        panel.StartChosen = Choose;
         panel.KenshiReady = folder =>
         {
             _kenshi = folder;
@@ -107,6 +113,7 @@ internal sealed class GameLauncher
         SaveFolders.Recover(QuickSave.DefaultRoot);
         SaveFolders.ForgetContinue(UserConfig.DefaultPath);
         _checked = true;
+        if (_options.Start is null) _benchmark.ShowCutOff();
         Update();
     }
 
@@ -116,7 +123,10 @@ internal sealed class GameLauncher
     public void InFront(bool inFront)
     {
         UIApplication.SharedApplication.IdleTimerDisabled = inFront && _playing;
-        if (!inFront) _leaveSave.Withdraw();
+        if (inFront) return;
+
+        _leaveSave.Withdraw();
+        if (_playing) _benchmark.Left();
     }
 
     /// <summary>
@@ -135,6 +145,7 @@ internal sealed class GameLauncher
         _failed = true;
         Stopped(_started ?? _options.Start);
         Update();
+        _benchmark.Drop();
         _panel.Hidden = false;
         _view.ShowFailure(error.ToString());
     }
@@ -145,6 +156,7 @@ internal sealed class GameLauncher
     public void Ended(int code, Exception? error)
     {
         Stopped(_started);
+        if (_benchmark.Ended(error is null ? code : null)) return;
 
         string what = error is null ? Loc.Tr("The game has ended (code {1}).", code) : Loc.Tr("The game stopped on an error: {1}", error.Message);
         _view.ShowMessage(what + "\n" + Loc.Tr("Close the app and open it again. The details are in Logs/log.txt."));
@@ -174,9 +186,18 @@ internal sealed class GameLauncher
     }
 
     /// <summary>
-    /// Starts a step.
+    /// The player chose a step. The benchmark has a hint first; one that the test script asks for starts without.
     /// </summary>
-    private void Begin(StartStep step)
+    private void Choose(StartStep step)
+    {
+        if (step == StartStep.Benchmark) _benchmark.Ask(preset => Begin(step, preset));
+        else Begin(step);
+    }
+
+    /// <summary>
+    /// Starts a step; <paramref name="preset"/> is the benchmark's.
+    /// </summary>
+    private void Begin(StartStep step, BenchmarkPreset preset = BenchmarkPreset.Potato)
     {
         if (_thread is not { } thread || _kenshi is not { } kenshi || _view.Screen is not { } display) return;
 
@@ -200,11 +221,12 @@ internal sealed class GameLauncher
         InFront(true);
         _panel.Hidden = true;
         GameStarted?.Invoke(kenshi);
+        if (step == StartStep.Benchmark) _benchmark.Started(preset);
         MemoryWatch.Start();
         PowerWatch.Start();
 
         HudRoom room = _view.Room;
-        thread.Follow(() => GameStart.Run(step, kenshi, save, _options, display, room));
+        thread.Follow(() => GameStart.Run(step, preset, kenshi, save, _options, display, room));
     }
 
     /// <summary>

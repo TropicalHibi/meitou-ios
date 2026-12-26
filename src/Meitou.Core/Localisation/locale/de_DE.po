@@ -13536,3 +13536,84 @@ msgstr "Hier ist kein Platz. Verschiebe ein Bedienelement oder mach eins kleiner
 
 msgid "The layout could not be saved. The log says why."
 msgstr "Die Anordnung konnte nicht gespeichert werden. Der Grund steht im Protokoll."
+
+msgid "For a fair result, let the phone cool down, unplug it and turn off Low Power Mode."
+msgstr "Für ein faires Ergebnis: Lass das iPhone abkühlen, zieh das Ladekabel ab und schalte den Stromsparmodus aus."
+
+msgid "The run takes about three minutes. Don't leave the app or lock the phone meanwhile."
+msgstr "Der Lauf dauert etwa drei Minuten. Verlasse die App dabei nicht und sperre das iPhone nicht."
+
+msgid "Low and Medium need more memory, so the app may close during the run. Your own settings stay as they are."
+msgstr "Niedrig und Mittel brauchen mehr Speicher, daher kann sich die App während des Laufs schließen. Deine eigenen Einstellungen bleiben, wie sie sind."
+
+msgid "Low Power Mode is on now."
+msgstr "Der Stromsparmodus ist gerade an."
+
+msgid "The phone is plugged in now."
+msgstr "Das iPhone hängt gerade am Ladekabel."
+
+msgid "The phone is warm now."
+msgstr "Das iPhone ist gerade warm."
+
+msgid "Preset: {1}"
+msgstr "Voreinstellung: {1}"
+
+msgid "Average: {1} frames a second"
+msgstr "Durchschnitt: {1} Bilder pro Sekunde"
+
+msgid "Longest stop: {1} s"
+msgstr "Längster Stopp: {1} s"
+
+msgid "Heat level: {1} at the start, {2} at most"
+msgstr "Wärmestufe: {1} am Anfang, höchstens {2}"
+
+msgid "The benchmark always draws {1} pixels, so your own game can run faster or slower."
+msgstr "Der Benchmark zeichnet immer {1} Pixel, dein eigenes Spiel kann also schneller oder langsamer laufen."
+
+msgid "You left the app during the run, so this result can't be compared. Please run it again."
+msgstr "Du hast die App während des Laufs verlassen, daher ist dieses Ergebnis nicht vergleichbar. Bitte starte ihn noch einmal."
+
+msgid "The app closed during the last benchmark. iOS does that when an app needs more memory than the phone can give."
+msgstr "Die App hat sich während des letzten Benchmarks geschlossen. iOS macht das, wenn eine App mehr Speicher braucht, als das iPhone geben kann."
+
+msgid "That is worth sharing too: it shows which iPhones can't run the game yet."
+msgstr "Auch das ist es wert, geteilt zu werden: Es zeigt, auf welchen iPhones das Spiel noch nicht läuft."
+
+msgid "Highest memory use: {1} of {2} GB"
+msgstr "Höchster Speicherverbrauch: {1} von {2} GB"
+
+msgid "Highest memory use: {1} GB"
+msgstr "Höchster Speicherverbrauch: {1} GB"
+
+msgid "Share result opens a form on GitHub, which needs an account. Nothing is sent until you submit it there."
+msgstr "„Ergebnis teilen“ öffnet ein Formular auf GitHub, für das man ein Konto braucht. Gesendet wird erst, wenn du es dort abschickst."
+
+msgid "Your launch-options.txt changes the benchmark, so its result can't be compared."
+msgstr "Deine launch-options.txt verändert den Benchmark, daher ist das Ergebnis nicht vergleichbar."
+
+msgid "normal"
+msgstr "normal"
+
+msgid "slightly raised"
+msgstr "leicht erhöht"
+
+msgid "high"
+msgstr "hoch"
+
+msgid "very high"
+msgstr "sehr hoch"
+
+msgid "Last result"
+msgstr "Letztes Ergebnis"
+
+msgid "The benchmark did not finish"
+msgstr "Der Benchmark wurde nicht fertig"
+
+msgid "Benchmark result"
+msgstr "Benchmark-Ergebnis"
+
+msgid "To play, close the app and open it again."
+msgstr "Zum Spielen schließe die App und öffne sie wieder."
+
+msgid "Share result"
+msgstr "Ergebnis teilen"
