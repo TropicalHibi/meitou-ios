@@ -513,7 +513,10 @@ static class LauncherSchema
             new()
             {
                 Key = Key(nameof(UserConfig.FpsLimit)), Kind = SettingKind.Slider, Name = "Frame limit",
-                Description = SettingHints.SliderHint("Frame limit"), Default = defaults.FpsLimit, Shown = defaults.FpsLimit, Min = 0, Max = 360,
+                // An iPhone's screen shows 30 to 120 and always waits for its refresh, so the hint about vertical sync would mislead there.
+                Description = OperatingSystem.IsIOS() ? "" : SettingHints.SliderHint("Frame limit"),
+                Default = defaults.FpsLimit, Shown = defaults.FpsLimit,
+                Min = OperatingSystem.IsIOS() ? 30 : 0, Max = OperatingSystem.IsIOS() ? 120 : 360,
                 Step = 1, Suffix = " fps", OffBelow = 1, OffText = "Unlimited",
             },
             .. (!OperatingSystem.IsMacOS() ? FrameGenerationSettings(defaults) : []),
@@ -523,6 +526,11 @@ static class LauncherSchema
                 Key = Key(nameof(UserConfig.TickAhead)), Kind = SettingKind.Slider, Name = "World tick alongside drawing",
                 Description = SettingsMenu.TickAheadHint, Default = (int)defaults.TickAhead, Shown = (int)defaults.TickAhead, Min = 0, Max = 2,
                 Step = 1, Labels = [.. SettingsMenu.TickAheadChoices],
+            },
+            new()
+            {
+                Key = Key(nameof(UserConfig.Downshift)), Kind = SettingKind.Toggle, Name = SettingsMenu.DownshiftName,
+                Description = SettingsMenu.DownshiftHint, Default = defaults.Downshift ? 1 : 0,
             },
             .. (OperatingSystem.IsMacOS() ? MetalUpscalingSettings(defaults) : []),
             // Null defaults below: the game's value depends on the Faithful / Meitou mode and the computer until the setting is saved.

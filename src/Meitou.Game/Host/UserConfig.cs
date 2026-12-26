@@ -568,6 +568,12 @@ sealed class UserConfig
     [BenchmarkNeutral]
     public float PlayerTagRange { get; set; } = DefaultPlayerTagRange;
     /// <summary>
+    /// Shows the 3-letter faction tag in front of player names on multiplayer overhead tags (Interface settings, on by default; off keeps the
+    /// classic format).
+    /// </summary>
+    [BenchmarkNeutral]
+    public bool ShowFactionTag { get; set; } = true;
+    /// <summary>
     /// Highlights a squad member's portrait while the character is idle (Interface settings, off by default).
     /// </summary>
     [BenchmarkNeutral]
@@ -596,6 +602,12 @@ sealed class UserConfig
     /// open.
     /// </summary>
     public bool FeedbackButton { get; set; } = true;
+    /// <summary>
+    /// Check the player's submitted GitHub feedback issues for new comments or state changes on the main menu (Interface settings, default on;
+    /// <see cref="FeedbackActivity"/>).
+    /// </summary>
+    [BenchmarkNeutral]
+    public bool FeedbackCheckActivity { get; set; } = true;
 
     /// <summary>
     /// Share the current activity with the local Discord desktop client.
@@ -750,6 +762,11 @@ sealed class UserConfig
     /// as the game), while a tick is expensive, or always (the default). Running ahead adds up to a tick (33 ms) of input delay.
     /// </summary>
     public TickAheadMode TickAhead { get; set; } = TickAheadMode.Always;
+    /// <summary>
+    /// Drops the local simulation rate to 15 ticks per game second under sustained load (Display settings, next to <see cref="TickAhead"/>): on by
+    /// default on Medium quality and below, off on High and above.
+    /// </summary>
+    public bool Downshift { get; set; }
     /// <summary>
     /// How many enemies may swing at one target at once (Advanced settings, 1-5; plus the race's extra slots): Faithful
     /// <see cref="FaithfulAttackSlots"/> (the default, whatever the loaded CONSTANTS say), Meitou 3. A number chosen other than the
@@ -907,6 +924,18 @@ sealed class UserConfig
     /// The Healing rate slider's range (<see cref="HealingRate"/>): a quarter to ten times the game's.
     /// </summary>
     public const float MinHealingRate = 0.25f, MaxHealingRate = 10;
+    /// <summary>
+    /// What a raised bed's (BF_BED, <c>sleepinbed</c>) healing bonus is multiplied by (Advanced settings "Bed healing"; 1, as in the game;
+    /// docs/game/character-stats.md "Beds").
+    /// </summary>
+    [WorldSetting]
+    public float BedHealRate { get; set; } = 1;
+    /// <summary>
+    /// What a bedroll's (BF_BED, <c>sleeponfloor</c>) healing bonus is multiplied by (Advanced settings "Bedroll healing"; 1, as in the game;
+    /// docs/game/character-stats.md "Beds").
+    /// </summary>
+    [WorldSetting]
+    public float BedrollHealRate { get; set; } = 1;
     /// <summary>
     /// How many characters and animals the player faction may recruit (Advanced settings "Max faction size", <see cref="MinSquadLimit"/> …
     /// <see cref="MaxSquadLimit"/>; null: the loaded CONSTANTS <c>max faction size</c>, 30 in the base game).
@@ -1156,6 +1185,13 @@ sealed class UserConfig
     [WorldSetting]
     public bool FixTalkOverStarter { get; set; } = true;
     /// <summary>
+    /// Player replies to robot-only lines are hidden when the talker is neither a robot nor fitted with a robot limb (Fixes settings,
+    /// <see cref="Simulation.World.RobotReplyFix"/>; off: an organic talker whose squad includes a skeleton is offered those replies, as the game
+    /// does; docs/optional-fixes.md "Robot replies for organic talkers").
+    /// </summary>
+    [WorldSetting]
+    public bool FixRobotReply { get; set; } = true;
+    /// <summary>
     /// A prisoner you free thanks you even while its last line to you is still showing (Fixes settings, <see cref="Simulation.World.FreedThanksFix"/>;
     /// off: it says nothing and stays put, as the game does; docs/optional-fixes.md "Freed prisoners talked to just before stay silent").
     /// </summary>
@@ -1350,6 +1386,17 @@ sealed class UserConfig
     /// settings.cfg.
     /// </summary>
     public bool? Tutorials { get; set; }
+    /// <summary>
+    /// Blood decals and blood on weapons/gear (the original's <c>Blood</c>, default on; Gameplay settings); null until first used, then taken from
+    /// the install's settings.cfg.
+    /// </summary>
+    [BenchmarkNeutral]
+    public bool? Blood { get; set; }
+    /// <summary>
+    /// Whether the F10 (Ctrl+F10 on Metal) debug menu shortcut is enabled (Advanced settings, off by default).
+    /// </summary>
+    [BenchmarkNeutral]
+    public bool DebugMenu { get; set; }
     /// <summary>
     /// The original's `invert X` (default off) and `invert Y` (default on); Controls settings. Null until first used, then taken from the install's
     /// settings.cfg.
@@ -2335,6 +2382,10 @@ sealed class UserConfig
         SquadXp = float.IsFinite(SquadXp) ? Math.Clamp(SquadXp, MinXpRate, MaxXpRate) : 1;
         OthersXp = float.IsFinite(OthersXp) ? Math.Clamp(OthersXp, MinXpRate, MaxXpRate) : 1;
         HealingRate = float.IsFinite(HealingRate) ? Math.Clamp(HealingRate, MinHealingRate, MaxHealingRate) : 1;
+        BedHealRate = float.IsFinite(BedHealRate)
+            ? Math.Clamp(BedHealRate, Simulation.ServerScaling.MinBedHealRate, Simulation.ServerScaling.MaxBedHealRate) : 1;
+        BedrollHealRate = float.IsFinite(BedrollHealRate)
+            ? Math.Clamp(BedrollHealRate, Simulation.ServerScaling.MinBedHealRate, Simulation.ServerScaling.MaxBedHealRate) : 1;
         HighlightReach = Simulation.Player.PlayerSeat.ClampHighlightReach(HighlightReach);
         PlayerTagRange = ClampPlayerTagRange(PlayerTagRange);
         SquadSkillXp = SkillXp.Kept(SquadSkillXp);

@@ -46,7 +46,10 @@ Parsed in `src/Meitou.Game/Host/GameOptions.cs` and `Program.cs`. Any flags not 
 | `--rcon-port <port>` | 1-65535 | off | With `--listen` and `MEITOU_RCON_PASSWORD` (or `rconPassword` in `meitou.server.json`): opens a Source RCON TCP listener on this port ([RCON](dedicated-server.md#rcon)). |
 | `--rcon-bind <address>` | IP address | `127.0.0.1` | With `--rcon-port`: the IP address the Source RCON listener binds to ([RCON](dedicated-server.md#rcon)). |
 | `--freeze-offline` | | off | Suspend offline factions' characters and bases, including in loaded zones. See [server rules](replication.md#server-rules). |
+| `--local-raid-spawns [on\|off]` | `on`, `off` | on in clans, off in co-op | [Spawn hostile raids outside player outposts after the countdown](replication.md#server-rules). |
+| `--raid-scaling <mode>` | `outposts`, `tier`, `off` | `outposts` | Clans only. [Scale raid size by the clan's outpost count or the target's tier](replication.md#server-rules). |
 | `--no-offline-raids` | | off | Block hostile campaigns against offline factions and recall active raids. |
+| `--no-offline-war` | | off | With `--server`: block war declarations and unprovoked attacks against offline human factions ([war and peace](simulation.md#war-and-peace)). |
 | `--offline-cages-open` | | off | With `--server`: an offline clan's locked cages, poles and peelers do not hold other clans' player characters ([offline cages](simulation.md#server-scaling)). |
 | `--no-camera-leash` | | off | Let clients' cameras leave their own faction; without it only admins' may ([server rules](replication.md#server-rules)). |
 | `--force-camera-leash` | | on | Keep clients' cameras but admins' near their own faction regardless of local settings; turns a `--no-camera-leash` before it off. |
@@ -64,6 +67,7 @@ Parsed in `src/Meitou.Game/Host/GameOptions.cs` and `Program.cs`. Any flags not 
 | `--boss-loot-claim-seconds <s>` | 0-600 | `120` | With `--server`: exclusive loot/carry claim window on a downed unique boss for the solo faction or coalition that dealt strictly more than 50% of its damage received (`0`: disabled; [boss loot claim](simulation.md#boss-loot-claim)). |
 | `--allow-non-latin-names` | | off | Allow any script in new faction and building names. By default servers accept Latin letters, digits, spaces and punctuation. Existing names stay. Faction names need at least three characters including a letter or digit either way. |
 | `--no-sparring` | | off | In Clans, disable sparring. Otherwise select one fighter and right-click another clan’s fighter to invite them to fight until KO. |
+| `--sparring-xp <x>` | 0-10 | `0.5` | In Clans, multiplier on combat XP gained while sparring (0: none, 1: normal). |
 | `--war-open-reinforcements` | | off | With `--server`: allows factions joining an active [N-to-N war](simulation.md#coalitions-and-n-to-n-wars) mid-war with only the joined side's war leader approving instead of both war leaders. |
 | `--pvp-zone` | `<names>` | `Bast` | With `--listen`: the biome groups (comma-separated names or string ids) of the [PvP zone](simulation.md#pvp-zone), where human factions attack and rob each other without a war and start none; `off`: no zone. |
 | `--learn-in-place` | | off | Blueprints and map items are read where they lie, for the reader's faction, and never move ([Learn in place](game/loot-recovery.md#learn-in-place)). |
@@ -76,6 +80,7 @@ Parsed in `src/Meitou.Game/Host/GameOptions.cs` and `Program.cs`. Any flags not 
 | `--hide-unfunded-buy-orders` | | off | With `--server`: hide unfunded player shop buy orders and cap advertised quantities to affordable units ([player market cleanup](simulation.md#player-market-cleanup)). |
 | `--suspend-abandoned-shops` | | off | With `--server`: suspend player shops of inactive or dissolved factions using `--abandoned-house-reclaim` days, resuming on return ([player market cleanup](simulation.md#player-market-cleanup)). |
 | `--town-house-buyback <percent>` | 0-100 | `75` (0 disables) | With `--server`, share of the current city price paid for [house returns](simulation.md#property-upkeep). |
+| `--outpost-upkeep <t0,t1,t2,t3>` | Four non-negative integers or `0` to disable | `100,200,400,800` in Clans, otherwise `0` | With `--server`, [daily cats per outpost by tier](simulation.md#property-upkeep). |
 | `--town-property-upkeep <percent>` | 0-100 | `1` (0 disables) | With `--server`: daily percentage upkeep per in-game day on player-owned NPC-town real estate from reference value ([property upkeep](simulation.md#property-upkeep)). |
 | `--per-player-vendor-cats` | | off | With `--server`: each player faction trades with its own share of a trader's purse; without it all share one, as in the game ([per-player vendor cats](simulation.md#per-player-vendor-cats-meitou-only)). |
 | `--vendor-respawn` | | off | With `--server`: a town shop whose vendor is dead, caged or carried off for a game day gets a new one, and the old one trades no more ([vendor respawn](simulation.md#vendor-respawn-meitou-only)). |
@@ -93,7 +98,7 @@ Parsed in `src/Meitou.Game/Host/GameOptions.cs` and `Program.cs`. Any flags not 
 | `--boss-regear <hours>` | 0-2400 | `72` (0 disables) | With `--server`: a looted or partially looted unique boss re-gears emptied slots that many game hours after a player last took from it or gave to it unless kidnapped ([NPC redress](simulation.md#npc-redress-meitou-only)). |
 | `--town-guard-respawn <hours>` | 0-2400 | `72` (0 disables) | With `--server`: replace missing town guards ([town recovery](simulation.md#town-recovery)). |
 | `--police-respawn <hours>` | 0-2400 | `48` (0 disables) | With `--server`: replace police chiefs and bounty collectors ([town recovery](simulation.md#town-recovery)). |
-| `--civilian-respawn <hours>` | 0-2400 | `12` (0 disables) | With `--server`: restore one missing civilian per eligible town each interval ([town recovery](simulation.md#town-recovery)). |
+| `--civilian-respawn <hours>` | 0-2400 | `8` (0 disables) | With `--server`: restore one missing civilian per eligible town each interval ([town recovery](simulation.md#town-recovery)). |
 | `--npc-prosthetics <hours>` | 0-2400 | `72` (0 disables) | With `--server`: fit prosthetics to NPCs with missing limbs ([town recovery](simulation.md#town-recovery)). |
 | `--npc-return-home <hours>` | 0-2400 | `24` (0 disables) | With `--server`: return stranded town residents after inactivity ([town recovery](simulation.md#town-recovery)). |
 | `--prisoner-decay <hours>` | 0-2400 | `12` (0 disables) | With `--server`: remove dead NPC prisoners from cages ([town recovery](simulation.md#town-recovery)). |
@@ -103,6 +108,7 @@ Parsed in `src/Meitou.Game/Host/GameOptions.cs` and `Program.cs`. Any flags not 
 | `--npc-building-repair <hours>` | 0-2400 | `24` (0 disables) | With `--server`: gradually repair damaged NPC buildings while out of combat, in game hours from empty to full ([infrastructure maintenance](simulation.md#infrastructure-maintenance)). |
 | `--npc-turret-repair <hours>` | 0-2400 | `48` (0 disables) | With `--server`: repair broken NPC turret sites after that many game hours ([infrastructure maintenance](simulation.md#infrastructure-maintenance)). |
 | `--abandoned-house-reclaim <days>` | 0-3650 | `14` (0 disables) | With `--server`: reclaim player-owned city houses after that many real days of clan inactivity ([infrastructure maintenance](simulation.md#infrastructure-maintenance)). |
+| `--abandoned-building-dismantle <days>` | 0-3650 | `7` (0 disables) | With `--server`: dismantle player-built buildings of solo, unallied factions after that many real days of inactivity, placing refunded ingredients in the faction's claimable stash ([infrastructure maintenance](simulation.md#infrastructure-maintenance)). |
 | `--remove-empty-outposts <on\|off>` | `on`, `off` | `on` | With `--server`: remove player outposts once no meaningful structures remain ([infrastructure maintenance](simulation.md#infrastructure-maintenance)). |
 | `--blueprint-recovery <days>` | 0, 1-60 | `0` (never) | With `--server`: an ordinary blueprint from a one-time loot site comes back once in its container that many game days after its last copy anywhere was destroyed ([recovery](game/loot-recovery.md#recovery)). |
 | `--no-meitou-chat-highlight` | | off | With `--listen`: disables highlighting the chat names of players carrying a Meitou-grade weapon in yellow with an explanatory tooltip ([chat](replication.md#chat)); on by default. |
@@ -122,8 +128,6 @@ Parsed in `src/Meitou.Game/Host/GameOptions.cs` and `Program.cs`. Any flags not 
 | `--no-landlords` | | off | With `--server`: no landlords: houses of outposts are not sold, given or traded on their own and nobody reclaims a house by [eminent domain](simulation.md#eminent-domain) (pending reclaims are called off), and nothing is [rented out](simulation.md#renting) (leases end). Town-house sales stay. |
 | `--no-road-building` | | off | With `--server`: blocks placing or moving exterior buildings within 25 m (250 world units) beyond any road's half-width ([server rules](replication.md#server-rules)); interior furniture and non-obstacle camp items stay allowed. |
 | `--interaction-time <x>` | 0.01-100 | `1` | With `--server`: picking a lock and cutting a lock or shackles with a tool take x times the game's time (0.5: half as long; [server rules](replication.md#server-rules)). |
-| `--bed-heal-rate <x>` | 0.25-10 | `2` | With `--server`: a raised bed's (Bed, Old Bed) healing bonus is multiplied by x; 1 is the game's ([beds](game/character-stats.md#beds-fun_140652000-verified-decompile)). |
-| `--bedroll-heal-rate <x>` | 0.25-10 | `2` | With `--server`: the same for a bedroll (Camp Bed, Fish Bed). |
 | `--motd <text>` | text | empty | Greet the joining player in a message box they close with Ok. |
 | `--send-rate <n>` | integer | `15` | With `--listen`, target updates per real second at every game speed (`ServerScaling.SendRate`). |
 | `--adaptive-send-rate <on\|off>` | `on`, `off` | `on` | Dedicated server with `--listen`. Below 15 actual ticks per second, send twice every three ticks ([server config](dedicated-server.md#server-config)). |
@@ -353,10 +357,10 @@ When an option maps to a settings row, it overrides that setting for the current
 | `--water-waves <n>` | `128` or `256` | `256` | Wave resolution of the Meitou water: the texels a side of each of its four wave maps (Graphics > Water: Water wave resolution, startup only). `--water-ocean <n>`, its old name, is still taken (`64` runs `128`). |
 | `--water-reflection <0..4>` | `0` to `4` | `4` | Water reflection detail (`0` = sky only, `4` = includes trees and rocks). |
 | `--reflection-samples <n>` | samples | `4` | Samples per texel for half-res reflections (Reflection samples: off, 2x, 4x, 8x, live). |
-| `--texture-quality <0..4>` | `0` to `4` | `0` | Drops `n` top mip levels from compressed textures (`0` = full resolution). |
-| `--character-texture-quality <0..4>` | `0` to `4` | `--texture-quality` | Overrides texture mip drop for character textures only. |
-| `--terrain-texture-quality <0..4>` | `0` to `4` | `--texture-quality` | Overrides texture mip drop for terrain textures only. |
-| `--object-texture-quality <0..4>` | `0` to `4` | `--texture-quality` | Overrides texture mip drop for building and object textures only. |
+| `--texture-quality <0..4>` | `0` to `4` | `0` | Drops `n` top mip levels from compressed textures (`0` = full resolution). Applies to this run only (not saved). |
+| `--character-texture-quality <0..4>` | `0` to `4` | `--texture-quality` | Overrides texture mip drop for character textures only. Applies to this run only (not saved). |
+| `--terrain-texture-quality <0..4>` | `0` to `4` | `--texture-quality` | Overrides texture mip drop for terrain textures only. Applies to this run only (not saved). |
+| `--object-texture-quality <0..4>` | `0` to `4` | `--texture-quality` | Overrides texture mip drop for building and object textures only. Applies to this run only (not saved). |
 | `--anisotropy <n>` | `1` to `16` | `16` | Maximum anisotropic texture filtering. |
 | `--shadow-quality <0\|1\|2>` | `0`, `1`, or `2` | `2` | Shadow map resolution: `1024`, `2048`, or `4096`. |
 | `--shadow-range <u>` | units (`0` = off) | `5000` (`10000` with Meitou shadows) | Shadow draw distance, clamped to `1000..9000` (or `1000..15000` with Meitou shadows). |

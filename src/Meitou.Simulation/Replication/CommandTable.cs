@@ -130,6 +130,7 @@ public static class CommandTable
         new(62, typeof(Player.SquadAiCommand), CommandAccess.Seat),
         new(63, typeof(Player.SquadFormationCommand), CommandAccess.Seat),
         new(64, typeof(Player.RenameFactionCommand), CommandAccess.Seat),
+        new(299, typeof(Player.SetFactionTagCommand), CommandAccess.Seat),
         new(216, typeof(Player.SetFactionColourCommand), CommandAccess.Seat),
 
         // Items, inventories, trade and conversations
@@ -396,6 +397,7 @@ public static class CommandTable
         new(288, typeof(ChristmasCostume), CommandAccess.Seat),
         new(289, typeof(Ground.SetMapOrigin), CommandAccess.Mod),
         new(290, typeof(Items.SetHeadgearHair), CommandAccess.Seat),
+        new(300, typeof(Construction.DismantleStashCommand), CommandAccess.Seat),
     ];
 
     /// <summary>

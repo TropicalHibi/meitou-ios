@@ -4,6 +4,27 @@ using Meitou.Simulation.Navigation;
 namespace Meitou.Simulation;
 
 /// <summary>
+/// How Clans servers increase the size of hostile raids against player outposts.
+/// </summary>
+public enum RaidScaling
+{
+    /// <summary>
+    /// Use the campaign's normal strength.
+    /// </summary>
+    Off,
+
+    /// <summary>
+    /// Each additional outpost owned by the defending clan increases the force sent to any of them.
+    /// </summary>
+    Outposts,
+
+    /// <summary>
+    /// Use the targeted settlement's town tier.
+    /// </summary>
+    Tier,
+}
+
+/// <summary>
 /// How a dedicated server's world scales to many players (docs/simulation.md "Server scaling"; <b>Engine</b>, not in the original): set as
 /// <see cref="WorldSettings.Server"/> by <c>--server</c>. A single player's world has none, and nothing here changes it.
 /// </summary>
@@ -18,6 +39,11 @@ public sealed record ServerScaling
     /// Prevent hostile campaigns against offline factions.
     /// </summary>
     public bool NoOfflineRaids { get; init; }
+
+    /// <summary>
+    /// Prevent declaring war on (or provoking war against) offline human factions (<c>--no-offline-war</c>; docs/simulation.md "War and peace").
+    /// </summary>
+    public bool NoOfflineWar { get; init; }
 
     /// <summary>
     /// A locked cage, pole or peeler of a clan no connected player plays does not hold another clan's player character: it may escape, be set free
@@ -153,6 +179,11 @@ public sealed record ServerScaling
     public float TownPropertyUpkeepPercent { get; init; } = DefaultTownPropertyUpkeepPercent;
 
     /// <summary>
+    /// Optional daily cats per outpost tier. Null selects the mode default.
+    /// </summary>
+    public OutpostPrices? OutpostUpkeep { get; init; }
+
+    /// <summary>
     /// Former trader time limit switch retained for mods built against 0.39.1. Shared traders ignore it.
     /// </summary>
     public bool TraderTimeLimit { get; init; }
@@ -279,7 +310,7 @@ public sealed record ServerScaling
     /// <summary>
     /// Replenish missing civilian residents after this many game hours (0 disables).
     /// </summary>
-    public float CivilianRespawnHours { get; init; } = 12;
+    public float CivilianRespawnHours { get; init; } = 8;
 
     /// <summary>
     /// Fit prosthetics to NPCs with missing limbs after this many game hours (0 disables).
@@ -325,6 +356,13 @@ public sealed record ServerScaling
     /// Reclaim abandoned player-owned city houses after this many real days of clan inactivity (<c>--abandoned-house-reclaim</c>; 0 disables).
     /// </summary>
     public float AbandonedHouseReclaimDays { get; init; } = 14;
+
+    /// <summary>
+    /// Automatically dismantle player-built buildings of solo, unallied factions after this many real days of inactivity
+    /// (<c>--abandoned-building-dismantle</c>; default 7, 0 disables). Refunded ingredients move to the faction's claimable
+    /// <see cref="Construction.DismantleStash"/>.
+    /// </summary>
+    public float AbandonedBuildingDismantleDays { get; init; } = 7;
 
     /// <summary>
     /// The most <see cref="AbandonedHouseReclaimDays"/> may be (engine choice: 10 real years).
@@ -452,18 +490,18 @@ public sealed record ServerScaling
     public const float MinInteractionTime = 0.01f, MaxInteractionTime = 100;
 
     /// <summary>
-    /// What a bed's healing bonus is multiplied by in a raised bed (a BF_BED lain in with <c>sleepinbed</c>: Bed, Old Bed; <c>--bed-heal-rate</c>;
-    /// docs/game/character-stats.md "Beds"). From <see cref="MinBedHealRate"/> to <see cref="MaxBedHealRate"/>; 2 by default (engine choice).
+    /// Unused by the simulation (bed healing moved to <see cref="Bodies.BodyOptions.BedHealRate"/>); kept for API compatibility.
     /// </summary>
     public float BedHealRate { get; init; } = 2;
 
     /// <summary>
-    /// The same in a bedroll (a BF_BED lain in with <c>sleeponfloor</c>: Camp Bed, Fish Bed; <c>--bedroll-heal-rate</c>); 2 by default.
+    /// Unused by the simulation (bedroll healing moved to <see cref="Bodies.BodyOptions.BedrollHealRate"/>); kept for API compatibility.
     /// </summary>
     public float BedrollHealRate { get; init; } = 2;
 
     /// <summary>
-    /// The range <see cref="BedHealRate"/> and <see cref="BedrollHealRate"/> are taken from (engine choice, as the Healing rate setting's).
+    /// The range <see cref="Bodies.BodyOptions.BedHealRate"/> and <see cref="Bodies.BodyOptions.BedrollHealRate"/> are taken from (engine choice, as
+    /// the Healing rate setting's).
     /// </summary>
     public const float MinBedHealRate = 0.25f, MaxBedHealRate = 10;
 
@@ -471,6 +509,34 @@ public sealed record ServerScaling
     /// The settings a <c>--server</c> run takes.
     /// </summary>
     public static ServerScaling Default { get; } = new();
+
+    #region Outpost raids
+
+    /// <summary>
+    /// Explicit local raid spawn policy, or null to follow the world's current player mode.
+    /// </summary>
+    internal bool? LocalRaidSpawnsOverride { get; init; }
+
+    /// <summary>
+    /// Enable local raid spawns in both modes. Use <see cref="LocalRaidSpawnsFor"/> to include the default for a specific mode.
+    /// </summary>
+    public bool LocalRaidSpawns
+    {
+        get => LocalRaidSpawnsOverride == true;
+        init => LocalRaidSpawnsOverride = value;
+    }
+
+    /// <summary>
+    /// What increases the number of raiders sent against a player outpost in Clans.
+    /// </summary>
+    public RaidScaling RaidScaling { get; init; } = RaidScaling.Outposts;
+
+    /// <summary>
+    /// Spawn hostile raids outside the target player outpost after the countdown. A saved world can select Clans without a launch flag.
+    /// </summary>
+    public bool LocalRaidSpawnsFor(Player.PlayerMode mode) => LocalRaidSpawnsOverride ?? mode == Player.PlayerMode.FreeClans;
+
+    #endregion
 
     #region Far cadence tiers
 
@@ -777,6 +843,21 @@ public sealed record ServerScaling
     /// Disable consensual sparring between clans.
     /// </summary>
     public bool NoSparring { get; init; }
+
+    /// <summary>
+    /// Default multiplier on combat XP gained while sparring (<c>--sparring-xp</c>).
+    /// </summary>
+    public const float DefaultSparringXp = 0.5f;
+
+    /// <summary>
+    /// Allowed range for <see cref="SparringXp"/>.
+    /// </summary>
+    public const float MinSparringXp = 0, MaxSparringXp = 10;
+
+    /// <summary>
+    /// Multiplier on combat XP gained while sparring (<c>--sparring-xp</c>; default 0.5; 0 disables sparring XP, 1 matches normal combat XP).
+    /// </summary>
+    public float SparringXp { get; init; } = DefaultSparringXp;
 
     /// <summary>
     /// Allows new faction and building names in any script.

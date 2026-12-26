@@ -3864,7 +3864,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
         var at = table.Next[slot].Position;
         float centre = Vector2.Distance(new Vector2(at.X, at.Z), new Vector2(site.Position.X, site.Position.Z));
         bool flagged = !world.Players.MayUse(c, site) || c.InSomething == Locks.HeldState.Imprisoned
-            || ItemMoveReach.Restricts(_towns, world, fromSite ? site.Position : at);
+            || ItemMoveReach.Restricts(_towns, world, fromSite ? site.Position : at, world.Players.OfOrFirst(c).Index);
         bool near = flagged ? InTradingReach(site, at) : centre <= ItemMoveReach.Range;
         if (near) return true;
 
@@ -4005,6 +4005,9 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     void TakeFromContainer(World world, Locks.Fixture container, CharacterCold cold, TakeFromMachine take)
     {
         if (world.Offline.Frozen(container.Owner)) return;
+        if (world.Characters.TryResolveNext(take.Character, out int takerSlot)
+            && Factions.ClanShield.ShieldsProperty(world, cold, container.Owner, world.Characters.Next[takerSlot].Position))
+            return;
 
         var storage = container.Contents!;
         if (take.Index < 0 || take.Index >= storage.Items.Count) return;
@@ -4144,7 +4147,9 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
             return false;
         }
 
-        return PutInGrid(world, owner, item, storage, put, Player.HeldItemTheft.StoreMark(world, put.Site, item));
+        if (world.Players.SeatOf(put) is not { } seat) return false;
+
+        return PutInGrid(world, owner, item, storage, put, Player.HeldItemTheft.StoreMark(world, seat, put.Site, item));
     }
 
     /// <summary>
@@ -4166,6 +4171,9 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
             return;
         var goods = TownGoods(take.Site);
         int owner = goods?.Owner ?? site.Owner;
+        if (!world.Players.MayUse(cold, site) && world.Characters.TryResolveNext(take.Character, out int takerSlot)
+            && Factions.ClanShield.ShieldsProperty(world, cold, owner, world.Characters.Next[takerSlot].Position))
+            return;
         var (record, wanted) = world.GoodsTakenObservers.Active && owner >= 0 ? Wanted(m, take) : ("", 0);
         bool room = true;
         if (CaughtTaking(world, goods, take.Character, cold, with => room = RoomFor(world, m, cold, take, with), out var mark))

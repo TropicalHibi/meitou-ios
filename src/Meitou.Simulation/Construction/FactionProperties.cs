@@ -130,6 +130,11 @@ public sealed record FactionPropertyEntry(
     public PropertyFinances? Finances { get; init; }
 
     /// <summary>
+    /// Reference value subject to daily upkeep for this viewer, zero for exempt properties.
+    /// </summary>
+    public long UpkeepValue { get; init; }
+
+    /// <summary>
     /// Current city offer or free return to the owning player town.
     /// </summary>
     public HouseReturnTerms? ReturnTerms { get; init; }
@@ -216,7 +221,12 @@ internal static class FactionProperties
                 && entry.Kind is FactionPropertyKind.TownHouse or FactionPropertyKind.OutpostPlot)
                 terms = HouseReturns.Quote(world, data, faction, entry.Id);
 
-            if (terms is not null || amounts is not null) entries[i] = entry with { Finances = amounts, ReturnTerms = terms };
+            long value = 0;
+            if (world.Settings.Server is not null && data is not null && entry.Kind == FactionPropertyKind.TownHouse)
+                value = PropertyUpkeep.Assessment(world, data, faction, entry.Id);
+
+            if (terms is not null || amounts is not null || value > 0)
+                entries[i] = entry with { Finances = amounts, ReturnTerms = terms, UpkeepValue = value };
         }
 
         entries.Sort(CompareEntries);
@@ -236,7 +246,7 @@ internal static class FactionProperties
         for (int i = 0; i < towns.Count; i++)
         {
             var town = towns[i];
-            if (town.Twin || town.Owner != faction || world.Buildings.IsTownHibernated(town.Number)) continue;
+            if (!TownLookup.IsOwnedOutpost(world, town, faction)) continue;
 
             OutpostSnapshot? snap = null;
             for (int j = 0; j < snapshots.Count; j++)

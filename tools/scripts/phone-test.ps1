@@ -10,6 +10,8 @@
 # frame times of the three tell what slows a menu that stays open.
 # "menuopen" leaves the main menu open for -PlayMinutes, and "paused" does so with a new playthrough that pauses itself: the summary's frame times must
 # stay the same.
+# "benchloose", "benchnew" and "benchboth" are the benchmark with other settings of .NET's memory cleanup, which replace the app's for that launch:
+# without packing the heap, with 64 instead of 16 MB of new objects between two cleanups, and both. Each benchmark waits until the battery is cool.
 # "water" and "grass" take a picture of the swamp round Shark and of Okran's Pride, without people or interface, with any build that has the main menu.
 # "waterturned" is the swamp from another side, and "thickgrass" has ten times the grass of the lowest preset (from the shared build of Issues 11 and 14 on).
 #   powershell -ExecutionPolicy Bypass -File tools/scripts/phone-test.ps1 [-Steps picture,menu] [-Output <folder>]
@@ -36,13 +38,22 @@ $appId = "com.tropicalhibi.meitou"
 # -File hands "picture,menu" over as one word.
 $Steps = @($Steps | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
 $known = @("shaders", "picture", "floor", "menu", "newgame", "leave", "continue", "benchmark", "trymenu", "trynoparticles", "tryashlands", "tryworld",
-    "trygame", "menuopen", "paused", "water", "waterturned", "grass", "thickgrass")
+    "trygame", "menuopen", "paused", "water", "waterturned", "grass", "thickgrass", "benchloose", "benchnew", "benchboth")
 $unknown = @($Steps | Where-Object { $_ -notin $known })
 if ($unknown.Count -gt 0) { Write-Host "Unknown step: $($unknown -join ', '). There are $($known -join ', ')."; exit 2 }
 if (-not (Get-Command uvx -ErrorAction SilentlyContinue)) { Write-Host "uv is missing: winget install --id=astral-sh.uv -e, then a new window."; exit 2 }
 
 # RuntimeMemory.props of the app, as .NET reads them from the environment (both in hexadecimal).
 $memorySettings = @("--env", "DOTNET_GCConserveMemory=5", "--env", "DOTNET_GCGen0MaxBudget=0x1000000")
+# The settings of the benchmarks that compare them.
+$cleanups = @{
+    benchloose = @("--env", "DOTNET_GCConserveMemory=0")
+    benchnew = @("--env", "DOTNET_GCGen0MaxBudget=0x4000000")
+    benchboth = @("--env", "DOTNET_GCConserveMemory=0", "--env", "DOTNET_GCGen0MaxBudget=0x4000000")
+}
+# The battery's temperature a benchmark starts at, in degrees Celsius, and the minutes to wait for it at most.
+$coolDegrees = 38
+$coolMinutes = 20
 # The view of the Christmas menu (TitleSpots, "Ashlands").
 $ashlands = "01008BD247000082448062DC479A9999BF713D0A3E00E01245"
 # The view of the grass in Okran's Pride.
@@ -96,10 +107,22 @@ function Copy-FromPhone([string] $Remote, [string] $Name) {
     $true
 }
 
+# The number of the app's process, 0 when it does not run; nothing when the phone does not say.
+function Get-AppProcess {
+    $answer = @(Invoke-Phone @("developer", "dvt", "process-id-for-bundle-id", $app)) | Where-Object { $_ -match "^\s*\d+\s*$" } | Select-Object -Last 1
+    if ($LASTEXITCODE -eq 0 -and $null -ne $answer) { [int] $answer }
+}
+
 # Whether the app still runs; true when the phone does not say.
 function Test-Running {
-    $answer = @(Invoke-Phone @("developer", "dvt", "process-id-for-bundle-id", $app)) | Where-Object { $_ -match "^\s*\d+\s*$" } | Select-Object -Last 1
-    $LASTEXITCODE -ne 0 -or $null -eq $answer -or [int] $answer -ne 0
+    $process = Get-AppProcess
+    $null -eq $process -or $process -ne 0
+}
+
+# Ends the app, as the next launch would, without a save. A failure leaves it running until then.
+function Stop-App {
+    $process = Get-AppProcess
+    if ($process) { Invoke-Phone @("developer", "dvt", "kill", "$process") | Out-Null }
 }
 
 # The app's status line, without its line end; empty when there is none.
@@ -152,6 +175,20 @@ function Wait-Step([string] $Step, [string] $Name) {
     "timeout"
 }
 
+# Waits until the battery has cooled down, for benchmarks that can be compared; not when the phone does not tell its temperature. Ends the app first: the
+# game of the step before would keep the phone warm.
+function Wait-Cool([string] $Name) {
+    Stop-App
+    Write-Host "$Name waits until the battery is at $coolDegrees C, $coolMinutes minutes at most ..."
+    $limit = (Get-Date).AddMinutes($coolMinutes)
+    while ((Get-Date) -lt $limit) {
+        $known = $temperatures.Count
+        Add-Temperature "cooling before $Name" -Now
+        if ($temperatures.Count -eq $known -or $temperatures[-1].Degrees -le $coolDegrees) { return }
+        Start-Sleep -Seconds (6 * $pause)
+    }
+}
+
 # Lets the game go on for a while, for its memory, heat and frame times; "done", or how it stopped before that.
 function Wait-Play([string] $Step, [string] $Name) {
     $limit = (Get-Date).AddMinutes($PlayMinutes)
@@ -169,8 +206,8 @@ function Save-Results([string] $Name) {
     Invoke-Phone @("developer", "dvt", "screenshot", (Join-Path $folder "$Name.png")) | Out-Null
     Copy-FromPhone "Logs/log.txt" "$Name-log.txt" | Out-Null
     if ($Name -eq "shaders") { Copy-FromPhone "shaders.log" "shaders.log" | Out-Null }
-    if ($Name -eq "benchmark") {
-        foreach ($file in "summary.md", "result.json", "frames.csv") { Copy-FromPhone "Benchmark/$file" "benchmark-$file" | Out-Null }
+    if ($Name -like "bench*") {
+        foreach ($file in "summary.md", "result.json", "frames.csv") { Copy-FromPhone "Benchmark/$file" "$Name-$file" | Out-Null }
     }
 }
 
@@ -187,7 +224,8 @@ function Test-Step([string] $Step, [string] $Name = $Step, [string] $Expected = 
     Add-Temperature $Name -Now
     # The tool ends a running copy of the app first.
     $launch = @("developer", "dvt", "launch", "$app --start $Step")
-    if ($Name -ne $Step -and $Name -notin "menuopen", "paused") { $launch += $memorySettings }
+    if ($cleanups.ContainsKey($Name)) { $launch += $cleanups[$Name] }
+    elseif ($Name -ne $Step -and $Name -notin "menuopen", "paused") { $launch += $memorySettings }
     $lines = Invoke-Phone $launch
     Assert-Phone "Starting Meitou" $lines
 
@@ -293,7 +331,10 @@ function Send-Options([string] $Text, [string] $Advice = "") {
 function Invoke-Step([string] $Step, [string] $Before) {
     switch ($Step) {
         "leave" { Test-Leave $Before }
-        "benchmark" { Test-Step $Step $Step "ended" }
+        { $_ -like "bench*" } {
+            Wait-Cool $Step
+            Test-Step "benchmark" $Step "ended"
+        }
         "trymenu" { Test-Step "menu" $Step }
         "trynoparticles" { Test-WithOptions $Step "--no-particles" "done" }
         "tryashlands" { Test-WithOptions $Step "--no-population --time 12 --camera-code $ashlands" "done" }
@@ -324,7 +365,8 @@ function Copy-CrashReports {
 # The lines with memory, battery, temperature and frame numbers of every step, in one file.
 function Export-Numbers {
     $lines = foreach ($step in $Steps | Where-Object { $_ -ne "leave" }) {
-        $started = if ($step -like "try*" -or $step -in "menuopen", "paused", "water", "waterturned", "grass", "thickgrass") { "menu" } else { $step }
+        $inMenu = $step -like "try*" -or $step -in "menuopen", "paused", "water", "waterturned", "grass", "thickgrass"
+        $started = if ($inMenu) { "menu" } elseif ($step -like "bench*") { "benchmark" } else { $step }
         "== $step"
         Get-TemperatureLines $step
         Get-LastRun $step $started | Where-Object { $_ -match "^phone .*(memory|collecting|battery|frames:)" }

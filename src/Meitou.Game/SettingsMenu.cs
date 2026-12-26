@@ -735,6 +735,11 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     public Action? ResetTutorials { get; set; }
 
     /// <summary>
+    /// The Debug menu option changed (Advanced settings; off closes the menu if open).
+    /// </summary>
+    internal Action<bool>? DebugMenuChanged { get; set; }
+
+    /// <summary>
     /// The fast speeds changed (<see cref="UserConfig.FastSpeed"/>, <see cref="UserConfig.FastestSpeed"/>).
     /// </summary>
     public Action? TimeSpeedsChanged { get; set; }
@@ -814,6 +819,15 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// </summary>
     internal const string TickAheadHint =
         "Runs the next world tick while the frame draws: higher frame rates in big fights and crowds, up to 33 ms more input delay.";
+    /// <summary>
+    /// The Simulation downshift row's label.
+    /// </summary>
+    internal const string DownshiftName = "Simulation downshift";
+    /// <summary>
+    /// The Simulation downshift row's hint.
+    /// </summary>
+    internal const string DownshiftHint =
+        "Drops the simulation to 15 ticks per game second under heavy load: smoother frame rates at high speeds in crowds, but coarser physics, combat and AI steps while active.";
     /// <summary>
     /// The Frame generation row's hint, its state in place of {1}.
     /// </summary>
@@ -1463,6 +1477,9 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         result.Add(new("World tick alongside drawing", TickAheadHint, Choice: new(() => TickAheadChoices, () => (int)Config.TickAhead,
             i => Config.TickAhead = (TickAheadMode)i),
             Raw: "tickAhead"));
+        result.Add(new(DownshiftName, DownshiftHint,
+            Toggle: new(DownshiftName, () => Config.Downshift, v => Config.Downshift = v, OnOff: true),
+            Raw: "downshift"));
 
         if (!OperatingSystem.IsMacOS())
         {
@@ -2425,11 +2442,19 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         Player.ShowTownLimits = Config.ShowTownLimits = true;
         Player.WorldMap.SingleplayerMapPins = Config.SingleplayerMapPins = false;
         Player.PlayerTagRange = Config.PlayerTagRange = UserConfig.DefaultPlayerTagRange;
+        Player.ShowFactionTag = Config.ShowFactionTag = true;
         Player.PortraitBar.HighlightIdlePortraits = Config.HighlightIdlePortraits = false;
         Player.FeedbackButtonInPlay = Config.FeedbackButton = true;
+        if (Config.HudLayout?.Docks.TryGetValue(Ui.Hud.HudLayoutConfig.FeedbackButtonId, out var fbDock) == true)
+            fbDock.Visible = true;
+        if (Player.HudComposer?.Layout.Docks.TryGetValue(Ui.Hud.HudLayoutConfig.FeedbackButtonId, out var liveFbDock) == true)
+            liveFbDock.Visible = true;
+        Config.Blood = true;
+        Player.FeedbackCheckActivity = Config.FeedbackCheckActivity = true;
         Player.MemoryWarning.Enabled = Config.MemoryWarning = true;
         Player.Chat.Pings.Enabled = Config.ChatPings = true;
         Config.TickAhead = TickAheadMode.Always;
+        Config.Downshift = false;
         Bindings.ResetToDefaults();
         Config.KeyboardLayout = KeyboardLayoutMode.Auto;
         Config.LookPreset = null;
@@ -2678,7 +2703,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
             ConfirmTitle = "Return to main menu?";
             Confirmation = Player.HostsServer
                 ? "The server saves the game and stops, and the other players are disconnected."
-                : Player.Viewer.CharactersStayOnLeave
+                : Player.CharactersStayOnLeave
                 ? "Your characters are in combat, near enemies or held captive and will stay in the world if you leave now. Leave anyway?"
                 : Player.Viewer.Exists && Player.Viewer.SeatId == 0 ? "Unsaved progress will be lost." : "";
             PendingAction = () =>
@@ -2695,7 +2720,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
             ConfirmTitle = "Exit game";
             Confirmation = Player.HostsServer
                 ? "Are you sure you want to exit? The server saves the game and stops, and the other players are disconnected."
-                : Player.Viewer.CharactersStayOnLeave
+                : Player.CharactersStayOnLeave
                 ? "Your characters are in combat, near enemies or held captive and will stay in the world if you exit now. Exit anyway?"
                 : Player.Viewer.Exists && Player.Viewer.SeatId == 0
                 ? "Are you sure you want to exit? Unsaved progress will be lost."
