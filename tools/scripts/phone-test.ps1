@@ -1,7 +1,7 @@
 # Goes through the iPhone app's steps from a Windows PC and collects what a phone test needs: a screenshot of each step, Meitou's own logs, its memory
 # numbers and its crash reports. It taps nothing: it starts the app with "--start <step>" and waits for the app's Logs/test-status.txt
-# (docs/ios-port.md "Starting the game"). The phone keeps two changes: Apple's developer image stays mounted until the next restart, and Meitou has a save
-# or a benchmark's results when a step makes them.
+# (docs/ios-port.md "Starting the game"). The phone keeps three changes: Apple's developer image stays mounted until the next restart, Meitou has a save
+# or a benchmark's results when a step makes them, and "stress" leaves its own folder.
 # Steps of its own, beside the app's: "leave" opens the phone's Settings over the game that the step before started, which has to save then, so that
 # "newgame,leave,continue" plays, saves and loads. It writes over the save that Meitou made when a game was left before (the slot autosave-left): save
 # such a game under a name first. "trymenu", "tryworld" and "trygame" are for a build without the app's own memory settings and New game
@@ -31,6 +31,7 @@ param(
     # How long the real game, or a menu that is left open, goes on after its picture came.
     [int] $PlayMinutes = 5,
     # How long "stress" plays, after its start of a few minutes.
+    [ValidateRange(3, 600)]
     [int] $StressMinutes = 60
 )
 # Not "Stop": Windows PowerShell would take the tool's progress lines for errors. Exit codes are checked instead.
@@ -376,9 +377,9 @@ $stressFolder = "MeitouStress"
 $waveUsual = 2
 $waveLarge = 8
 $waveMost = 30
-# The line to the game: the client, its reader and writer, the number of the last command, and
-# the minute the large squads came in (-1: not yet).
-$line = @{ Client = $null; Reader = $null; Writer = $null; Id = 0; Port = 0; Forward = $null; Large = -1 }
+# The line to the game: the client, its reader and writer, the number of the last command, the minute the large squads
+# came in (-1: not yet), and how many enemies were asked for and came.
+$line = @{ Client = $null; Reader = $null; Writer = $null; Id = 0; Port = 0; Forward = $null; Large = -1; Asked = 0; Came = 0 }
 # What the run notes down: a row a minute, and what went wrong.
 $stressRows = [Collections.Generic.List[object]]::new()
 $stressNotes = [Collections.Generic.List[string]]::new()
@@ -402,6 +403,11 @@ function Test-Stress {
         $lines | Select-Object -Last 15 | ForEach-Object { Write-Host "  $_" }
         return "FAIL stress: the last run's $stressFolder folder could not be deleted, so nothing was started"
     }
+    $line.Large = -1
+    $line.Asked = 0
+    $line.Came = 0
+    $stressRows.Clear()
+    $stressNotes.Clear()
     Add-Temperature "stress" -Now
     $result = "not started"
     try {
@@ -425,10 +431,20 @@ function Test-Stress {
         $stressNotes | Set-Content (Join-Path $folder "stress-notes.txt")
     }
 
+    $problem = Get-StressProblem $result
     $squads = if ($line.Large -ge 0) { "large enemy squads from minute $($line.Large)" } else { "without the large enemy squads" }
-    Format-Result "stress" ($result -eq "done" -and $line.Large -ge 0) "$result after $($stressRows.Count) of $StressMinutes minutes, $squads"
+    Format-Result "stress" (-not $problem) "$(if ($problem) { $problem } else { $result }) after $($stressRows.Count) of $StressMinutes minutes, $squads"
     if (-not $stopped) { "     Meitou may still run on the phone: close it in the app switcher, and don't play on in this game" }
     Get-StressTable
+}
+
+# Why the run doesn't count, or nothing: also when it lasted to the end without its characters, enemies or large squads.
+function Get-StressProblem([string] $Result) {
+    if ($Result -ne "done") { return $Result }
+    if ($stressRows.Count -lt 0.8 * $StressMinutes) { return "too many minutes without the squad" }
+    if (@($stressRows | Where-Object { $_.Members -lt $stressMembers / 2 }).Count -gt $stressRows.Count / 2) { return "too few characters" }
+    if ($line.Came -eq 0 -or $line.Came -lt $line.Asked / 2) { return "too few enemies" }
+    if ($line.Large -lt 0) { return "the large squads could not be set" }
 }
 
 # The app's folder on the phone, which changes with an installation; nothing when the phone does not tell it.
@@ -573,7 +589,7 @@ function Enter-Town {
     if ($route.Count -lt 3) { return }
 
     Add-Note "the way: $(($route | ForEach-Object { "$($_.X) $($_.Z)" }) -join ', ')"
-    Move-Squad @($first.id) $route[0]
+    if (-not (Move-Squad @($first.id) $route[0])) { return }
     Send-Game "resume" | Out-Null
     $route
 }
@@ -675,7 +691,7 @@ function Add-Members($At, [int] $Living) {
     }
     $squad = @(Get-Squad (Get-Characters))
     if ($squad.Count -lt $stressMembers) { Add-Note "only $($squad.Count) characters in the squad" }
-    Select-Characters @($squad | ForEach-Object { $_.id }) | Out-Null
+    if (-not (Select-Characters @($squad | ForEach-Object { $_.id }))) { return }
     Send-Game "maxstats" | Out-Null
     Send-Game "stance hold on" | Out-Null
 }
@@ -685,10 +701,10 @@ function Get-Squad([object[]] $Characters) {
     $Characters | Where-Object { $_.player -and $_.state -ne "dead" }
 }
 
-# Teleports characters to a place, the camera with them.
+# Teleports characters to a place, the camera with them. Whether it did: without the selection somebody else would go.
 function Move-Squad([string[]] $Ids, $To) {
-    Select-Characters $Ids | Out-Null
-    Send-Game "tp $($To.X) $($To.Z)" | Out-Null
+    if (-not (Select-Characters $Ids)) { return $false }
+    (Send-Game "tp $($To.X) $($To.Z)").ok
 }
 
 # Plays until the time is over; "done", or how it stopped before that.
@@ -697,7 +713,7 @@ function Invoke-Minutes($Route) {
     Send-Game "speed 1" | Out-Null
     $began = Get-Date
     $minute = 0
-    $state = @{ Ids = @(); Enemies = @(); Looked = $false; Tick = -1; Still = 0 }
+    $state = @{ Ids = @(); Enemies = @(); Standing = 0; Looked = $false; Tick = -1; Still = 0 }
 
     while ($minute -lt $StressMinutes) {
         try {
@@ -722,7 +738,10 @@ function Invoke-Minutes($Route) {
         }
         $minute = [Math]::Max($minute, [int] [Math]::Floor(((Get-Date) - $began).TotalMinutes))
     }
-    "done"
+
+    try { Test-Clock $state | Out-Null }
+    catch { Add-Note "at the end: $($_.Exception.Message)" }
+    if ($state.Still -gt 0) { "the game stood still" } else { "done" }
 }
 
 # Whether the game's clock still runs, asked once a minute: false when it did not three times. A window or a message can hold it.
@@ -746,8 +765,10 @@ function Invoke-Minute($Route, $State, [int] $Minute, [bool] $Large) {
     $squad = @(Get-Squad $all)
     $State.Ids = @($squad | ForEach-Object { $_.id })
     $State.Looked = $false
-    $standing = @($all | Where-Object { $_.id -in $State.Enemies -and $_.state -eq "alive" })
-    $State.Enemies = @($standing | ForEach-Object { $_.id })
+    # One who is knocked out may get up again.
+    $enemies = @($all | Where-Object { $_.id -in $State.Enemies -and $_.state -ne "dead" })
+    $State.Enemies = @($enemies | ForEach-Object { $_.id })
+    $State.Standing = @($enemies | Where-Object { $_.state -eq "alive" }).Count
 
     $stressRows.Add([PSCustomObject]@{
         Time = Get-Date -Format "HH:mm:ss"
@@ -758,7 +779,8 @@ function Invoke-Minute($Route, $State, [int] $Minute, [bool] $Large) {
         Alive = @($all | Where-Object { $_.state -eq "alive" }).Count
         Fighting = @($all | Where-Object { $_.inCombat }).Count
         Hostile = @($all | Where-Object { $_.hostile -and $_.state -eq "alive" }).Count
-        Squad = "$(@($squad | Where-Object { $_.state -eq "alive" }).Count)/$($squad.Count)"
+        Members = $squad.Count
+        MembersStanding = @($squad | Where-Object { $_.state -eq "alive" }).Count
     })
 
     foreach ($member in $squad) {
@@ -783,7 +805,8 @@ function Invoke-Minute($Route, $State, [int] $Minute, [bool] $Large) {
 function Start-Walk($Route, $State) {
     if ($State.Ids.Count -eq 0) { return }
 
-    Move-Squad $State.Ids $Route[0]
+    if (-not (Move-Squad $State.Ids $Route[0])) { return }
+
     $places = @($Route[1..($Route.Count - 1)]) + @($Route[($Route.Count - 2)..0])
     $queue = ""
     foreach ($round in 1..12) {
@@ -798,10 +821,15 @@ function Start-Walk($Route, $State) {
 function Add-Enemies($Route, $State, [bool] $Large) {
     $wanted = if ($Large) { $waveLarge } else { $waveUsual }
     foreach ($number in 1..$wanted) {
-        if ($State.Enemies.Count -ge $waveMost) { return }
+        if ($State.Standing -ge $waveMost) { return }
         $place = $Route[$number % $Route.Count]
         $enemy = Send-Game "spawn-at $($place.X) $($place.Z) `"Dust Bandit`" --faction hostile --aggro"
-        if ($enemy.ok) { $State.Enemies += $enemy.data.id }
+        $line.Asked++
+        if ($enemy.ok) {
+            $State.Enemies += $enemy.data.id
+            $State.Standing++
+            $line.Came++
+        }
     }
 }
 
