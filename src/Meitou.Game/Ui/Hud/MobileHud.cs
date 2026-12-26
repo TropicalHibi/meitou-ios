@@ -199,6 +199,27 @@ internal sealed class MobileHud
     }
 
     /// <summary>
+    /// The middle between the rails, and the scale of a message <paramref name="logicalW"/> units wide there: a point, or as much as fits.
+    /// </summary>
+    internal static (float CenterX, float Scale) MessagePlace(PlayerInterface player, float logicalW)
+    {
+        var room = Room(player);
+        float baseScale = HudComposer.ComputeBaseScale(player, player.Width, player.Height);
+        float free = room.Width - RailWidth * Enlarge * baseScale * 2f;
+        return (room.X + room.Width * 0.5f, MathF.Min(player.PhoneScreen!.Point(player.Width, player.Height), free / logicalW));
+    }
+
+    /// <summary>
+    /// The top of a message <paramref name="h"/> pixels high that would be at <paramref name="y"/>: under the strip, and all of it in the room.
+    /// </summary>
+    internal static float MessageTop(PlayerInterface player, float y, float h)
+    {
+        var room = Room(player);
+        float baseScale = HudComposer.ComputeBaseScale(player, player.Width, player.Height);
+        return MathF.Max(MathF.Min(y, room.Y + room.Height - h), UnderStrip(player, Enlarge * baseScale));
+    }
+
+    /// <summary>
     /// A rail's rectangle at <paramref name="x"/>, <paramref name="top"/> and its buttons' height, in pixels: <paramref name="buttons"/> of them and
     /// <paramref name="extra"/> logical units of space between its groups. The buttons get lower when the rail would reach past
     /// <paramref name="bottom"/> (a large interface scale, or a very small picture).

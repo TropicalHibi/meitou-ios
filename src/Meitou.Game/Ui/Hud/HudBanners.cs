@@ -20,6 +20,11 @@ internal sealed class HudBanners
     public UiRect LastBounds { get; private set; }
 
     /// <summary>
+    /// The Christmas message's screen rectangle as last drawn, empty without one.
+    /// </summary>
+    public UiRect ChristmasBounds { get; private set; }
+
+    /// <summary>
     /// Faction invitations locally dismissed with the close button (keyed by sender seat and expiry tick so a fresh invite shows again).
     /// </summary>
     readonly HashSet<(int From, long Expires)> _dismissedInvites = [];
@@ -154,6 +159,7 @@ internal sealed class HudBanners
     public void Draw(KitCanvas canvas, PlayerInterface player, HudDockPlacement placement, float viewportW, float viewportH, float baseScale,
         UiRect pausedBounds = default)
     {
+        ChristmasBounds = default;
         if (!placement.Visible) return;
 
         float prevScale = canvas.Scale;
@@ -181,7 +187,7 @@ internal sealed class HudBanners
         }
 
         if (player.ChristmasNotice is { } noticeCard && noticeCard.Visible(player))
-            cursorY = DrawChristmas(canvas, noticeCard, centerX, cursorY, viewportW, s, pausedBounds);
+            cursorY = DrawChristmas(canvas, player, noticeCard, centerX, cursorY, s, pausedBounds);
 
         // 1c. Server PvP zone indicator (persistent while inside, brief notice on leaving)
         if (player.PvpZoneBanner.Shown)
@@ -595,17 +601,24 @@ internal sealed class HudBanners
     static bool Down(Simulation.CharacterSnapshot c) => c.Body is { Dead: true } or { Unconscious: true, PlayingDead: false };
 
     /// <summary>
-    /// Fit the three Christmas actions and their explanation on one plate above the usual notifications.
+    /// Fit the three Christmas actions and their explanation on one plate above the usual notifications. In the phone layout it fills the room
+    /// between the rails, under the strip along the top.
     /// </summary>
-    static float DrawChristmas(KitCanvas canvas, ChristmasNotice notice, float centerX, float y, float viewportW, float s, UiRect avoid)
+    float DrawChristmas(KitCanvas canvas, PlayerInterface player, ChristmasNotice notice, float centerX, float y, float s, UiRect avoid)
     {
+        float viewportW = player.Width;
         float scale = Math.Min(s, viewportW / 740f);
+        if (player.MobileHud) (centerX, scale) = MobileHud.MessagePlace(player, 740f);
+
         float w = 716 * scale;
         float h = 84 * scale;
         centerX = Math.Clamp(centerX, w / 2, viewportW - w / 2);
         y = ClearOf(y, w, h, centerX, avoid, 8 * scale);
+        if (player.MobileHud) y = MobileHud.MessageTop(player, y, h);
+
         var panel = new UiRect(centerX - w / 2, y, w, h);
         canvas.Input.RegisterHitArea(panel);
+        ChristmasBounds = panel;
         canvas.Scale = scale;
         canvas.Plate(panel, 4f, dropShadow: true);
 
