@@ -39,6 +39,20 @@ check_unsigned() {
   done
 }
 
+# The executable asks for the higher memory limit, in a signature without a certificate: the sideloading tools read the request there.
+check_memory_request() {
+  local copy="$work/executable" signature entitlements
+  # Outside the app, where codesign looks at the file alone.
+  cp "$executable" "$copy"
+
+  signature="$(codesign --display --verbose=2 "$copy" 2>&1)"
+  grep -q '^Signature=adhoc$' <<< "$signature" || problem "$executable has no signature, or one with a certificate: $signature"
+
+  entitlements="$(codesign --display --entitlements - --xml "$copy" 2>/dev/null | tr -d '[:space:]')"
+  grep -qF '<key>com.apple.developer.kernel.increased-memory-limit</key><true/>' <<< "$entitlements" ||
+    problem "$executable does not ask for the higher memory limit."
+}
+
 # The game's assemblies are in; no SDL, no ASP.NET Core and no desktop files came with them.
 check_game_files() {
   local file
@@ -78,6 +92,7 @@ executable="$(plutil -extract CFBundleExecutable raw Info.plist)" || exit 1
 list_contents
 check_architectures
 check_unsigned
+check_memory_request
 check_game_files
 check_licences
 check_platforms

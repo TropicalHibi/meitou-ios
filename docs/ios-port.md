@@ -17,6 +17,7 @@ that Core, Data, Simulation and the game's assembly work, without game files (`C
   which is used for nothing else, or by hand for any branch. The push reaches it through a webhook in the repo's settings, for push events only; a fork has
   its own settings, so its pushes and pull requests start nothing. A build is stopped after 20 minutes. Change the two together.
 - A sideloading tool signs the `.ipa`, the frameworks in `Frameworks` included. No certificate or profile belongs in the repo or in the workflow.
+  The build only gives the executable a signature without a certificate, which carries [the request for more memory](#the-memory-limit).
 - **Observed**: [iloader](https://github.com/nab138/iloader) installs it. When its sign-in failed with error -29004, "Reset Anisette State" and the
   anisette server "SideStore (.io)" in its settings helped.
 - `.github/workflows/pr-tests.yml` runs the desktop's quick tests on every pull request, on Linux. It repeats the `quick` job of upstream's `tests.yml`:
@@ -143,6 +144,19 @@ reads the heat level and the memory use once a second and shows the result when 
 - The game's `--continue` also takes a cut-off save's `_current<N>` or `.old` folder, so the app picks the save itself and uses `--load`.
 - The app clears the settings' `continueSave` at each start, so the menu's Continue takes Meitou's newest save: iOS can move the app's folder with an
   update, and then a kept path is wrong.
+
+### The memory limit
+
+The game needs more memory than iOS gives an app by default, so the app asks for `com.apple.developer.kernel.increased-memory-limit`
+(`MemoryRequest.entitlements`). The sideloading tools read such requests only from the code signature in the executable, so `MemoryRequest.targets` has
+`codesign` write one without a certificate; the tool puts its own in its place. `check-ipa.sh` fails without the request, or with a certificate.
+
+- **Verified** in the source of iloader 2.4.1 to 2.4.8 (its library `isideload`): up to 2.4.5 it turns the higher limit on for every app, from 2.4.6 on
+  only for an app that asks. AltStore Classic (`FetchProvisioningProfilesOperation`) also goes by the app's request.
+- **Verified** on Linux with iloader's signing library, `apple-codesign-quick` 0.2.0, on a small arm64 iOS executable signed this way by `rcodesign`: it
+  finds the request there and none in an unsigned one. That version and 0.1.0, of iloader 2.4.1 to 2.4.5, replace the signature.
+- SideStore does not turn the limit on for a free Apple account (**Verified** in SideSign 752d1ef, `Feature.freeFeatures`).
+- `Logs/log.txt` has the limit in the line `phone     starting ...`.
 
 ### Runtime settings
 
