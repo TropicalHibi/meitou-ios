@@ -11,7 +11,7 @@ internal sealed partial class LaunchOptions
 {
     /// <summary>
     /// The file in the app's Documents folder: the game's options as on a command line, over any number of lines. A word <c>MEITOU_...=value</c> is an
-    /// environment variable, quotes hold a value with spaces, and a line that starts with # is left out.
+    /// environment variable, quotes hold a value with spaces, single ones also a value with double quotes, and a line that starts with # is left out.
     /// </summary>
     public const string FileName = "launch-options.txt";
 
@@ -92,9 +92,9 @@ internal sealed partial class LaunchOptions
     }
 
     /// <summary>
-    /// The words of a line, without the quotes round them.
+    /// The words of a line, without the quotes round them. Single quotes keep double ones inside them.
     /// </summary>
-    private static IEnumerable<string> Words(string line) => Word().Matches(line).Select(word => word.Value.Replace("\"", ""));
+    private static IEnumerable<string> Words(string line) => Word().Matches(line).Select(word => Quoted().Replace(word.Value, "$1$2"));
 
     /// <summary>
     /// Whether a word sets one of the game's environment variables.
@@ -104,6 +104,12 @@ internal sealed partial class LaunchOptions
     /// <summary>
     /// A run of characters that are no spaces, or that stand in quotes.
     /// </summary>
-    [GeneratedRegex("""(?:[^\s"]|"[^"]*")+""")]
+    [GeneratedRegex("""(?:"[^"]*"|'[^']*'|[^\s"])+""")]
     private static partial Regex Word();
+
+    /// <summary>
+    /// A text in quotes, without them.
+    /// </summary>
+    [GeneratedRegex(""""(?:"([^"]*)"|'([^']*)')"""")]
+    private static partial Regex Quoted();
 }

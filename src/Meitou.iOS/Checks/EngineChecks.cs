@@ -34,6 +34,7 @@ internal static class EngineChecks
         ("Long pause", PauseChecks.Run),
         ("Saves", SaveChecks.Run),
         ("Memory settings", RuntimeMemoryCheck.Run),
+        ("Low memory", MemoryPressureCheck.Run),
     ];
 
     /// <summary>

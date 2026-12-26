@@ -58,6 +58,8 @@ internal static class StartChecks
         // The phone test script's pictures of water and grass.
         (GameOptions water, WorldOptions swamp) = Parse(StartStep.Menu, folder, ["--no-population", "--view", "swamp-low"]);
         EngineChecks.Require(water.NoPopulation && swamp.Town == "Shark", "The water picture is elsewhere.");
+        (_, WorldOptions turned) = Parse(StartStep.Menu, folder, ["--no-population", "--view", "swamp-low", "--yaw", "240"]);
+        EngineChecks.Require(turned is { Town: "Shark", Yaw: 240 }, "The second water picture is not turned.");
         (_, WorldOptions grass) = Parse(StartStep.Menu, folder, ["--no-population", "--at", "-48153,-25640", "--distance", "300", "--pitch", "20", "--time", "12"]);
         EngineChecks.Require(grass is { X: -48153, Z: -25640, Distance: 300 }, "The grass picture is elsewhere.");
 
@@ -108,6 +110,12 @@ internal static class StartChecks
         EngineChecks.Require(read.Start == StartStep.Floor, "The step is " + read.Start + ".");
         EngineChecks.Require(read.Game.SequenceEqual(["--load", "my save", "--no-foliage"]), "The options are " + string.Join('|', read.Game) + ".");
         EngineChecks.Require(read.Variables.SequenceEqual([("MEITOU_METAL_WATER", "0")]), "The variables were not read.");
+
+        // Double quotes inside single ones stay for the game's console; a lone apostrophe is a letter.
+        File.WriteAllText(Path.Combine(folder, LaunchOptions.FileName), "--exec 'gfx \"Grass density x\" 1' --town Shark's");
+        LaunchOptions nested = LaunchOptions.Read(["Meitou"], folder);
+        EngineChecks.Require(nested.Game.SequenceEqual(["--exec", "gfx \"Grass density x\" 1", "--town", "Shark's"]),
+            "The quoted options are " + string.Join('|', nested.Game) + ".");
     }
 
     /// <summary>
