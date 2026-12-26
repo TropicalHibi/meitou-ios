@@ -165,8 +165,7 @@ rule for every device. Without the option nothing changes.
 - With less than 0.8 of its PC width or height a window takes its small arrangement: New game and Import put the world settings on a second tab, Load
   shows as many columns as fit and scrolls its preview, Settings has a narrow sidebar and shows no game-menu actions.
 - Esc in a game opens the game menu, whose Options opens the settings, as in [KenshiDroid](https://github.com/udarmolota/MeitouClient) by udarmolota (GPL-3.0).
-- `InterfaceNeeds` tells the host each frame whether a menu is open and where the text field being edited is, for a phone's keyboard, and where the phone layout's
-  parts are, for the controls over it.
+- `InterfaceNeeds` tells the host each frame whether a menu is open and where the text field being edited is, for a phone's keyboard.
 - **Verified** by drawing them on Linux (llvmpipe) as on an iPhone mini, an iPhone 18 Pro and an iPad: these windows inside the free part of the screen.
   The check "Menu sizes" repeats the arithmetic.
 - The Feedback button is away while a dialog is open: it would cover the close button.

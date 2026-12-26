@@ -32,7 +32,7 @@
 <text x="883" y="125" font-size="18" fill="#f2ead8" text-anchor="middle">Pause, then three speeds</text>
 <line x1="883" y1="133" x2="883" y2="177" stroke="#ffd24a" stroke-width="2"/>
 <text x="1140" y="100" font-size="23" fill="#ffd24a" text-anchor="middle" font-weight="bold">Feedback</text>
-<text x="1140" y="125" font-size="18" fill="#f2ead8" text-anchor="middle">Report a problem in Safari</text>
+<text x="1140" y="125" font-size="18" fill="#f2ead8" text-anchor="middle">Report a problem in the browser</text>
 <line x1="1140" y1="133" x2="1140" y2="177" stroke="#ffd24a" stroke-width="2"/>
 <rect x="414" y="179" width="76" height="562" rx="10" fill="#2a2622" stroke="none" stroke-width="2"/>
 <rect x="420" y="184" width="64" height="61" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>

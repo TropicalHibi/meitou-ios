@@ -70,8 +70,9 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
   `MEITOU_...=value` is an environment variable, single quotes keep double ones inside (`--exec 'gfx "Grass density x" 1'`), and a line that starts
   with # is left out. It is read when the app starts.
 - A first start writes the settings file with the Potato preset, the frame limit 60, the larger interface and without Discord (`Start/FirstSettings`);
-  without a file the game takes High. Restore defaults brings these back too (`GamePlatform.FirstSettings`), besides what it resets on a PC. The harness's check "Restore defaults"
-  compares the two over stand-ins for the graphics settings, also after a restart; the step `defaults` does so with the real ones.
+  without a file the game takes High. Restore defaults brings these back too (`GamePlatform.FirstSettings`), besides what it resets on a PC.
+  The harness's check "Restore defaults" compares the two over stand-ins for the graphics settings, also after a restart; the step `defaults` does so
+  with the real ones.
 - `--fps-limit <n>` in that file is the [frame limit](#the-platforms-parts) at the start, 0 for none; the game saves it like one chosen
   in its settings. The benchmark always runs without one.
 - `--metal-gpu-budget` is a third of the memory iOS lets the app use, at least 1024 MB: the game's default is made for Macs.
