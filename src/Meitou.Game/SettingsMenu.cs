@@ -2577,6 +2577,8 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         Config.MetalRenderDivisor = first.MetalRenderDivisor;
         Config.MetalUiAtScreenResolution = first.MetalUiAtScreenResolution;
 
+        Config.Tutorials = first.Tutorials ?? true;
+        TutorialsChanged?.Invoke(Config.Tutorials == true);
         frameLimit.Set(first.FpsLimit);
         Player.InterfaceScale = Config.InterfaceScale = first.InterfaceScale;
         Tiers.PresetEntry.Choice!.Choose(QualityTiers.SavedPresetIndex(first));

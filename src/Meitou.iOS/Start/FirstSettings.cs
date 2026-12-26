@@ -23,6 +23,7 @@ internal static class FirstSettings
         settings.GraphicsPreset = QualityTiers.PresetNames[QualityTiers.PotatoPreset];
         settings.FpsLimit = FrameTicks.Default;
         settings.InterfaceScale = TouchSettings.Scale(Room);
+        settings.Tutorials = false;
         settings.MeitouMainMenu = true;
         settings.DiscordPresence = false;
     }

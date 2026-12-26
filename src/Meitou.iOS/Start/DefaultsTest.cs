@@ -76,7 +76,7 @@ internal static class DefaultsTest
         List<string> wrong = NotFirst(menu.Config);
 
         ChangeSome(menu);
-        if (Changed(first, Saved(menu, file)).Count < 4) wrong.Add("the settings did not change before the test");
+        if (Changed(first, Saved(menu, file)).Count < 5) wrong.Add("the settings did not change before the test");
 
         menu.Reset();
         wrong.AddRange(Changed(first, Saved(menu, file)));
@@ -95,6 +95,7 @@ internal static class DefaultsTest
         if (settings.GraphicsPreset != wanted.GraphicsPreset) wrong.Add($"a first start has the preset {settings.GraphicsPreset}");
         if (settings.FpsLimit != wanted.FpsLimit) wrong.Add($"a first start has the frame limit {settings.FpsLimit}");
         if (settings.InterfaceScale != wanted.InterfaceScale) wrong.Add($"a first start has the interface scale {settings.InterfaceScale}");
+        if (settings.Tutorials != wanted.Tutorials) wrong.Add($"a first start has the tutorial hints {settings.Tutorials}");
         return wrong;
     }
 
@@ -106,6 +107,7 @@ internal static class DefaultsTest
         menu.Tiers.PresetEntry.Choice!.Choose(QualityTiers.PotatoPreset + 1);
         menu.FrameLimit.Set(120);
         menu.Player.InterfaceScale = menu.Config.InterfaceScale = 1;
+        menu.Config.Tutorials = true;
         menu.Config.MetalRenderDivisor = 3;
         menu.Config.MetalUiAtScreenResolution = false;
     }
