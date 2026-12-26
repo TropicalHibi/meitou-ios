@@ -149,6 +149,7 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
             FeedbackPage = ProblemReport.Page,
             FirstSettings = FirstSettings.Change,
             SettingsReady = DefaultsTest.Take,
+            PausesWhenLeft = true,
         });
 
         return new TestScreen(display);

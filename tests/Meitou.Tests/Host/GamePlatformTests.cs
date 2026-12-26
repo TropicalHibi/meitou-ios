@@ -36,6 +36,12 @@ public class GamePlatformTests
     }
 
     [Fact]
+    public void The_game_runs_on_when_its_window_loses_the_focus()
+    {
+        Assert.False(GamePlatform.Current.PausesWhenLeft);
+    }
+
+    [Fact]
     public void A_save_the_platform_asks_for_has_its_own_slot_and_is_taken_once()
     {
         string root = Path.Combine(Path.GetTempPath(), "saves");
