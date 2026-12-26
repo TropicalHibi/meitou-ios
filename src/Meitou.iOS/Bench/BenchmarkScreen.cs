@@ -82,7 +82,8 @@ internal sealed class BenchmarkScreen(BenchmarkPanel panel, UIView files, bool c
         panel.Hidden = true;
         BenchmarkRun run = new(preset, ProblemReport.AppVersion(ProblemReport.InformationalVersion), Environment.OSVersion.Version.ToString(), HeatNow,
             HeatNow, MemoryUse.Used() ?? 0, MemoryUse.Limit(), changed, PluggedInNow);
-        Save(run);
+        BenchmarkFiles.Begin(PhoneFolders.Benchmark, run);
+        _run = (run, run);
         Repeat(Sample);
     }
 

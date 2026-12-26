@@ -15829,8 +15829,8 @@ msgstr "Тест всегда рисует {1} пикселей, поэтому 
 msgid "You left the app during the run, so this result can't be compared. Please run it again."
 msgstr "Вы вышли из приложения во время теста, поэтому этот результат нельзя сравнивать. Запустите тест ещё раз."
 
-msgid "The app closed during the last benchmark. iOS does that when an app needs more memory than the phone can give."
-msgstr "Во время прошлого теста приложение закрылось. iOS делает это, когда приложению нужно больше памяти, чем может дать iPhone."
+msgid "The app closed during the last benchmark. It probably needed more memory than the phone can give, but an error is possible too."
+msgstr "Во время прошлого теста приложение закрылось. Вероятно, ему понадобилось больше памяти, чем может дать iPhone, но возможна и ошибка."
 
 msgid "That is worth sharing too: it shows which iPhones can't run the game yet."
 msgstr "Этим тоже стоит поделиться: так видно, на каких iPhone игра пока не работает."

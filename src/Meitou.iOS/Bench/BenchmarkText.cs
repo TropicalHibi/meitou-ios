@@ -52,7 +52,7 @@ internal static class BenchmarkText
     /// What is known of a run that ended with the app.
     /// </summary>
     public static string CutOff(BenchmarkRun run) => string.Join("\n",
-        Loc.Tr("The app closed during the last benchmark. iOS does that when an app needs more memory than the phone can give."),
+        Loc.Tr("The app closed during the last benchmark. It probably needed more memory than the phone can give, but an error is possible too."),
         Loc.Tr("Preset: {1}", Name(run.Preset)),
         Memory(run),
         Loc.Tr("That is worth sharing too: it shows which iPhones can't run the game yet."),

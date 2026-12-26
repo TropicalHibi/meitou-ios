@@ -15821,8 +15821,8 @@ msgstr "Le test dessine toujours {1} pixels : votre partie peut donc être plus 
 msgid "You left the app during the run, so this result can't be compared. Please run it again."
 msgstr "Vous avez quitté l'app pendant le test : ce résultat n'est pas comparable. Veuillez le relancer."
 
-msgid "The app closed during the last benchmark. iOS does that when an app needs more memory than the phone can give."
-msgstr "L'app s'est fermée pendant le dernier test. iOS le fait quand une app a besoin de plus de mémoire que l'iPhone ne peut en donner."
+msgid "The app closed during the last benchmark. It probably needed more memory than the phone can give, but an error is possible too."
+msgstr "L'app s'est fermée pendant le dernier test. Elle avait sans doute besoin de plus de mémoire que l'iPhone ne peut en donner, mais une erreur est aussi possible."
 
 msgid "That is worth sharing too: it shows which iPhones can't run the game yet."
 msgstr "Cela aussi mérite d'être partagé : on voit ainsi quels iPhone ne peuvent pas encore faire tourner le jeu."
