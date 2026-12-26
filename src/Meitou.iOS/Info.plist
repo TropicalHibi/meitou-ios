@@ -4,6 +4,11 @@
 <dict>
   <key>LSRequiresIPhoneOS</key>
   <true/>
+  <!-- Game Mode may stay off without it. The category, as in the Mac's bundle, says that the app is a game. -->
+  <key>LSSupportsGameMode</key>
+  <true/>
+  <key>LSApplicationCategoryType</key>
+  <string>public.app-category.role-playing-games</string>
   <!-- The Documents folder, where the log is, in the Files app. -->
   <key>UIFileSharingEnabled</key>
   <true/>

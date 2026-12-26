@@ -169,6 +169,12 @@ the game's entry point. The rules each class follows are in the interfaces' comm
 - **Files:** .NET's per-user data folder is the app's Documents, so settings and saves are in `Documents/Meitou`, seen in the Files app and backed up.
   Logs go to `Documents/Logs`, screenshots to `Documents/Screenshots`. `--cache-root` is to be `Library/Caches/Meitou`, which is not backed up.
   **Verified** in .NET 11.0.1's iOS library (`Environment.GetFolderPath`).
+- **Game Mode:** `LSSupportsGameMode` in `Info.plist` makes the app eligible; iOS turns it on when the game starts, and decides itself
+  ([Apple](https://developer.apple.com/documentation/bundleresources/information-property-list/lssupportsgamemode)). The player sees it
+  and turns it off in Control Centre: the game's name with "Game Overlay" at the top, then Controls. Off stays off for that game
+  ([Apple](https://support.apple.com/en-us/105118)). The older `GCSupportsGameMode` ends with iOS 18.6, so the app leaves it out.
+  `LSApplicationCategoryType` names a game category, as [Apple's forum](https://developer.apple.com/forums/thread/782343) advises for Game Mode; its
+  reference lists it for the Mac only.
 - SharpMetal marks its types as macOS only, so the files in `Display` that use it [silence CA1416](ios-silenced-warnings.md).
   Its calls go to the Objective-C runtime, as on a Mac.
 
