@@ -195,6 +195,9 @@ the game's entry point. The rules each class follows are in the interfaces' comm
   ([Apple](https://support.apple.com/en-us/105118)). The older `GCSupportsGameMode` ends with iOS 18.6, so the app leaves it out.
   `LSApplicationCategoryType` names a game category, as [Apple's forum](https://developer.apple.com/forums/thread/782343) advises for Game Mode; its
   reference lists it for the Mac only.
+- **Web pages:** the game's links and its Feedback button go through `GamePlatform.OpenPage`, since iOS starts no other program. Feedback opens this
+  repository's bug form (`GamePlatform.FeedbackPage`, `Start/ProblemReport`) with the version, phone and iOS filled in by the ids of its fields in
+  `.github/ISSUE_TEMPLATE/bug.yml`. GitHub shows the form of the default branch. The commit in the version is the merge commit in a pull request's build.
 - SharpMetal marks its types as macOS only, so the files in `Display` that use it [silence CA1416](ios-silenced-warnings.md).
   Its calls go to the Objective-C runtime, as on a Mac.
 
@@ -222,11 +225,12 @@ the game's entry point. The rules each class follows are in the interfaces' comm
   hence the 0.3 s, which `PhoneInput.Hold` times on the game's thread, with a frame drawn after it. Lists take the wheel's sign only: hence whole notches.
 - `PlayerKeys` presses what `controls.cfg` and the saved settings bind to each action, and reads the settings again after each change.
 - The game's [phone layout](meitou-ui.md#the-phone-layout) draws the keys of play in rails and tells the app where they are (`InterfaceNeeds.Keys`);
-  `ScreenKeys` holds them. The app adds the stick, Stop, Cursor, Right click, Magnify, Keyboard and Hide between the rails, and takes them away where
+  `ScreenKeys` holds them. `Parts` tells where all it draws is: bars that stay, plates that come with a building, and panels the player opened. The app adds the stick, Stop, Cursor, Right click, Magnify, Keyboard and Hide between the rails, and takes them away where
   a panel or window opens; in build mode they move up, clear of its plates. In the original look, which has no such keys, two rows at the top have them; there Menu and Load are held for 0.5 s.
 - **The player's own layout:** holding Hide for 0.5 s in play opens the editor (`ControlEditor`, rules in `LayoutEditing` and `ControlRoom`). Done writes
   `touch-layout.json` beside the settings (`ControlLayoutFile`): per control its side in points and its distances from the safe area's nearest edges. Without
-  the file, or with a damaged one, `UsualLayout` counts. What does not fit moves to the nearest free place. The original look keeps its fixed rows.
+  the file, or with a damaged one, `UsualLayout` counts. No control can stand on a bar. One under a plate moves to the nearest free place for that time, and one
+  under a panel is away. The original look keeps its fixed rows.
 - A key can be on the screen twice, in the game's rail and among the player's buttons: `KeyHolds` lets go of it with the last finger.
 - The keyboard's return key is Enter and closes it.
 - Magnify enlarges the picture twice on the screen; the game draws no more pixels.
