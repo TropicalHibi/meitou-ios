@@ -107,10 +107,22 @@ function Copy-FromPhone([string] $Remote, [string] $Name) {
     $true
 }
 
+# The number of the app's process, 0 when it does not run; nothing when the phone does not say.
+function Get-AppProcess {
+    $answer = @(Invoke-Phone @("developer", "dvt", "process-id-for-bundle-id", $app)) | Where-Object { $_ -match "^\s*\d+\s*$" } | Select-Object -Last 1
+    if ($LASTEXITCODE -eq 0 -and $null -ne $answer) { [int] $answer }
+}
+
 # Whether the app still runs; true when the phone does not say.
 function Test-Running {
-    $answer = @(Invoke-Phone @("developer", "dvt", "process-id-for-bundle-id", $app)) | Where-Object { $_ -match "^\s*\d+\s*$" } | Select-Object -Last 1
-    $LASTEXITCODE -ne 0 -or $null -eq $answer -or [int] $answer -ne 0
+    $process = Get-AppProcess
+    $null -eq $process -or $process -ne 0
+}
+
+# Ends the app, as the next launch would, without a save. A failure leaves it running until then.
+function Stop-App {
+    $process = Get-AppProcess
+    if ($process) { Invoke-Phone @("developer", "dvt", "kill", "$process") | Out-Null }
 }
 
 # The app's status line, without its line end; empty when there is none.
@@ -163,8 +175,10 @@ function Wait-Step([string] $Step, [string] $Name) {
     "timeout"
 }
 
-# Waits until the battery has cooled down, for benchmarks that can be compared; not when the phone does not tell its temperature.
+# Waits until the battery has cooled down, for benchmarks that can be compared; not when the phone does not tell its temperature. Ends the app first: the
+# game of the step before would keep the phone warm.
 function Wait-Cool([string] $Name) {
+    Stop-App
     Write-Host "$Name waits until the battery is at $coolDegrees C, $coolMinutes minutes at most ..."
     $limit = (Get-Date).AddMinutes($coolMinutes)
     while ((Get-Date) -lt $limit) {
