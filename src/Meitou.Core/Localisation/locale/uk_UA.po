@@ -13585,7 +13585,7 @@ msgid "Highest memory use: {1} GB"
 msgstr "Найбільше пам'яті: {1} ГБ"
 
 msgid "Share result opens a form on GitHub, which needs an account. Nothing is sent until you submit it there."
-msgstr "Кнопка «Поділитися результатом» відкриває форму на GitHub, для неї потрібен обліковий запис. Нічого не надсилається, доки ви самі не надішлете форму."
+msgstr "Кнопка \"Поділитися результатом\" відкриває форму на GitHub, для неї потрібен обліковий запис. Нічого не надсилається, доки ви самі не надішлете форму."
 
 msgid "Your launch-options.txt changes the benchmark, so its result can't be compared."
 msgstr "Ваш launch-options.txt змінює тест, тож його результат не можна порівнювати."
