@@ -36,6 +36,17 @@ internal sealed class GamePlatform
     /// </summary>
     public Func<Uri>? FeedbackPage { get; init; }
 
+    /// <summary>
+    /// Changes the game's default settings to those a first start has here, which Restore defaults then brings back; null where they are the game's own,
+    /// as on the desktop.
+    /// </summary>
+    public Action<UserConfig>? FirstSettings { get; init; }
+
+    /// <summary>
+    /// Told of the settings menu once it is made and has the saved settings; null: nobody.
+    /// </summary>
+    public Action<SettingsMenu>? SettingsReady { get; init; }
+
 #if MEITOU_METAL
     /// <summary>
     /// Opens the display of a run on the Metal path.

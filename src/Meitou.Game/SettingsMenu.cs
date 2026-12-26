@@ -1514,13 +1514,19 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
             AddHdrRows(result);
         }
 
-        if (OperatingSystem.IsIOS()) result = [.. result.Select(MarkMetalUpscaling)];
+        if (OperatingSystem.IsIOS()) result = PhoneRows(result);
 
         result.RemoveAll(e => !ShownNow(e));
         result = [.. result.OrderBy(e => RowOrder(e.Raw ?? ""))];
 
         return [.. result.SelectMany(row => Modes.ModeEntries(row, SliderValue)).Select(Restarting)];
     }
+
+    /// <summary>
+    /// The rows on iOS: without VSync and Full screen, which an app there cannot change.
+    /// </summary>
+    static List<Entry> PhoneRows(List<Entry> rows) =>
+        [.. rows.Where(row => row.Raw != CatalogueKey("VSync") && row.Raw != CatalogueKey("Full screen")).Select(MarkMetalUpscaling)];
 
     /// <summary>
     /// The Use Metal upscaling row greyed, with a tag that says so: MetalFX does not start on iOS (docs/metal-backend.md "Upscaling"). As it is
@@ -2440,7 +2446,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// Restore defaults: every slider (but the time of day and speed) and switch to its value at start, the frame limit 240, the mods' settings and
     /// the other settings to their defaults.
     /// </summary>
-    void Reset()
+    internal void Reset()
     {
         for (int i = 0; i < Values.Sliders.Count; i++)
             if (Values.Sliders[i].Label is not ("Time of day" or "Time speed")) Values.Sliders[i].Set(Defaults[i]);
@@ -2548,9 +2554,42 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         Config.KeepAtLow.Clear();
         LookPresets.ChosenLook = null;
         Modes.CustomModes.Clear();
+        if (GamePlatform.Current.FirstSettings is { } change) RestoreFirstSettings(change);
+
         ResetPending = false;
         Notice = "Default settings restored.";
     }
+
+    /// <summary>
+    /// What <paramref name="change"/> makes of the defaults on this platform (<see cref="GamePlatform.FirstSettings"/>), after the game's own are back.
+    /// The Metal rows' values at start are the saved ones, so their defaults come from here too.
+    /// </summary>
+    void RestoreFirstSettings(Action<UserConfig> change)
+    {
+        var first = new UserConfig();
+        change(first);
+
+        Config.MetalUseUpscaling = first.MetalUseUpscaling;
+        Config.MetalUpscaler = first.MetalUpscaler;
+        Config.MetalRenderScale = first.MetalRenderScale;
+        Config.MetalRetinaResolution = first.MetalRetinaResolution;
+        Config.MetalRenderDivisor = first.MetalRenderDivisor;
+        Config.MetalUiAtScreenResolution = first.MetalUiAtScreenResolution;
+
+        frameLimit.Set(first.FpsLimit);
+        Player.InterfaceScale = Config.InterfaceScale = first.InterfaceScale;
+        Tiers.PresetEntry.Choice!.Choose(QualityTiers.SavedPresetIndex(first));
+    }
+
+    /// <summary>
+    /// The frame limit's slider.
+    /// </summary>
+    internal Slider FrameLimit => frameLimit;
+
+    /// <summary>
+    /// Writes the settings as they are now, as closing the menu does.
+    /// </summary>
+    internal void SaveNow() => save();
 
     #endregion
 

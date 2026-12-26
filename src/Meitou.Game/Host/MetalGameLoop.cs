@@ -1564,6 +1564,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         };
         SettingsLink.Connect(_settings, host);
         ApplySavedSettings(_settingsValues, _settings);
+        GamePlatform.Current.SettingsReady?.Invoke(_settings);
     }
 
     /// <summary>

@@ -147,6 +147,8 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
             OpenDisplay = (_, _, _) => display,
             OpenPage = WebPage.Open,
             FeedbackPage = ProblemReport.Page,
+            FirstSettings = FirstSettings.Change,
+            SettingsReady = DefaultsTest.Take,
         });
 
         return new TestScreen(display);

@@ -34,6 +34,8 @@ internal static class GameStart
             return 0;
         }
 
+        FirstSettings.Room = room;
+        if (step == StartStep.Defaults) DefaultsTest.UseFreshFolder(PhoneFolders.Caches);
         if (FirstSettings.WriteIfMissing(UserConfig.DefaultPath)) Console.WriteLine($"phone     wrote the first settings to {UserConfig.DefaultPath}");
         if (TouchSettings.WriteOnce(UserConfig.DefaultPath, room)) Console.WriteLine($"phone     made the interface larger for {room}");
         if (FrameSettings.Correct(UserConfig.DefaultPath)) Console.WriteLine($"phone     set the frame limit to {FrameTicks.Default}");
@@ -50,6 +52,7 @@ internal static class GameStart
     private static void Shown(StartStep step)
     {
         Console.WriteLine($"phone     shown, memory {MemoryUse.Describe()}");
+        if (step == StartStep.Defaults) DefaultsTest.Run();
         if (step != StartStep.Benchmark) TestStatus.Write(step, TestStatus.Done);
     }
 }

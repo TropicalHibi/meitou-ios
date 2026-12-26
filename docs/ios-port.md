@@ -61,14 +61,17 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
 | New game | `newgame` | `--new-game Wanderer` |
 | Continue | `continue` | `--load` with the newest whole save, Meitou's or one in the Kenshi folder; off without one |
 | Benchmark | `benchmark` | `--benchmark` with `shark-flyby` at the chosen preset; results in `Documents/Benchmark`, then the game ends ([more](#the-benchmark)) |
+| None | `defaults` | The main menu in an empty data folder in the caches (`Start/DefaultsTest`), as after a first install, then changed settings and Restore defaults. `log.txt` has a line `defaults  the same ...`, or one `FAILED` for each setting that differs |
 
-- `--start <step>` among the app's launch arguments starts a step by itself, a benchmark at Potato or at `--preset <low or medium>`. `Logs/test-status.txt` says how far it is: `waiting`, then `Floor: done` or
-  `Floor: ended`. `tools/scripts/phone-test.ps1` uses both to go through the steps from a Windows PC; its `leave` step
+- `--start <step>` among the app's launch arguments starts a step by itself, a benchmark at Potato or at `--preset <low or medium>`.
+  `Logs/test-status.txt` says how far it is: `waiting`, then `Floor: done` or `Floor: ended`. `tools/scripts/phone-test.ps1` uses both to go through the steps from a Windows PC; its `leave` step
   opens the phone's Settings over the game and waits for the save.
 - `Documents/launch-options.txt` adds [launch options](launch-options.md) after the app's own (`Start/GameArguments`), so they win. A word
   `MEITOU_...=value` is an environment variable, single quotes keep double ones inside (`--exec 'gfx "Grass density x" 1'`), and a line that starts
   with # is left out. It is read when the app starts.
-- A first start writes the settings file with the Potato preset and without Discord (`Start/FirstSettings`); without a file the game takes High.
+- A first start writes the settings file with the Potato preset, the frame limit 60, the larger interface and without Discord (`Start/FirstSettings`);
+  without a file the game takes High. Restore defaults brings the same back (`GamePlatform.FirstSettings`). The harness's check "Restore defaults"
+  compares the two over stand-ins for the graphics settings, also after a restart; the step `defaults` does so with the real ones.
 - `--fps-limit <n>` in that file is the [frame limit](#the-platforms-parts) at the start, 0 for none; the game saves it like one chosen
   in its settings. The benchmark always runs without one.
 - `--metal-gpu-budget` is a third of the memory iOS lets the app use, at least 1024 MB: the game's default is made for Macs.
@@ -200,7 +203,8 @@ the game's entry point. The rules each class follows are in the interfaces' comm
   thread, until the app is back; the main thread waits until those sent before are scheduled. Between two frames the gate holds the game thread itself.
 - **Frame rate:** the game's Frame limit, 60 at first and at most 120, is the rate `Display/ScreenLink` asks of the screen, and a frame starts at each
   of its ticks (`Display/FrameTicks`, `IMetalDisplay.LimitFrames`). An iPhone's ProMotion screen has 120, 80, 60, 48, 40, 30 and less; a limit between two
-  takes the nearer, and one above 120 (Restore defaults asks for 240) becomes 60. Above 60 needs `CADisableMinimumFrameDurationOnPhone` in `Info.plist`, and iOS shows fewer in Low Power Mode or on a hot phone
+  takes the nearer, and one above 120 becomes 60. Above 60 needs `CADisableMinimumFrameDurationOnPhone` in `Info.plist`, and iOS shows fewer in Low
+  Power Mode or on a hot phone
   ([Apple](https://developer.apple.com/documentation/quartzcore/optimizing-iphone-and-ipad-apps-to-support-promotion-displays)). `Start/FrameSettings`
   makes a saved limit outside 30 to 120 the default at each start: the game's own is 150.
 - **Input:** a Bluetooth keyboard and [touch](#touch), which post to the same `PhoneInput`.

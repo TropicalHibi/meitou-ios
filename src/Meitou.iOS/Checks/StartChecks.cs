@@ -191,7 +191,8 @@ internal static class StartChecks
 
         UserConfig settings = UserConfig.Load(file);
         EngineChecks.Require(QualityTiers.SavedPresetIndex(settings) == QualityTiers.PotatoPreset, "The preset is " + settings.GraphicsPreset + ".");
-        EngineChecks.Require(settings is { MeitouMainMenu: true, DiscordPresence: false }, "The menu or Discord is set otherwise.");
+        EngineChecks.Require(settings is { MeitouMainMenu: true, DiscordPresence: false, FpsLimit: 60, InterfaceScale: 1.5f },
+            "The menu, Discord, the frame limit or the interface's scale is set otherwise.");
 
         File.WriteAllText(file, "{}");
         EngineChecks.Require(!FirstSettings.WriteIfMissing(file) && File.ReadAllText(file) == "{}", "The player's settings were replaced.");

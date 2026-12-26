@@ -15,6 +15,8 @@
 # "benchlow" and "benchmedium" are the benchmark on the presets Low and Medium, "benchmark" is always Potato. Low and Medium need more memory: when iOS
 # closes the app, the summary says so with the highest memory use, and the next step follows. Put these last.
 # "benchmark", "benchlow" and "benchmedium" are the runs of the app's own Benchmark button, but the phone is on the cable, which warms it.
+# "defaults" opens the main menu as a first install would, with settings of its own that it throws away, and checks that Restore defaults brings the same
+# settings back. Your settings and saves are not touched.
 # "water" and "grass" take a picture of the swamp round Shark and of Okran's Pride, without people or interface, with any build that has the main menu.
 # "waterturned" is the swamp from another side, and "thickgrass" has ten times the grass of the lowest preset (from the shared build of Issues 11 and 14 on).
 #   powershell -ExecutionPolicy Bypass -File tools/scripts/phone-test.ps1 [-Steps picture,menu] [-Output <folder>]
@@ -42,7 +44,7 @@ $appId = "com.tropicalhibi.meitou"
 $Steps = @($Steps | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
 $known = @("shaders", "picture", "floor", "menu", "newgame", "leave", "continue", "benchmark", "trymenu", "trynoparticles", "tryashlands", "tryworld",
     "trygame", "menuopen", "paused", "water", "waterturned", "grass", "thickgrass", "benchloose", "benchnew", "benchboth", "benchlow",
-    "benchmedium")
+    "benchmedium", "defaults")
 $unknown = @($Steps | Where-Object { $_ -notin $known })
 if ($unknown.Count -gt 0) { Write-Host "Unknown step: $($unknown -join ', '). There are $($known -join ', ')."; exit 2 }
 if (-not (Get-Command uvx -ErrorAction SilentlyContinue)) { Write-Host "uv is missing: winget install --id=astral-sh.uv -e, then a new window."; exit 2 }
@@ -367,6 +369,7 @@ function Invoke-Step([string] $Step, [string] $Before) {
         "tryashlands" { Test-WithOptions $Step "--no-population --time 12 --camera-code $ashlands" "done" }
         "tryworld" { Test-WithOptions $Step "--no-gpu --new-game Wanderer --quit-after 300" "ended" }
         "trygame" { Test-WithOptions $Step "--new-game Wanderer" "done" }
+        "defaults" { Test-Step $Step $Step "done" "defaults  the same after Restore defaults" }
         "menuopen" { Test-Step "menu" $Step }
         "paused" { Test-WithOptions $Step "--new-game Wanderer --exec pause" "done" "console  paused" }
         "water" { Test-WithOptions $Step "--no-population --view swamp-low" "done" }
