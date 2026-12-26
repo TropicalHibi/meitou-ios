@@ -13495,3 +13495,51 @@ msgstr "Форпосты, содержание и срок жизни"
 
 msgid "Active player outposts pay daily upkeep by tier at midnight (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved clan ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
 msgstr "Активные форпосты игроков в полночь платят ежедневное содержание по уровню (без долга; смотрите «Участки -> Книга сборов»). Отдельные походные объекты, мебель вне зданий и форпостов и пустые планы построек исчезают через 72 игровых часа простоя, включая контейнеры с содержимым. Руины распущенных кланов исчезают через 72 реальных часа без захвата, пустые форпосты удаляются, а сервер может автоматически разбирать постройки неактивных одиночных фракций в забираемый тайник."
+
+msgid "Camera stick"
+msgstr "Стик камеры"
+
+msgid "Cursor"
+msgstr "Курсор"
+
+msgid "Hide controls"
+msgstr "Скрыть управление"
+
+msgid "Show controls"
+msgstr "Показать управление"
+
+msgid "Keyboard"
+msgstr "Клавиатура"
+
+msgid "Magnify"
+msgstr "Увеличить"
+
+msgid "Right click"
+msgstr "Правый клик"
+
+msgid "Stop"
+msgstr "Стоп"
+
+msgid "Speed 1"
+msgstr "Скорость 1"
+
+msgid "Speed 2"
+msgstr "Скорость 2"
+
+msgid "Speed 3"
+msgstr "Скорость 3"
+
+msgid "Turn the camera left"
+msgstr "Повернуть камеру влево"
+
+msgid "Turn the camera right"
+msgstr "Повернуть камеру вправо"
+
+msgid "Pause the game first: the world goes on. Drag a control to move it."
+msgstr "Сначала поставьте игру на паузу: мир не останавливается. Перетащите элемент управления, чтобы переместить его."
+
+msgid "There is no room here. Move a control, or make one smaller."
+msgstr "Здесь нет места. Переместите элемент управления или уменьшите какой-нибудь."
+
+msgid "The layout could not be saved. The log says why."
+msgstr "Не удалось сохранить раскладку. Причина указана в журнале."

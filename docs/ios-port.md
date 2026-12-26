@@ -189,6 +189,15 @@ the game's entry point. The rules each class follows are in the interfaces' comm
 - **Files:** .NET's per-user data folder is the app's Documents, so settings and saves are in `Documents/Meitou`, seen in the Files app and backed up.
   Logs go to `Documents/Logs`, screenshots to `Documents/Screenshots`. `--cache-root` is to be `Library/Caches/Meitou`, which is not backed up.
   **Verified** in .NET 11.0.1's iOS library (`Environment.GetFolderPath`).
+- **Game Mode:** `LSSupportsGameMode` in `Info.plist` makes the app eligible; iOS turns it on when the game starts, and decides itself
+  ([Apple](https://developer.apple.com/documentation/bundleresources/information-property-list/lssupportsgamemode)). The player sees it
+  and turns it off in Control Centre: the game's name with "Game Overlay" at the top, then Controls. Off stays off for that game
+  ([Apple](https://support.apple.com/en-us/105118)). The older `GCSupportsGameMode` ends with iOS 18.6, so the app leaves it out.
+  `LSApplicationCategoryType` names a game category, as [Apple's forum](https://developer.apple.com/forums/thread/782343) advises for Game Mode; its
+  reference lists it for the Mac only.
+- **Web pages:** the game's links and its Feedback button go through `GamePlatform.OpenPage`, since iOS starts no other program. Feedback opens this
+  repository's bug form (`GamePlatform.FeedbackPage`, `Start/ProblemReport`) with the version, phone and iOS filled in by the ids of its fields in
+  `.github/ISSUE_TEMPLATE/bug.yml`. GitHub shows the form of the default branch. The commit in the version is the merge commit in a pull request's build.
 - SharpMetal marks its types as macOS only, so the files in `Display` that use it [silence CA1416](ios-silenced-warnings.md).
   Its calls go to the Objective-C runtime, as on a Mac.
 
@@ -216,8 +225,14 @@ the game's entry point. The rules each class follows are in the interfaces' comm
   hence the 0.3 s, which `PhoneInput.Hold` times on the game's thread, with a frame drawn after it. Lists take the wheel's sign only: hence whole notches.
 - `PlayerKeys` presses what `controls.cfg` and the saved settings bind to each action, and reads the settings again after each change.
 - The game's [phone layout](meitou-ui.md#the-phone-layout) draws the keys of play in rails and tells the app where they are (`InterfaceNeeds.Keys`);
-  `ScreenKeys` holds them. The app adds the stick, Stop, Cursor, Right click, Magnify, Keyboard and Hide between the rails, and takes them away where
+  `ScreenKeys` holds them. `Parts` tells where all it draws is: bars that stay, plates that come with a building, and panels
+  the player opened. The app adds the stick, Stop, Cursor, Right click, Magnify, Keyboard and Hide between the rails, and takes them away where
   a panel or window opens; in build mode they move up, clear of its plates. In the original look, which has no such keys, two rows at the top have them; there Menu and Load are held for 0.5 s.
+- **The player's own layout:** holding Hide for 0.5 s in play opens the editor (`ControlEditor`, rules in `LayoutEditing` and `ControlRoom`). Done writes
+  `touch-layout.json` beside the settings (`ControlLayoutFile`): per control its side in points and its distances from the safe area's nearest edges. Without
+  the file, or with a damaged one, `UsualLayout` counts. No control can stand on a bar. One under a plate moves to the nearest free place for that time, and one
+  under a panel is away. The original look keeps its fixed rows.
+- A key can be on the screen twice, in the game's rail and among the player's buttons: `KeyHolds` lets go of it with the last finger.
 - The keyboard's return key is Enter and closes it.
 - Magnify enlarges the picture twice on the screen; the game draws no more pixels.
 - `TouchSettings` writes the Interface scale that makes a bar's unit 0.62 points (150% on an iPhone 18 Pro, 100% on an iPad), once:
@@ -226,7 +241,7 @@ the game's entry point. The rules each class follows are in the interfaces' comm
   menu's rows are 13 points high.
 - The app passes the screen's size as `--phone-screen`, which [sizes the menus](meitou-ui.md#on-a-phone). In a menu the touch controls are hidden, but for
   Magnify and Keyboard at the side. The keyboard opens when a finger taps into a text field, and the picture moves up as far as the field needs.
-- The gestures, the stick, the keys and the settings need no UIKit, and the check "Touch" runs them.
+- The gestures, the stick, the keys and the settings need no UIKit, and the checks "Touch" and "Control layout" run them.
 
 The Mac window has [not been tested](metal-backend.md#the-window-on-macos) since it went behind these interfaces.
 
@@ -398,3 +413,17 @@ no crash. Locking the phone, turning the camera with two fingers and placing a b
 | Play by hand | the longest frame 0.36 s, just after loading |
 | Meitou's benchmark at Shark, Potato | 41 to 56 frames a second on average in its four parts, battery 48.2 °C, heat Serious |
 | Water, grass, and ten times the grass | drawn |
+
+**Verified** by hand and with `phone-test.ps1` on the same phone (PR #26, commit 4e642df19, on Meitou v0.50.0): "Check all shaders" passed 191 and refused 0,
+all 22 checks pass, no crash. Choosing and scrolling the starts under New game, saving under a new name and loading that save, which PR #22's build could
+crash in, work in three fresh starts. The build window's storage line was not seen: it needs research.
+
+| What | Result |
+| --- | --- |
+| New game in The Hub, and Continue, Potato | 16.68 ms a frame at the end; 4639 and 4255 MB at most |
+| Leaving the app | saved in 0.27 and 0.45 s |
+| Frame limit | all six rates can be chosen; 30 is even; 40 is kept over a restart; 120 stays smooth after the Home Screen |
+| Frame limit at 120, Potato | 8.33 to 8.35 ms a frame for over a minute, heat Nominal; also smooth at 5x speed |
+| Play at 5x speed on the way into Squin, heat Serious | 26.5 ms a frame, with stops of up to 1.3 s; none noticed at 2x in Squin |
+| Meitou's benchmark at Shark, Potato, cool phone | 61.5 frames a second in the flight; battery 30.7 to 38.8 °C; 4777 MB at most, no iOS warning |
+| The same after five other steps | 39.5 frames a second; battery 38.0 to 44.2 °C; 5038 MB at most, 13 iOS warnings |

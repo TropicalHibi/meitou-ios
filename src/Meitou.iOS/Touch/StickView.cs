@@ -11,7 +11,7 @@ internal sealed class StickView : UIView
     /// <summary>
     /// The pad's width and height, in points.
     /// </summary>
-    public const float Side = 116;
+    private const float Side = ControlSizes.Stick;
 
     /// <summary>
     /// The knob's width and height, in points.

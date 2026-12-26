@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Meitou.Game.Host;
 
 namespace Meitou.Game.Ui;
 
@@ -14,6 +15,12 @@ internal static class BrowserLink
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return;
         if (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp) return;
+
+        if (GamePlatform.Current.OpenPage is { } openPage)
+        {
+            openPage(uri);
+            return;
+        }
 
         try
         {

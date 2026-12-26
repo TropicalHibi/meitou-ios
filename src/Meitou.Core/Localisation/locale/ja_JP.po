@@ -13479,3 +13479,51 @@ msgstr "拠点・維持費・期限切れ"
 
 msgid "Active player outposts pay daily upkeep by tier at midnight (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved clan ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
 msgstr "稼働中のプレイヤー拠点は毎日0時にティア別の維持費が差し引かれます（負債なし。区画 -> 料金台帳で確認可能）。建物や拠点外の単独キャンプ用品・単独家具・未着工の建築予定は未使用のままゲーム内72時間で消滅します（収納箱は中身ごと消滅）。解散したクランの廃墟は未確保のまま現実時間72時間で消滅し、空の拠点は撤去されます。サーバー設定により非アクティブな単独派閥の建物が自動解体され、受取用保管庫に資材が返還される場合もあります。"
+
+msgid "Camera stick"
+msgstr "カメラスティック"
+
+msgid "Cursor"
+msgstr "カーソル"
+
+msgid "Hide controls"
+msgstr "操作ボタンを隠す"
+
+msgid "Show controls"
+msgstr "操作ボタンを表示"
+
+msgid "Keyboard"
+msgstr "キーボード"
+
+msgid "Magnify"
+msgstr "拡大"
+
+msgid "Right click"
+msgstr "右クリック"
+
+msgid "Stop"
+msgstr "停止"
+
+msgid "Speed 1"
+msgstr "速度1"
+
+msgid "Speed 2"
+msgstr "速度2"
+
+msgid "Speed 3"
+msgstr "速度3"
+
+msgid "Turn the camera left"
+msgstr "カメラを左に回す"
+
+msgid "Turn the camera right"
+msgstr "カメラを右に回す"
+
+msgid "Pause the game first: the world goes on. Drag a control to move it."
+msgstr "先にゲームを一時停止してください。世界は動き続けます。ボタンはドラッグで動かせます。"
+
+msgid "There is no room here. Move a control, or make one smaller."
+msgstr "ここには空きがありません。ボタンを動かすか、小さくしてください。"
+
+msgid "The layout could not be saved. The log says why."
+msgstr "配置を保存できませんでした。理由はログにあります。"

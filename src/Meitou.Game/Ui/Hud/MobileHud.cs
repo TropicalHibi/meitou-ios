@@ -247,6 +247,16 @@ internal sealed class MobileHud
     public UiRect PanelBounds { get; private set; }
 
     /// <summary>
+    /// The rail's screen rectangle as last drawn.
+    /// </summary>
+    public UiRect RailBounds { get; private set; }
+
+    /// <summary>
+    /// The whole width of the screen as far down as the top strip and the floor stepper reach: the pause banner comes and goes between them.
+    /// </summary>
+    public UiRect TopRow { get; private set; }
+
+    /// <summary>
     /// Whether a panel is open.
     /// </summary>
     public bool PanelOpen => _open != Panel.None;
@@ -297,6 +307,7 @@ internal sealed class MobileHud
 
         var (railR, buttonH) = RailLayout(right - RailWidth * s, UnderStrip(player, s), room.Y + room.Height, 6, ZoomGap, s);
         DrawRail(canvas, player, railR, buttonH, s);
+        (RailBounds, TopRow) = (railR, new UiRect(0f, 0f, player.Width, room.Y + StripHeight * s));
         PanelBounds = default;
 
         // The outpost card, which says whether the pointer is on it (the town's border shows then), is not drawn.

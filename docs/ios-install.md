@@ -6,7 +6,8 @@ now and then, and the phone gets warm. What works so far is on the [progress pag
 ## What you need
 
 - An iPhone 18 Pro or later with iOS 27, with about 14 GB free. Other iPhones are not tested.
-- A Windows PC and a cable. The PC needs about 14 GB free for a clean copy of Kenshi.
+- A Windows PC with [iTunes](https://github.com/nab138/iloader#readme), which iloader needs to reach the iPhone, and a cable.
+  The PC needs about 14 GB free for a clean copy of Kenshi.
 - Your own copy of Kenshi. The app brings no game files.
 - An unsigned `.ipa` of the app. There is no release yet; [developers can build one](ios-port.md).
 
@@ -15,6 +16,12 @@ now and then, and the phone gets warm. What works so far is on the [progress pag
 1. Connect the iPhone and open [iloader](https://github.com/nab138/iloader) on the PC.
 2. Sign in with your Apple account, select the iPhone, choose Import IPA and pick the file.
 3. If the sign-in fails with error -29004: in iloader's settings, set the anisette server to "SideStore (.io)", choose Reset Anisette State, sign in again.
+4. Turn on Developer Mode on the iPhone, or the app does not open: Settings > Privacy & Security > Developer Mode, Restart, then after the
+   restart Enable and your passcode ([Apple](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)). The switch is there only once a computer has
+   connected to the phone for this.
+
+**With a free Apple account the app stops opening after 7 days** ([Apple](https://developer.apple.com/support/compare-memberships/)). Install the same
+file again with the same account: your Kenshi files and saves stay ([section 4](#4-update-without-losing-files)).
 
 ## 2. Copy Kenshi to the phone
 
@@ -74,7 +81,14 @@ To turn the camera, slide two fingers together over the world.
 | Cursor (at the right), then slide on the pad | Move a pointer to something small; tap the pad to click |
 | Rest a finger on a button | Its description |
 
+**Your own places for the dark buttons and the stick:** pause, then hold Hide (the eye) for half a second. Drag a button to move it. Tap one to change its
+size or remove it. Add has more buttons, such as Pause, Inventory or Map. Done keeps the layout, Cancel leaves it as it was, Reset brings the first one back.
+It is in the file `touch-layout.json` in On My iPhone > Meitou > Meitou.
+
 In a menu, Keyboard and Magnify move to the left edge and the other dark buttons are away.
+
+For smoother motion, raise Settings > Display > Frame limit: 60 frames a second at first, 120 at most. Lower it, down to 30, if the phone gets hot.
+Close the settings window before you close the app, or the change is lost.
 
 To build, choose a building, tap where it goes, turn it with the two arrows at the left, and tap the building itself or Confirm.
 
@@ -92,12 +106,17 @@ To build, choose a building, tap where it goes, turn it with the two arrows at t
 
 ## If something goes wrong
 
+What is known not to work yet is in [known problems](ios-known-problems.md).
+
 | What you see | What to do |
 | --- | --- |
 | "not here yet" or "wrong place" | The folder must be On My iPhone > Meitou > Kenshi, with `data` in it |
 | "not complete" or "damaged" | Copy again; the panel names the files |
+| iOS says the developer is not trusted | Settings > General > VPN & Device Management: tap your Apple account, then Trust or Allow & Restart ([Apple](https://support.apple.com/118254)) |
+| The app does not open any more, a week after you installed it | Install it again (section 1); your files stay |
 | The game stopped, or the app closed by itself | Close the app, open it again and send the logs |
 
-With a report, send your iPhone and iOS version, what the panel says, and from On My iPhone > Meitou in the Files app: `meitou-ios.log`,
-`kenshi-files.log` and `Logs/log.txt`. Report iPhone problems [here](https://github.com/TropicalHibi/meitou-ios/issues), not to the MeitouClient team,
-which the Feedback button in the game writes to.
+**To report a problem,** tap Feedback in the game. It opens a [form on GitHub](https://github.com/TropicalHibi/meitou-ios/issues/new?template=bug.yml) with
+the app's version, your iPhone and your iOS version filled in; you need a GitHub account, and the report is public. Attach `Logs/log.txt` from On My
+iPhone > Meitou in the Files app, and if the panel shows an error, `meitou-ios.log` and `kenshi-files.log` too. Please don't report iPhone problems to
+the MeitouClient team.

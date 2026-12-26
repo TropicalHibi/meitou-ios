@@ -13903,3 +13903,42 @@ msgstr "Postos, manutenção e expiração"
 
 msgid "Active player outposts pay daily upkeep by tier at midnight (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved clan ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
 msgstr "Postos ativos pagam manutenção diária por nível à meia-noite (sem dívidas; veja Terrenos -> Livro de taxas). Itens de acampamento, móveis soltos fora de edifícios ou postos e projetos vazios expiram após 72 horas de jogo desocupados, incluindo baús e seu conteúdo. Ruínas de clãs dissolvidos expiram após 72 horas reais sem reivindicação, postos vazios são removidos e servidores podem desmontar edifícios de facções solo inativas para um estoque resgatável."
+
+msgid "Camera stick"
+msgstr "Alavanca da câmera"
+
+msgid "Cursor"
+msgstr "Cursor"
+
+msgid "Hide controls"
+msgstr "Ocultar controles"
+
+msgid "Show controls"
+msgstr "Mostrar controles"
+
+msgid "Keyboard"
+msgstr "Teclado"
+
+msgid "Magnify"
+msgstr "Ampliar"
+
+msgid "Right click"
+msgstr "Clique direito"
+
+msgid "Stop"
+msgstr "Parar"
+
+msgid "Turn the camera left"
+msgstr "Girar a câmera para a esquerda"
+
+msgid "Turn the camera right"
+msgstr "Girar a câmera para a direita"
+
+msgid "Pause the game first: the world goes on. Drag a control to move it."
+msgstr "Pause o jogo primeiro: o mundo continua. Arraste um controle para movê-lo."
+
+msgid "There is no room here. Move a control, or make one smaller."
+msgstr "Não há espaço aqui. Mova um controle ou diminua outro."
+
+msgid "The layout could not be saved. The log says why."
+msgstr "Não foi possível salvar o layout. O motivo está no log."

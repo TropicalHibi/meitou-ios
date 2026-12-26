@@ -29,7 +29,6 @@ If you try another iPhone, please [tell us how it runs](https://github.com/Tropi
 
 - **Multiplayer and voice chat.** Neither is supported yet. An iPhone can't host a game, and joining one was never tried.
 - **Some Display settings do nothing:** Frame generation and the HDR settings have no effect, and Use Metal upscaling turns itself off again.
-- **Web links in the menus** do nothing. Only the Feedback button opens Safari, with a report for this project.
 
 ## Never tried
 

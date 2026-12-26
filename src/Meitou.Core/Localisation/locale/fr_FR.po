@@ -13487,3 +13487,51 @@ msgstr "Avant-postes, entretien et expiration"
 
 msgid "Active player outposts pay daily upkeep by tier at midnight (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved clan ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
 msgstr "Les avant-postes actifs paient un entretien quotidien selon leur niveau à minuit (sans dette ; voir Parcelles -> Registre des frais). Les objets de campement, les meubles isolés hors bâtiment ou avant-poste et les plans vides expirent après 72 heures de jeu sans occupation, conteneurs et contenu inclus. Les ruines de clans dissous expirent après 72 heures réelles si non réclamées, les avant-postes vides sont supprimés et les serveurs peuvent démonter les bâtiments de factions solo inactives dans une réserve récupérable."
+
+msgid "Camera stick"
+msgstr "Stick de caméra"
+
+msgid "Cursor"
+msgstr "Curseur"
+
+msgid "Hide controls"
+msgstr "Masquer les commandes"
+
+msgid "Show controls"
+msgstr "Afficher les commandes"
+
+msgid "Keyboard"
+msgstr "Clavier"
+
+msgid "Magnify"
+msgstr "Agrandir"
+
+msgid "Right click"
+msgstr "Clic droit"
+
+msgid "Stop"
+msgstr "Arrêter"
+
+msgid "Speed 1"
+msgstr "Vitesse 1"
+
+msgid "Speed 2"
+msgstr "Vitesse 2"
+
+msgid "Speed 3"
+msgstr "Vitesse 3"
+
+msgid "Turn the camera left"
+msgstr "Tourner la caméra vers la gauche"
+
+msgid "Turn the camera right"
+msgstr "Tourner la caméra vers la droite"
+
+msgid "Pause the game first: the world goes on. Drag a control to move it."
+msgstr "Mettez d'abord le jeu en pause : le monde continue. Faites glisser une commande pour la déplacer."
+
+msgid "There is no room here. Move a control, or make one smaller."
+msgstr "Il n'y a pas de place ici. Déplacez une commande ou réduisez-en une."
+
+msgid "The layout could not be saved. The log says why."
+msgstr "La disposition n'a pas pu être enregistrée. Le journal indique pourquoi."

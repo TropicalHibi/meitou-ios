@@ -30,6 +30,7 @@ internal static class StartChecks
             FrameLimitFitsTheScreen(folder);
             FramesFollowTheTicks();
             FirstSettingsAreRead(folder);
+            FeedbackPageIsFilledIn(log);
         }
         finally
         {
@@ -67,6 +68,19 @@ internal static class StartChecks
         // The script's playthrough that pauses itself.
         (GameOptions paused, _) = Parse(StartStep.Menu, folder, ["--new-game", "Wanderer", "--exec", "pause"]);
         EngineChecks.Require(paused is { NewGame: true, NewGameName: "Wanderer", Exec: "pause" }, "The playthrough does not pause itself.");
+    }
+
+    /// <summary>
+    /// The page behind the Feedback button names the app, the phone and iOS, each in the form's own field and nothing else.
+    /// </summary>
+    private static void FeedbackPageIsFilledIn(CheckLog log)
+    {
+        const string page = "https://github.com/TropicalHibi/meitou-ios/issues/new?template=bug.yml&version=0.1%2B123456789&phone=iPhone18%2C1&ios=27.1.0";
+        string app = ProblemReport.AppVersion("0.1+1234567890abcdef");
+        EngineChecks.Require(ProblemReport.Page(app, "iPhone18,1", "27.1.0").AbsoluteUri == page, "The Feedback page is another one.");
+        EngineChecks.Require(ProblemReport.AppVersion("0.1") == "0.1", "A version without a commit is not told as it is.");
+
+        log.Write("  Feedback tells the version " + ProblemReport.AppVersion(ProblemReport.InformationalVersion));
     }
 
     /// <summary>
