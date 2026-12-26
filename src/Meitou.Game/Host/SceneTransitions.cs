@@ -165,6 +165,11 @@ sealed class SceneTransitions(GameHost host)
     internal bool Covered => ActiveSceneLoad is not null || Warming || SkyArrival is not null || host.Loader.Screen is { Exiting: true };
 
     /// <summary>
+    /// A game is in play on the screen: not the title, a loading screen or the launcher benchmark.
+    /// </summary>
+    internal bool InPlay => host.GameOptions.Benchmark is null && !Covered && host.Player is { TitleOpen: false };
+
+    /// <summary>
     /// The Faithful title is up: the original's opaque picture, nothing of the world shows behind it, so the world is neither warmed nor drawn.
     /// </summary>
     internal bool TitleHidesWorld => host.Player.TitleOpen && !host.Player.MeitouMainMenu && host.CharacterEditor.PendingCreation is null

@@ -26,6 +26,11 @@ internal sealed class GamePlatform
     /// </summary>
     public OpenAudioOutput OpenAudio { get; init; } = AudioOutput.TryOpen;
 
+    /// <summary>
+    /// A game played alone pauses when it loses the focus, as if the player had paused it (a phone's app that is left). Not on the desktop.
+    /// </summary>
+    public bool PausesWhenLeft { get; init; }
+
 #if MEITOU_METAL
     /// <summary>
     /// Opens the display of a run on the Metal path.

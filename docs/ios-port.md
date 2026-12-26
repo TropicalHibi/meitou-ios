@@ -88,6 +88,9 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
   while the game still runs, and asks iOS for time until the save is written. `GamePlatform.AskForSave` carries the request; `GameSaves` takes it between
   two ticks. All games share the slot, so a new game's save takes the place of the one before.
   Nothing is saved under a loading screen or in the benchmark, and the desktop never asks.
+- **Leaving the app also pauses the game** as the player's own pause does, so the player resumes it (`GamePlatform.PausesWhenLeft`, `MetalGameLoop`'s
+  loss of the focus). Whatever takes the focus does it: the lock, the home screen, the app switcher, Control Center, a call. Not at the title, under a
+  loading screen, in the benchmark or on another player's server.
 - **A save cut off while it was written:** `SaveWriter` moves the old save to `<name>.old` before the new one takes its name. When only the `.old` one is
   there, the app gives it its name back before the game starts (`Start/SaveFolders`). It deletes nothing.
 - The game's `--continue` also takes a cut-off save's `_current<N>` or `.old` folder, so the app picks the save itself and uses `--load`.

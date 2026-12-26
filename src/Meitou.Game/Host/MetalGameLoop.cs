@@ -2506,7 +2506,8 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
     }
 
     /// <summary>
-    /// Losing the focus lets go of every key and button.
+    /// Losing the focus lets go of every key and button, and pauses a game played alone where the platform wants it (<see
+    /// cref="GamePlatform.PausesWhenLeft"/>).
     /// </summary>
     void OnFocusChanged(bool focused)
     {
@@ -2516,6 +2517,9 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         if (_hud is not null) _hud.SlowModifier = false;
         _shiftDown = false;
         _lastMouse = null;
+
+        bool pauses = GamePlatform.Current.PausesWhenLeft && host.Transitions.InPlay && host.Session.PausesForWindows;
+        if (pauses) host.Session.RequestPause();
     }
 
     /// <summary>

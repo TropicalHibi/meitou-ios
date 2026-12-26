@@ -141,6 +141,7 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
             Folders = new PhoneFolders(),
             OpenAudio = PhoneAudio.TryOpen,
             OpenDisplay = (_, _, _) => display,
+            PausesWhenLeft = true,
         });
 
         return new TestScreen(display);
