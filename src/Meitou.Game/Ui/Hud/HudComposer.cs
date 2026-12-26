@@ -605,10 +605,6 @@ internal sealed class HudComposer : IDisposable
         bool prevBlocked = _input.BlockedByWindow;
         if (player.Build.Active) _input.BlockedByWindow = true;
 
-        // The phone layout's Christmas message lies over the open panel: a finger on it is the message's.
-        bool blockedUnder = _input.BlockedByWindow;
-        if (MessageShown && Contains(_banners.ChristmasBounds, _input.Pointer)) _input.BlockedByWindow = true;
-
         bool sliding = hudVis < 0.999f;
         if (sliding)
         {
@@ -700,7 +696,6 @@ internal sealed class HudComposer : IDisposable
         if (!player.MobileHud) _outpost.Draw(_canvas, player, outpostPlacement, width, height, baseScale);
         if (outpostPlacement.Collapsed != outpostWasCollapsed && Config is { } outpostCfg && outpostCfg.HudLayout is null)
             outpostCfg.HudLayout = _defaultLayout.Clone();
-        _input.BlockedByWindow = blockedUnder;
         bool pausedDrawn = _pauseMenu.DrawPausedBanner(_canvas, player, layout.GetOrCreate(HudLayoutConfig.PausedBannerId),
             width, height, baseScale, editPreview: EditOverlay.Active);
         _banners.Draw(_canvas, player, layout.GetOrCreate(HudLayoutConfig.BannersId), width, height, baseScale,
@@ -838,26 +833,19 @@ internal sealed class HudComposer : IDisposable
     bool PanelsShown => _lastPlayer is { MobileHud: true, ModalOpen: false } player && !DocksHidden(player);
 
     /// <summary>
-    /// Whether the phone layout shows the Christmas message, which needs an answer: the notes and the controls on the screen make room for it.
+    /// Whether a panel, a building's panel or build mode of the phone layout takes the tutorial notes' place, or that of the camera stick under them.
     /// </summary>
-    bool MessageShown => PanelsShown && _banners.ChristmasBounds.Width > 0f;
-
-    /// <summary>
-    /// Whether a message, a panel, a building's panel or build mode of the phone layout takes the tutorial notes' place, or that of the
-    /// camera stick under them.
-    /// </summary>
-    internal bool NotesCovered => MessageShown
-        || PanelsShown && (_mobileLeft.PanelOpen || _mobile.PanelOpen || _lastPlayer!.BuildingSelection.BuildingFocus() is not null)
+    internal bool NotesCovered => PanelsShown && (_mobileLeft.PanelOpen || _mobile.PanelOpen || _lastPlayer!.BuildingSelection.BuildingFocus() is not null)
         || _lastPlayer is { } player && BuildRailShown(player);
 
     /// <summary>
     /// What <paramref name="player"/>'s interface needs from controls on the screen while the world is played: the keys drawn, and which half of the
-    /// picture a message, a panel, a window or the right-click menu takes.
+    /// picture a panel, a window or the right-click menu takes.
     /// </summary>
     internal InterfaceNeeds PlayNeeds(PlayerInterface player, InterfaceNeeds needs)
     {
         bool both = player.ContextMenuWindow.OpenMenu is not null || player.FaithfulScreens.OpenScreens.Any(screen => screen != "build")
-            || player.Exchange.ActiveExchange is not null || MessageShown;
+            || player.Exchange.ActiveExchange is not null;
         return needs with
         {
             LeftTaken = both || PanelsShown && _mobileLeft.PanelOpen,
