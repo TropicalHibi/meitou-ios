@@ -69,10 +69,20 @@ internal sealed class GameThread(TestScreen screen)
             Console.WriteLine($"phone     the game ended with code {code}");
             ended(code, null);
         }
-        catch (Exception e)
+        catch (Exception e) when (Log(e))
         {
-            Console.Error.WriteLine($"phone     the game failed: {e}");
+            // The filter logs before anything is released: an error in the middle of a frame leaves a Metal encoder open, and Metal closes the app when
+            // MetalContext releases the frame's autorelease pool on the way out.
             ended(1, e);
         }
+    }
+
+    /// <summary>
+    /// Logs the error that ends the game. Always true: it is called from a catch's filter, which runs before the error releases what it passes.
+    /// </summary>
+    private static bool Log(Exception error)
+    {
+        Console.Error.WriteLine($"phone     the game failed: {error}");
+        return true;
     }
 }

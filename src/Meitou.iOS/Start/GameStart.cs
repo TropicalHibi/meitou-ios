@@ -26,7 +26,6 @@ internal static class GameStart
         Environment.SetEnvironmentVariable(GameInstall.EnvironmentVariable, kenshi);
         Action shown = () => Shown(step);
         display.Progress = new GameProgress(shown);
-        if (options.FramesPerSecond is { } frames) display.Pace = new FramePace(frames, TimeProvider.System);
 
         if (step == StartStep.Picture)
         {
@@ -36,6 +35,7 @@ internal static class GameStart
 
         if (FirstSettings.WriteIfMissing(UserConfig.DefaultPath)) Console.WriteLine($"phone     wrote the first settings to {UserConfig.DefaultPath}");
         if (TouchSettings.WriteOnce(UserConfig.DefaultPath, room)) Console.WriteLine($"phone     made the interface larger for {room}");
+        if (FrameSettings.Correct(UserConfig.DefaultPath)) Console.WriteLine($"phone     set the frame limit to {FrameTicks.Default}");
         string[] arguments = GameArguments.For(step, PhoneFolders.Caches, save, PhoneFolders.Benchmark, limit, room, options.Game);
         Console.WriteLine($"phone     options {string.Join(' ', arguments)}");
 
