@@ -125,8 +125,8 @@ PR #22's build, commit 66b268425, with the early collections below, **Observed**
 | Step | Highest logged | Collections |
 | --- | --- | --- |
 | New game in The Hub, 12 minutes | 4783 MB, one iOS warning | 3 early ones |
-| Play by hand, two places | 4812 MB, no iOS warning | the longest frame 0.36 s, just after loading |
-| Meitou's benchmark at Shark, 109 s | 5047 MB, 17 iOS warnings | 30 that stop the game for more than 60 ms, 8.3 s in all; 6 of them early ones |
+| Play by hand, two places | 4812 MB, no iOS warning | 7 early ones |
+| Meitou's benchmark at Shark, 109 s | 5047 MB, 15 iOS warnings | 6 early ones; 30 of all stop the game for more than 60 ms, and all together for 8.3 s |
 
 - `Start/MemoryPressure` asks for a collection beside the running game when iOS gives less than 2048 MB more and the managed heap grew by 256 MB
   since its smallest size. The log's `collecting` lines have the memory and the total time that collections paused the game.
@@ -374,6 +374,7 @@ no crash. Locking the phone, turning the camera with two fingers and placing a b
 | Main menu left open for 5 minutes | 16.67 to 17.06 ms a frame after the first 600 |
 | New game paused for 5 minutes | 16.67 ms a frame after the first 600 |
 | New game in The Hub for 12 minutes, Potato | 16.67 ms a frame; Kenshi's own autosave written |
-| Leaving the app | saved in 0.24 and 0.35 s; Continue loads that save |
-| Meitou's benchmark at Shark, Potato | 41 to 56 frames a second, battery 48.2 °C, heat Serious |
+| Leaving the app | saved in 0.24 and 0.35 s in play, and after 15.9 s when left while loading; Continue loads that save |
+| Play by hand | the longest frame 0.36 s, just after loading |
+| Meitou's benchmark at Shark, Potato | 41 to 56 frames a second on average in its four parts, battery 48.2 °C, heat Serious |
 | Water, grass, and ten times the grass | drawn |
