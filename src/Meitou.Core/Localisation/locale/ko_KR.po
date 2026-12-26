@@ -15842,3 +15842,12 @@ msgstr "결과 공유"
 
 msgid "The phone was plugged in during the run. Charging makes it warmer, which can slow it down."
 msgstr "측정 중에 iPhone이 전원에 연결되어 있었습니다. 충전하면 더 따뜻해져 느려질 수 있습니다."
+
+msgid "iOS gives Meitou only {1} GB of memory. The game needs about {2} GB, so it will probably close by itself."
+msgstr "iOS가 Meitou에 준 메모리는 {1}GB뿐입니다. 게임에는 약 {2}GB가 필요하므로 저절로 닫힐 가능성이 높습니다."
+
+msgid "Install Meitou again with the newest version of iloader. Don't delete the app first, or your saves and Kenshi files are gone. If this text stays, your iPhone probably has too little memory."
+msgstr "최신 버전의 iloader로 Meitou를 다시 설치하세요. 먼저 앱을 삭제하면 저장 데이터와 Kenshi 파일이 사라지므로 삭제하지 마세요. 그래도 이 글이 보이면 iPhone의 메모리가 부족할 가능성이 높습니다."
+
+msgid "Which iPhones work"
+msgstr "작동하는 iPhone"

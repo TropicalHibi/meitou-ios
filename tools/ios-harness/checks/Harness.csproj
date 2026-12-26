@@ -66,6 +66,7 @@
     <Compile Include="$(App)Start/LaunchOptions.cs" LinkBase="App" />
     <Compile Include="$(App)Start/LeaveSave.cs" LinkBase="App" />
     <Compile Include="$(App)Start/MemoryPressure.cs" LinkBase="App" />
+    <Compile Include="$(App)Start/MemoryWarning.cs" LinkBase="App" />
     <Compile Include="$(App)Start/ProblemReport.cs" LinkBase="App" />
     <Compile Include="$(App)Start/RuntimeMemory.cs" LinkBase="App" />
     <Compile Include="$(App)Start/SaveFolders.cs" LinkBase="App" />
