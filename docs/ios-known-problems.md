@@ -33,6 +33,7 @@ If you try another iPhone, please [tell us how it runs](https://github.com/Tropi
 
 ## Doesn't work
 
+- **Moving the touch buttons.** They stay in fixed places for now. An editor to move and resize them comes in a later version.
 - **Use Metal upscaling (MetalFX)** in Settings > Display. It is greyed out, because it does nothing on the iPhone yet.
 - **Multiplayer and voice chat.** Neither is supported yet. An iPhone can't host a game, and joining one was never tried.
 
