@@ -198,6 +198,10 @@ the game's entry point. The rules each class follows are in the interfaces' comm
 - The game's [phone layout](meitou-ui.md#the-phone-layout) draws the keys of play in rails and tells the app where they are (`InterfaceNeeds.Keys`);
   `ScreenKeys` holds them. The app adds the stick, Stop, Cursor, Right click, Magnify, Keyboard and Hide between the rails, and takes them away where
   a panel or window opens; in build mode they move up, clear of its plates. In the original look, which has no such keys, two rows at the top have them; there Menu and Load are held for 0.5 s.
+- **The player's own layout:** holding Hide for 0.5 s in play opens the editor (`ControlEditor`, rules in `LayoutEditing` and `ControlRoom`). Done writes
+  `touch-layout.json` beside the settings (`ControlLayoutFile`): per control its side in points and its distances from the safe area's nearest edges. Without
+  the file, or with a damaged one, `UsualLayout` counts. What does not fit moves to the nearest free place. The original look keeps its fixed rows.
+- A key can be on the screen twice, in the game's rail and among the player's buttons: `KeyHolds` lets go of it with the last finger.
 - The keyboard's return key is Enter and closes it.
 - Magnify enlarges the picture twice on the screen; the game draws no more pixels.
 - `TouchSettings` writes the Interface scale that makes a bar's unit 0.62 points (150% on an iPhone 18 Pro, 100% on an iPad), once:
@@ -206,7 +210,7 @@ the game's entry point. The rules each class follows are in the interfaces' comm
   menu's rows are 13 points high.
 - The app passes the screen's size as `--phone-screen`, which [sizes the menus](meitou-ui.md#on-a-phone). In a menu the touch controls are hidden, but for
   Magnify and Keyboard at the side. The keyboard opens when a finger taps into a text field, and the picture moves up as far as the field needs.
-- The gestures, the stick, the keys and the settings need no UIKit, and the check "Touch" runs them.
+- The gestures, the stick, the keys and the settings need no UIKit, and the checks "Touch" and "Control layout" run them.
 
 The Mac window has [not been tested](metal-backend.md#the-window-on-macos) since it went behind these interfaces.
 

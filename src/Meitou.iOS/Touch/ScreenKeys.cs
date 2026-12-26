@@ -7,7 +7,7 @@ namespace Meitou.Ios.Touch;
 /// The keys that the game draws in its picture (<see cref="InterfaceNeeds.Keys"/>): each is held while a finger is on it, so that another finger can
 /// tap with Shift or Ctrl held. Main thread.
 /// </summary>
-internal sealed class ScreenKeys(PlayerKeys keys)
+internal sealed class ScreenKeys(KeyHolds holds)
 {
     /// <summary>
     /// The fingers on keys, and the key each came down on.
@@ -41,8 +41,7 @@ internal sealed class ScreenKeys(PlayerKeys keys)
             if (!key.Part.Contains(part.X, part.Y)) continue;
 
             _fingers[finger] = key;
-            if (key.Action is { } action) keys.Press(action);
-            else keys.Press(key.Modifier);
+            holds.Hold(finger, key.Action, key.Modifier);
             return true;
         }
 
@@ -69,15 +68,12 @@ internal sealed class ScreenKeys(PlayerKeys keys)
     }
 
     /// <summary>
-    /// Lets go of a finger's key, unless another finger is on it too.
+    /// Lets go of a finger's key.
     /// </summary>
     private void Release(nint finger)
     {
-        _fingers.Remove(finger, out ScreenKey held);
-        if (_fingers.Values.Any(key => Same(key, held))) return;
-
-        if (held.Action is { } action) keys.Release(action);
-        else keys.Release(held.Modifier);
+        _fingers.Remove(finger);
+        holds.Release(finger);
     }
 
     /// <summary>

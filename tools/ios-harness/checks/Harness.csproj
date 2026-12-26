@@ -67,6 +67,14 @@
     <Compile Include="$(App)Start/StartStep.cs" LinkBase="App" />
     <Compile Include="$(App)Input/PhoneInput.cs" LinkBase="App" />
     <Compile Include="$(App)Touch/HudRoom.cs" LinkBase="App" />
+    <Compile Include="$(App)Touch/ControlKind.cs" LinkBase="App" />
+    <Compile Include="$(App)Touch/ControlLayout.cs" LinkBase="App" />
+    <Compile Include="$(App)Touch/ControlLayoutFile.cs" LinkBase="App" />
+    <Compile Include="$(App)Touch/ControlRoom.cs" LinkBase="App" />
+    <Compile Include="$(App)Touch/ControlSizes.cs" LinkBase="App" />
+    <Compile Include="$(App)Touch/KeyHolds.cs" LinkBase="App" />
+    <Compile Include="$(App)Touch/LayoutEditing.cs" LinkBase="App" />
+    <Compile Include="$(App)Touch/UsualLayout.cs" LinkBase="App" />
     <Compile Include="$(App)Touch/Magnifier.cs" LinkBase="App" />
     <Compile Include="$(App)Touch/PlayerKeys.cs" LinkBase="App" />
     <Compile Include="$(App)Touch/StickKeys.cs" LinkBase="App" />
