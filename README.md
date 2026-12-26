@@ -5,8 +5,15 @@
 > and includes no game files.
 > Not affiliated with Lo-Fi Games or the MeitouClient team. Please don't
 > report iOS problems to them.
-> [Status](https://github.com/TropicalHibi/meitou-ios/issues/18) ·
-> [Install guide](docs/ios-install.md) · [Build steps](docs/ios-port.md)
+>
+> **For players:** [Status](https://github.com/TropicalHibi/meitou-ios/issues/18) ·
+> [Install guide](docs/ios-install.md) ·
+> [Supported devices](docs/ios-known-problems.md#which-iphones-work) ·
+> [Known problems](docs/ios-known-problems.md)
+>
+> **For developers:** [How it works and build steps](docs/ios-port.md) ·
+> [Checks on Linux](tools/ios-harness/README.md) ·
+> [Silenced build warnings](docs/ios-silenced-warnings.md)
 
 <p align="center">
   <img src="assets/branding/header.png" alt="MeitouClient" width="100%">
