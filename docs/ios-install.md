@@ -6,7 +6,8 @@ now and then, and the phone gets warm. What works so far is on the [progress pag
 ## What you need
 
 - An iPhone 18 Pro or later with iOS 27, with about 14 GB free. Other iPhones are not tested.
-- A Windows PC with [iTunes](https://github.com/nab138/iloader#readme), which iloader needs to reach the iPhone, and a cable. The PC needs about 14 GB free for a clean copy of Kenshi.
+- A Windows PC with [iTunes](https://github.com/nab138/iloader#readme), which iloader needs to reach the iPhone, and a cable.
+  The PC needs about 14 GB free for a clean copy of Kenshi.
 - Your own copy of Kenshi. The app brings no game files.
 - An unsigned `.ipa` of the app. There is no release yet; [developers can build one](ios-port.md).
 
@@ -15,8 +16,8 @@ now and then, and the phone gets warm. What works so far is on the [progress pag
 1. Connect the iPhone and open [iloader](https://github.com/nab138/iloader) on the PC.
 2. Sign in with your Apple account, select the iPhone, choose Import IPA and pick the file.
 3. If the sign-in fails with error -29004: in iloader's settings, set the anisette server to "SideStore (.io)", choose Reset Anisette State, sign in again.
-4. Turn on Developer Mode on the iPhone, or the app does not open: Settings > Privacy & Security > Developer Mode, Restart, then after the restart Enable
-   ([Apple](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)). The switch is there only once a computer has
+4. Turn on Developer Mode on the iPhone, or the app does not open: Settings > Privacy & Security > Developer Mode, Restart, then after the
+   restart Enable and your passcode ([Apple](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)). The switch is there only once a computer has
    connected to the phone for this.
 
 **With a free Apple account the app stops opening after 7 days** ([Apple](https://developer.apple.com/support/compare-memberships/)). Install the same
@@ -109,6 +110,7 @@ To build, choose a building, tap where it goes, turn it with the two arrows at t
 | --- | --- |
 | "not here yet" or "wrong place" | The folder must be On My iPhone > Meitou > Kenshi, with `data` in it |
 | "not complete" or "damaged" | Copy again; the panel names the files |
+| iOS says the developer is not trusted | Settings > General > VPN & Device Management: tap your Apple account, then Trust or Allow & Restart ([Apple](https://support.apple.com/118254)) |
 | The app does not open any more, a week after you installed it | Install it again (section 1); your files stay |
 | The game stopped, or the app closed by itself | Close the app, open it again and send the logs |
 

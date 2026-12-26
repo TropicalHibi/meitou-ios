@@ -13941,4 +13941,4 @@ msgid "There is no room here. Move a control, or make one smaller."
 msgstr "Não há espaço aqui. Mova um controle ou diminua outro."
 
 msgid "The layout could not be saved. The log says why."
-msgstr "Não foi possível salvar a disposição. O motivo está no log."
+msgstr "Não foi possível salvar o layout. O motivo está no log."

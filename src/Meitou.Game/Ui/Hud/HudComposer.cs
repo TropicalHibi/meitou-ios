@@ -892,7 +892,7 @@ internal sealed class HudComposer : IDisposable
         _parts.Begin(player.Width, player.Height);
         if (BuildRailShown(player))
         {
-            _parts.Add(PartKind.Bar, _mobileLeft.RailBounds);
+            _parts.Add(PartKind.Bar, _mobileLeft.RailBounds, player.FeedbackPanel.ButtonBounds);
             _parts.Add(PartKind.Plate, _buildWindow.LastSelectorBounds, _buildWindow.LastDetailsBounds, _buildWindow.LastActionsBounds);
         }
         else if (!HardHidden(player))

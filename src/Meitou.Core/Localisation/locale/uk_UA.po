@@ -13531,4 +13531,4 @@ msgid "There is no room here. Move a control, or make one smaller."
 msgstr "Тут немає місця. Перемістіть елемент керування або зменште якийсь."
 
 msgid "The layout could not be saved. The log says why."
-msgstr "Не вдалося зберегти розташування. Причину вказано в журналі."
+msgstr "Не вдалося зберегти розкладку. Причину вказано в журналі."

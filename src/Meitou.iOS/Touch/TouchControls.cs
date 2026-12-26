@@ -80,6 +80,11 @@ internal sealed class TouchControls : UIView
     private InterfaceNeeds _needs;
 
     /// <summary>
+    /// The needs last told in plain play. A building's panel also moves the portraits aside, so the layout editor goes by these.
+    /// </summary>
+    private InterfaceNeeds? _playNeeds;
+
+    /// <summary>
     /// Builds the controls.
     /// </summary>
     public TouchControls(PlayerKeys keys, KeyHolds holds, CursorPad pad)
@@ -140,10 +145,17 @@ internal sealed class TouchControls : UIView
     {
         bool menu = needs.MenuOpen != _needs.MenuOpen;
         _needs = needs;
+        if (IsPlainPlay(needs)) _playNeeds = needs;
 
         if (menu) LetGo();
         ShowOrHide();
     }
+
+    /// <summary>
+    /// Whether the game draws its bars and nothing that moves them.
+    /// </summary>
+    private static bool IsPlainPlay(InterfaceNeeds needs) =>
+        needs is { MenuOpen: false, Building: false, Parts.Count: > 0 } && needs.Parts.All(part => part.Kind != PartKind.Plate);
 
     /// <summary>
     /// The room at the side depends on the way round the phone is held, and is not known at first.
@@ -456,13 +468,14 @@ internal sealed class TouchControls : UIView
     private bool CanEdit => _file is not null && _editor is null && _needs is { Keys: not null, MenuOpen: false, Building: false };
 
     /// <summary>
-    /// Opens the editor, with the places of play: a building's panel that moves controls for now must not be saved with them.
+    /// Opens the editor, with the places of plain play: what a building's panel moves for now must not be saved.
     /// </summary>
     private void Edit()
     {
         LetGo();
         if (_collapsed) ToggleCollapsed();
-        _editing = new LayoutEditing(Room(PartKind.Bar), UsualPlaces(PartKind.Bar), _layout);
+        InterfaceNeeds play = _playNeeds ?? _needs;
+        _editing = new LayoutEditing(Room(play, PartKind.Bar), UsualPlaces(play, PartKind.Bar), _layout);
         _editor = new ControlEditor(_editing)
         {
             Frame = Bounds,
@@ -493,18 +506,19 @@ internal sealed class TouchControls : UIView
     /// <summary>
     /// Where the controls go beside the game's parts of these <paramref name="kinds"/>.
     /// </summary>
-    private Dictionary<ControlKind, UiRect> Places(params PartKind[] kinds) => OwnLayout?.Arrange(Room(kinds)) ?? UsualPlaces(kinds);
+    private Dictionary<ControlKind, UiRect> Places(params PartKind[] kinds) => OwnLayout?.Arrange(Room(_needs, kinds)) ?? UsualPlaces(_needs, kinds);
 
     /// <summary>
-    /// Where the controls go without a layout of the player's.
+    /// Where the controls go without a layout of the player's, beside the parts in <paramref name="needs"/>.
     /// </summary>
-    private Dictionary<ControlKind, UiRect> UsualPlaces(params PartKind[] kinds) =>
-        UsualLayout.Places(_needs, Safe, (float)Bounds.Width, (float)Bounds.Height, HasSideRoom, kinds);
+    private Dictionary<ControlKind, UiRect> UsualPlaces(InterfaceNeeds needs, params PartKind[] kinds) =>
+        UsualLayout.Places(needs, Safe, (float)Bounds.Width, (float)Bounds.Height, HasSideRoom, kinds);
 
     /// <summary>
-    /// The room for the player's controls beside the game's parts of these <paramref name="kinds"/>.
+    /// The room for the player's controls beside the parts of these <paramref name="kinds"/> in <paramref name="needs"/>.
     /// </summary>
-    private ControlRoom Room(params PartKind[] kinds) => new(Safe, [.. GameParts.Places(_needs, (float)Bounds.Width, (float)Bounds.Height, kinds)]);
+    private ControlRoom Room(InterfaceNeeds needs, params PartKind[] kinds) =>
+        new(Safe, [.. GameParts.Places(needs, (float)Bounds.Width, (float)Bounds.Height, kinds)]);
 
     /// <summary>
     /// The part of the screen that the Dynamic Island, the round corners and the Home indicator leave.
