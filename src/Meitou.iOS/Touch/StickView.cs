@@ -33,6 +33,11 @@ internal sealed class StickView : UIView
     };
 
     /// <summary>
+    /// A finger holds the stick. Once it was let go, the rest of that finger's way does nothing.
+    /// </summary>
+    private bool _held;
+
+    /// <summary>
     /// Builds the pad.
     /// </summary>
     public StickView()
@@ -53,10 +58,18 @@ internal sealed class StickView : UIView
     /// <summary>
     /// Lets go of the stick.
     /// </summary>
-    public void LetGo() => Push(Vector2.Zero);
+    public void LetGo()
+    {
+        _held = false;
+        Push(Vector2.Zero);
+    }
 
     /// <inheritdoc/>
-    public override void TouchesBegan(NSSet touches, UIEvent? evt) => Follow(touches);
+    public override void TouchesBegan(NSSet touches, UIEvent? evt)
+    {
+        _held = true;
+        Follow(touches);
+    }
 
     /// <inheritdoc/>
     public override void TouchesMoved(NSSet touches, UIEvent? evt) => Follow(touches);
@@ -72,7 +85,7 @@ internal sealed class StickView : UIView
     /// </summary>
     private void Follow(NSSet touches)
     {
-        if (touches.AnyObject is not UITouch touch) return;
+        if (!_held || touches.AnyObject is not UITouch touch) return;
 
         CGPoint at = touch.LocationInView(this);
         Vector2 push = new Vector2((float)at.X - Side / 2, (float)at.Y - Side / 2) / Reach;

@@ -23,6 +23,27 @@ sealed class KeybindOverview(SettingsMenu menu)
     const float ModifierWidth = 74, ModifierGap = 4;
 
     /// <summary>
+    /// On a phone the content column's width below which the legend takes two rows and the filter a row of its own, and the height the keyboard needs
+    /// below it for the details to scroll by themselves.
+    /// </summary>
+    const float NarrowWidth = 760, LeastDetails = 60;
+
+    /// <summary>
+    /// The whole page scrolls, not only the details: a phone's window is too low for the keyboard and them.
+    /// </summary>
+    bool _allScrolls;
+
+    /// <summary>
+    /// How far the page was scrolled when it was drawn last.
+    /// </summary>
+    float _scrolled;
+
+    /// <summary>
+    /// The content column has the narrow arrangement.
+    /// </summary>
+    bool Narrow => menu.Small && menu.ContentWidth < NarrowWidth;
+
+    /// <summary>
     /// A binding index built only on demand while this tab is visible.
     /// </summary>
     readonly KeybindOverviewModel _model = new(menu.Bindings);
@@ -67,6 +88,7 @@ sealed class KeybindOverview(SettingsMenu menu)
         menu.Rebinding = null;
         menu.Notice = "";
         menu.Motion.ContentProgress = 0;
+        _allScrolls = false;
         ResetScroll();
     }
 
@@ -107,11 +129,12 @@ sealed class KeybindOverview(SettingsMenu menu)
     }
 
     /// <summary>
-    /// The selected key's details start at their first row; keyboard focus does not stay on an old widget.
+    /// The selected key's details start at their first row; keyboard focus does not stay on an old widget. A page that scrolls as a whole stays where it
+    /// is, or the key or the search box just touched would leave the view.
     /// </summary>
     void ResetScroll()
     {
-        menu.ScrollOffset = menu.ScrollTarget = 0;
+        menu.ScrollOffset = menu.ScrollTarget = _allScrolls ? _scrolled : 0;
         menu.Focus = -1;
     }
 
@@ -140,16 +163,43 @@ sealed class KeybindOverview(SettingsMenu menu)
         _model.Refresh();
         var shape = KeyboardOverviewLayout.Resolve(menu.Config.KeyboardLayout);
         FollowFilter(shape);
-        DrawLegend(top, shape);
 
-        float keyboardTop = top + 30;
-        DrawKeyboard(keyboardTop, shape);
-        float mouseTop = keyboardTop + KeyboardOverviewLayout.Rows * KeyHeight + 8;
-        DrawMouse(mouseTop);
-        float modifiersTop = mouseTop + 39;
+        float legend = Narrow ? 54 : 30, keyboard = KeyboardOverviewLayout.Rows * KeyHeight + 8, modifiers = Narrow ? 62 : 31;
+        float height = legend + keyboard + 39 + modifiers;
+        _allScrolls = menu.Small && top + height + LeastDetails > menu.ViewportBottom;
+        _scrolled = menu.ScrollOffset;
+        var page = menu.Canvas.C(0, top, menu.ContentWidth, menu.ViewportBottom - top);
+        int controls = menu.Controls.Count, hits = menu.Hits.Count;
+        if (_allScrolls) top -= menu.ScrollOffset / menu.Scale;
+
+        DrawLegend(top, shape);
+        DrawKeyboard(top + legend, shape);
+        DrawMouse(top + legend + keyboard);
+        float modifiersTop = top + legend + keyboard + 39;
         DrawModifiers(0, modifiersTop);
-        Filter.Draw(modifiersTop);
-        DrawDetails(modifiersTop + 31);
+        Filter.Draw(Narrow ? modifiersTop + 31 : modifiersTop);
+        if (_allScrolls) ScrollAll(page, controls, hits);
+        DrawDetails(top + height, page, height);
+    }
+
+    /// <summary>
+    /// Cuts what was drawn from the control <paramref name="controls"/> and the hit <paramref name="hits"/> on at the scrolled <paramref name="page"/>.
+    /// </summary>
+    void ScrollAll(UiRect page, int controls, int hits)
+    {
+        for (int i = controls; i < menu.Controls.Count; i++)
+        {
+            var control = menu.Controls[i];
+            menu.Controls[i] = control with { Clip = control.Clip?.Intersect(page) ?? page };
+        }
+
+        for (int i = menu.Hits.Count - 1; i >= hits; i--)
+        {
+            var hit = menu.Hits[i];
+            var seen = hit.Bounds.Intersect(page);
+            if (seen.Width <= 0 || seen.Height <= 0) menu.Hits.RemoveAt(i);
+            else menu.Hits[i] = hit with { Bounds = seen };
+        }
     }
 
     /// <summary>
@@ -159,6 +209,7 @@ sealed class KeybindOverview(SettingsMenu menu)
     {
         if (_filterRevision == Filter.Revision) return;
         _filterRevision = Filter.Revision;
+        ResetScroll();
         if (!Filter.Active || Filter.MatchesKey(Selected, _model.Assignments(Selected))) return;
 
         var keys = KeyboardOverviewLayout.Keys(shape).Where(k => k.Key.HasValue).Select(k => Binding.Of(k.Key!.Value))
@@ -180,18 +231,19 @@ sealed class KeybindOverview(SettingsMenu menu)
         var kinds = new[] { KeybindUsage.Game, KeybindUsage.Mod, KeybindUsage.InUse, KeybindUsage.Available, KeybindUsage.Locked,
             KeybindUsage.Conflict };
         const float layoutWidth = 136;
-        float width = (menu.ContentWidth - layoutWidth - 8) / (kinds.Length + 1);
+        int columns = Narrow ? 4 : kinds.Length + 1;
+        float width = (menu.ContentWidth - layoutWidth - 8) / columns;
         for (int i = 0; i < kinds.Length; i++)
         {
             var kind = kinds[i];
-            float x = i * width + 8;
-            menu.Canvas.Rect(menu.Canvas.C(x, top + 6, 12, 12), UsageInk(kind));
-            menu.Canvas.Text(UsageLabel(kind), menu.Canvas.C(x + 18, top, width - 26, 24), 12, translate: false);
+            float x = i % columns * width + 8, y = top + i / columns * 24;
+            menu.Canvas.Rect(menu.Canvas.C(x, y + 6, 12, 12), UsageInk(kind));
+            menu.Canvas.Text(UsageLabel(kind), menu.Canvas.C(x + 18, y, width - 26, 24), 12, translate: false);
         }
 
-        float unavailable = kinds.Length * width + 8;
-        menu.Canvas.Surface(menu.Canvas.C(unavailable, top + 6, 12, 12), "button");
-        menu.Canvas.Text("Unavailable", menu.Canvas.C(unavailable + 18, top, width - 26, 24), 12, SettingsCanvas.MutedInk);
+        float unavailable = kinds.Length % columns * width + 8, lastRow = top + kinds.Length / columns * 24;
+        menu.Canvas.Surface(menu.Canvas.C(unavailable, lastRow + 6, 12, 12), "button");
+        menu.Canvas.Text("Unavailable", menu.Canvas.C(unavailable + 18, lastRow, width - 26, 24), 12, SettingsCanvas.MutedInk);
         DrawLayoutChoice(menu.Canvas.C(menu.ContentWidth - layoutWidth, top, layoutWidth - 8, 24), shape);
     }
 
@@ -353,18 +405,21 @@ sealed class KeybindOverview(SettingsMenu menu)
     sealed record DetailRow(KeybindAssignment Assignment, string Label, string Hint, string Owner, string Context, float Height);
 
     /// <summary>
-    /// The selected key, its status and all its actions. The selected modifier layer's actions appear first.
+    /// The selected key, its status and all its actions. The selected modifier layer's actions appear first. Where the whole <paramref name="page"/>
+    /// scrolls, they follow the <paramref name="above"/> units above them.
     /// </summary>
-    void DrawDetails(float top)
+    void DrawDetails(float top, UiRect page, float above)
     {
         var selected = Selected;
         var usage = _model.Usage(selected);
         var canvas = menu.Canvas;
         float width = menu.ContentWidth;
+        int controls = menu.Controls.Count, hits = menu.Hits.Count;
         DrawDetailsHeader(selected, usage, top);
+        if (_allScrolls) ScrollAll(page, controls, hits);
 
         float rowsTop = top + 37;
-        menu.Viewport = canvas.C(0, rowsTop, width, menu.ViewportBottom - rowsTop);
+        menu.Viewport = _allScrolls ? page : canvas.C(0, rowsTop, width, menu.ViewportBottom - rowsTop);
         var assignments = _model.Assignments(selected);
         var rows = assignments.Where(Filter.MatchesAssignment)
             .OrderByDescending(a => _model.IsInLayer(a, selected))
@@ -372,18 +427,21 @@ sealed class KeybindOverview(SettingsMenu menu)
             .Select(Describe)
             .ToArray();
 
-        menu.MaxScroll = Math.Max(0, rows.Sum(r => r.Height + 4) * menu.Scale - menu.Viewport.Height);
+        float scrolled = rows.Sum(r => r.Height + 4) + (_allScrolls ? above + 37 + (rows.Length == 0 ? 42 : 0) : 0);
+        menu.MaxScroll = Math.Max(0, scrolled * menu.Scale - menu.Viewport.Height);
         menu.Motion.AdvanceScroll();
         if (rows.Length == 0)
         {
+            if (_allScrolls && rowsTop + 42 > menu.ViewportBottom) return;
+
             DrawEmpty(rowsTop, usage, Filter.Active && (assignments.Count > 0 || !Filter.MatchesKey(selected, assignments)));
             return;
         }
 
-        float y = rowsTop - menu.ScrollOffset / menu.Scale;
+        float y = _allScrolls ? rowsTop : rowsTop - menu.ScrollOffset / menu.Scale;
         foreach (var row in rows)
         {
-            if (y + row.Height >= rowsTop && y < menu.ViewportBottom) DrawRow(row, selected, y);
+            if (y + row.Height >= (_allScrolls ? 0 : rowsTop) && y < menu.ViewportBottom) DrawRow(row, selected, y);
             y += row.Height + 4;
         }
     }

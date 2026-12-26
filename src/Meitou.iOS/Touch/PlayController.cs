@@ -1,4 +1,8 @@
+using System.Numerics;
+using CoreGraphics;
+using Meitou.Data.Ui;
 using Meitou.Game.Host;
+using Meitou.Game.Ui;
 using Meitou.Ios.Display;
 
 namespace Meitou.Ios.Touch;
@@ -17,6 +21,41 @@ internal sealed class PlayController : UIViewController
     /// The player's keys.
     /// </summary>
     private readonly PlayerKeys _keys;
+
+    /// <summary>
+    /// What the fingers do.
+    /// </summary>
+    private readonly TouchGestures _gestures;
+
+    /// <summary>
+    /// The keys that the game draws in its picture.
+    /// </summary>
+    private readonly ScreenKeys _screenKeys;
+
+    /// <summary>
+    /// The cursor pad.
+    /// </summary>
+    private readonly CursorPad _pad;
+
+    /// <summary>
+    /// What the game's interface needs.
+    /// </summary>
+    private InterfaceNeeds _needs;
+
+    /// <summary>
+    /// Where a finger tapped last, in the picture.
+    /// </summary>
+    private Vector2 _tap;
+
+    /// <summary>
+    /// The tap that began the typing: a text field the game has not placed is there.
+    /// </summary>
+    private Vector2 _fieldTap;
+
+    /// <summary>
+    /// How much of the screen's height iOS's keyboard takes.
+    /// </summary>
+    private float _keyboardHeight;
 
     /// <summary>
     /// The picture's place on the screen.
@@ -39,16 +78,22 @@ internal sealed class PlayController : UIViewController
     public PlayController(GameView picture)
     {
         _keys = new PlayerKeys(picture.Input);
-        TouchGestures gestures = new(picture.Input, _keys, _magnifier);
-        _surface = new TouchSurface(picture, gestures, _magnifier);
+        TouchGestures gestures = _gestures = new(picture.Input, _keys, _magnifier) { Tapped = OnTap };
+        CursorPad pad = _pad = new(picture.Input, _keys);
+        _screenKeys = new ScreenKeys(_keys);
+        _surface = new TouchSurface(picture, gestures, _screenKeys, _magnifier);
         _keyboard = new GameKeyboard(picture.Input) { Closed = () => picture.BecomeFirstResponder() };
-        _controls = new TouchControls(_keys)
+        _controls = new TouchControls(_keys, pad)
         {
             Hidden = true,
-            RightClick = held => gestures.RightClick = held,
+            RightClick = held => gestures.RightClick = pad.RightClick = held,
             Magnify = ToggleMagnifier,
             Keyboard = _keyboard.Toggle,
         };
+
+        picture.Input.NeedsChanged += needs => BeginInvokeOnMainThread(() => ShowNeeds(needs));
+        UIKeyboard.Notifications.ObserveWillChangeFrame((_, change) => ShowKeyboard(change.FrameEnd));
+        UIKeyboard.Notifications.ObserveWillHide((_, _) => ShowKeyboard(CGRect.Empty));
     }
 
     /// <summary>
@@ -107,12 +152,78 @@ internal sealed class PlayController : UIViewController
         _controls.LetGo();
     }
 
+    #region Menus and typing
+
+    /// <summary>
+    /// Half the height of a text field that only the tap on it has placed.
+    /// </summary>
+    private const float HalfField = 16;
+
+    /// <summary>
+    /// A menu opened or closed, or a text field was entered or left. The keyboard opens with the field; when the player closes it, it stays closed.
+    /// </summary>
+    private void ShowNeeds(InterfaceNeeds needs)
+    {
+        InterfaceNeeds before = _needs;
+        bool typed = before.Typing;
+        _needs = needs;
+        _gestures.InMenu = needs.MenuOpen;
+        _screenKeys.Show(needs.Keys ?? []);
+        _controls.Show(needs);
+
+        // Without room at the side a menu or a window has no button that shows the picture whole again.
+        if ((needs.MenuOpen || needs.RightTaken) && _magnifier.On && !_controls.HasSideRoom) ToggleMagnifier();
+
+        if (needs.Typing && !typed) _fieldTap = _tap;
+        if (needs.Typing && (!typed || Tapped(needs.Field) && !Tapped(before.Field))) _keyboard.Show();
+        else if (!needs.Typing && typed) _keyboard.Close();
+        Lift();
+    }
+
+    /// <summary>
+    /// A finger tapped the picture. The field that is typed in brings the keyboard back.
+    /// </summary>
+    private void OnTap(Vector2 at)
+    {
+        _tap = at;
+        if (_needs.Typing && (_needs.Field is null ? Math.Abs(at.Y - _fieldTap.Y) <= HalfField : Tapped(_needs.Field))) _keyboard.Show();
+    }
+
+    /// <summary>
+    /// Whether the last tap was on <paramref name="field"/>.
+    /// </summary>
+    private bool Tapped(UiRect? field) =>
+        field?.Contains(_tap.X / (float)_surface.Bounds.Width, _tap.Y / (float)_surface.Bounds.Height) == true;
+
+    /// <summary>
+    /// iOS's keyboard comes, goes or changes: <paramref name="frame"/> is what it covers of the screen.
+    /// </summary>
+    private void ShowKeyboard(CGRect frame)
+    {
+        CGRect covered = CGRect.Intersect(_surface.ConvertRectFromView(frame, null), _surface.Bounds);
+        _keyboardHeight = covered.IsEmpty ? 0 : (float)covered.Height;
+        Lift();
+    }
+
+    /// <summary>
+    /// Moves the picture up as far as the text field shows over the keyboard.
+    /// </summary>
+    private void Lift()
+    {
+        float bottom = _needs.Field is { } field ? (field.Y + field.Height) * (float)_surface.Bounds.Height : _fieldTap.Y + HalfField;
+        _surface.LiftOver(bottom, _needs.Typing ? _keyboardHeight : 0);
+    }
+
+    #endregion
+
     /// <summary>
     /// Enlarges the picture, or shows it whole again.
     /// </summary>
     private void ToggleMagnifier()
     {
         _surface.ToggleMagnifier();
+        Lift();
+        _pad.Magnification = _magnifier.Scale;
         _controls.ShowMagnified(_magnifier.On);
     }
 }

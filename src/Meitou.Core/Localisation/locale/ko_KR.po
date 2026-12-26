@@ -13156,3 +13156,30 @@ msgstr "NPC 마을의 주택은 게임 내 하루마다 감정가의 {1,num}%가
 
 msgid "In Properties, sell a house back to the city for {1,num}% of its current city price."
 msgstr "부동산 목록에서 마을의 현재 판매가의 {1,num}%를 받고 주택을 마을에 되팔 수 있습니다."
+
+msgid "Under attack: {1}"
+msgstr "공격받는 중: {1}"
+
+msgid "Characters under attack: {1}"
+msgstr "공격받는 캐릭터: {1}명"
+
+msgid "Closes the open windows. With none open, opens the game menu."
+msgstr "열린 창을 닫습니다. 열린 창이 없으면 게임 메뉴를 엽니다."
+
+msgid "Hold and right click to queue orders one after another. Hold and click a character to add them to the selection."
+msgstr "누른 채 우클릭하면 명령을 차례로 예약합니다. 누른 채 캐릭터를 클릭하면 선택에 추가합니다."
+
+msgid "Saves over the save you are playing, or into the quick save slot if it has none of its own."
+msgstr "플레이 중인 저장 파일에 덮어씁니다. 전용 저장 파일이 없으면 빠른 저장 슬롯에 저장합니다."
+
+msgid "Hold to show the names of the items on the ground, highlight building signs and outline the characters about."
+msgstr "누르고 있으면 땅에 있는 아이템의 이름을 표시하고, 건물 간판을 강조하고, 주변 캐릭터에 윤곽선을 그립니다."
+
+msgid "Hold and move the pointer to turn the camera. Hold and right click a fallen character to pick them up or put them down."
+msgstr "누른 채 포인터를 움직이면 카메라가 회전합니다. 누른 채 쓰러진 캐릭터를 우클릭하면 들어 올리거나 내려놓습니다."
+
+msgid "The stances, movement speed, jobs and actions of the selected characters."
+msgstr "선택한 캐릭터의 태세, 이동 속도, 작업, 행동입니다."
+
+msgid "While building: turn the held building left."
+msgstr "건설 중: 들고 있는 건물을 왼쪽으로 돌립니다."

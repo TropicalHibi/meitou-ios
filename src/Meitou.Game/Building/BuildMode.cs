@@ -26,6 +26,16 @@ sealed class BuildMode(PlayerInterface player)
     #region State
 
     /// <summary>
+    /// How far from the building held a finger may tap to build it, in points.
+    /// </summary>
+    const float TapReach = 24;
+
+    /// <summary>
+    /// Where the pointer was in the last update, which puts the ghost under it.
+    /// </summary>
+    Vector2 _ghostPointer;
+
+    /// <summary>
     /// Rotation per second (degrees), move up and down per second (units; with the slow modifier, <see cref="SlowMove"/>) and the tilt factor's
     /// change per second (docs/game/buildings-production.md "Controls").
     /// </summary>
@@ -971,6 +981,11 @@ sealed class BuildMode(PlayerInterface player)
     }
 
     /// <summary>
+    /// Whether the key that turns the building held, right or left, is down.
+    /// </summary>
+    internal bool TurnHeld(bool right) => BuildHeld(right ? InputAction.BuildRotateRight : InputAction.BuildRotateLeft);
+
+    /// <summary>
     /// Whether a key bound to <paramref name="action"/> is held (checking modifiers for chord bindings).
     /// </summary>
     internal bool BuildHeld(InputAction action)
@@ -997,6 +1012,7 @@ sealed class BuildMode(PlayerInterface player)
     /// </summary>
     internal void UpdateBuild()
     {
+        _ghostPointer = player.Mouse;
         if (Active && !player.FaithfulScreens.IsOpen("build")) SetBuildMode(false);   // Esc closed the window
         player.LevelEditorPanel.UpdateLevelEditor();
         UpdateSite();
@@ -2079,6 +2095,11 @@ sealed class BuildMode(PlayerInterface player)
     {
         if (!Active) return false;
         if (Gizmo.Dragging) return true;
+
+        // A finger points only where it touches: a tap elsewhere brings the building held there, and a tap on it builds.
+        if (player.PhoneScreen is { } phone && CurrentBuilding() is not null
+            && Vector2.Distance(player.Mouse, _ghostPointer) > TapReach * phone.Point(player.Width, player.Height)) return true;
+
         if (WallClick()) return true;
         if (CurrentBuilding() is not { } building)
         {

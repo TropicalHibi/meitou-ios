@@ -1,4 +1,5 @@
 using System.Globalization;
+using Meitou.Ios.Touch;
 
 namespace Meitou.Ios.Start;
 
@@ -19,9 +20,9 @@ internal static class GameArguments
 
     /// <summary>
     /// The options for <paramref name="step"/>, with the player's <paramref name="added"/> ones last. <paramref name="save"/>: the folder of the save to
-    /// continue. <paramref name="results"/>: the folder for a benchmark's results.
+    /// continue. <paramref name="results"/>: the folder for a benchmark's results. <paramref name="room"/>: the screen the menus are sized for.
     /// </summary>
-    public static string[] For(StartStep step, string caches, string? save, string results, long? memoryLimit, IReadOnlyList<string> added) =>
+    public static string[] For(StartStep step, string caches, string? save, string results, long? memoryLimit, HudRoom room, IReadOnlyList<string> added) =>
     [
         "--renderer", "metal",
         // Compiles methods ahead on a desktop; iOS allows no code made at run time.
@@ -31,6 +32,7 @@ internal static class GameArguments
         "--cache-root", caches,
         // The game's default is made for Macs and could be more than iOS gives the whole app.
         "--metal-gpu-budget", BudgetMegabytes(memoryLimit).ToString(CultureInfo.InvariantCulture),
+        "--phone-screen", string.Create(CultureInfo.InvariantCulture, $"{room.Width}x{room.Height},{room.Side},{room.Bottom}"),
         .. ForStep(step, save, results),
         .. added,
     ];

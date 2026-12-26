@@ -74,6 +74,11 @@ internal sealed class MeitouStatsWindow
     const float DetailHeight = 232f;
 
     /// <summary>
+    /// How much lower the detail well is in the phone layout, whose screen is low: its text scrolls.
+    /// </summary>
+    const float MobileDetailLess = 110f;
+
+    /// <summary>
     /// Vertical height of one skill row including its 2px XP hairline.
     /// </summary>
     const float SkillRowHeight = 21f;
@@ -153,14 +158,15 @@ internal sealed class MeitouStatsWindow
         float ease = 1f - MathF.Pow(1f - _openProgress, 3f);
         float prevScale = canvas.Scale;
         bool prevBlocked = canvas.Input.BlockedByWindow;
-        float s = baseScale;
+        float logicalH = player.MobileHud ? LogicalHeight - MobileDetailLess : LogicalHeight;
+        float s = player.MobileHud ? MathF.Min(baseScale, MobileHud.Room(player).Height / (logicalH + 8f)) : baseScale;
         canvas.Scale = s;
         if (!isOpen) canvas.Input.BlockedByWindow = true;
 
         var lead = player.Selected().FirstOrDefault();
         float slideY = (1f - ease) * OpenSlidePx * s;
         MeitouPanelHelpers.AdvanceHeaderDrag(canvas, s, ref _dragging, ref _dragOffset, _dragStartMouse, _dragStartOffset);
-        var (winR, headR, bodyR) = ResolveBounds(viewportW, viewportH, s, slideY, canvas.Input.Pointer);
+        var (winR, headR, bodyR) = ResolveBounds(viewportW, viewportH, logicalH, s, slideY, canvas.Input.Pointer);
         if (isOpen) canvas.Input.RegisterOverlayHitArea(winR);
 
         canvas.Renderer.PushOpacity(ease);
@@ -194,7 +200,7 @@ internal sealed class MeitouStatsWindow
         canvas.Rule(innerX, y, innerW, soft: true);
         y += 6f * s;
 
-        float detailH = MathF.Max(DetailHeight * s, bodyR.Y + bodyR.Height - PadY * s - y);
+        float detailH = MathF.Max((player.MobileHud ? DetailHeight - MobileDetailLess : DetailHeight) * s, bodyR.Y + bodyR.Height - PadY * s - y);
         DrawDetailBar(canvas, player, lead, new UiRect(innerX, y, innerW, detailH), s);
 
         canvas.Renderer.PopOpacity();
@@ -210,10 +216,10 @@ internal sealed class MeitouStatsWindow
     /// <summary>
     /// Computes the clamped screen-space window, header and body rectangles, seated above the bottom HUD by default.
     /// </summary>
-    (UiRect Win, UiRect Head, UiRect Body) ResolveBounds(float viewportW, float viewportH, float s, float slideY, Vector2 pointer)
+    (UiRect Win, UiRect Head, UiRect Body) ResolveBounds(float viewportW, float viewportH, float logicalH, float s, float slideY, Vector2 pointer)
     {
         float w = LogicalWidth * s;
-        float h = LogicalHeight * s;
+        float h = logicalH * s;
         float headH = HeadHeight * s;
         float gap = HeadGap * s;
         float margin = 8f * s;

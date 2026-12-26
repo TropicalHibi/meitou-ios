@@ -1,8 +1,10 @@
 using Meitou.Game.Host;
 using Meitou.Game.Rendering.Frame;
 using Meitou.Game.Settings;
+using Meitou.Game.Ui;
 using Meitou.Ios.Display;
 using Meitou.Ios.Start;
+using Meitou.Ios.Touch;
 
 namespace Meitou.Ios.Checks;
 
@@ -46,6 +48,7 @@ internal static class StartChecks
         EngineChecks.Require(floor.Sandbox == 1, "The test floor has " + floor.Sandbox + " characters.");
         EngineChecks.Require(floor is { Renderer: "metal", NoPrecompile: true, NoSteamOnline: true }, "The game did not take an option.");
         EngineChecks.Require(floor.MetalGpuBudgetMb == 2000, "The GPU limit is " + floor.MetalGpuBudgetMb + " MB.");
+        EngineChecks.Require(floor.PhoneScreen == new PhoneScreen(874, 402, 62, 21), "The menus are sized for " + floor.PhoneScreen + ".");
 
         (GameOptions menu, WorldOptions world) = Parse(StartStep.Menu, folder, ["--metal-gpu-budget", "900"]);
         EngineChecks.Require(menu.Sandbox == 0, "The menu starts a sandbox.");
@@ -86,7 +89,8 @@ internal static class StartChecks
     /// </summary>
     private static (GameOptions Game, WorldOptions World) Parse(StartStep step, string folder, string[] added)
     {
-        (GameOptions game, string[] rest) = GameOptions.Split(GameArguments.For(step, folder, "the save", "the results", 6000L << 20, added));
+        (GameOptions game, string[] rest) = GameOptions.Split(GameArguments.For(step, folder, "the save", "the results", 6000L << 20,
+            new HudRoom(874, 402, 62, 21), added));
         WorldOptions? world = WorldOptions.Parse(rest);
         EngineChecks.Require(world is not null, "The game refused the options.");
 

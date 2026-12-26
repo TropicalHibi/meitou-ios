@@ -1288,6 +1288,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             Floaters = host.Config.Floaters,
             GreyUnavailableVerbs = host.Config.GreyUnavailableVerbs,
             NoAnimations = host.Config.NoAnimations,
+            PhoneScreen = host.GameOptions.PhoneScreen,
             FixLockpickLabel = host.Config.FixLockpickLabel,
             FixDyingLabel = host.Config.FixDyingLabel,
             FormationDrag = host.Config.FormationDrag,
@@ -3636,6 +3637,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
         // pointer beside it and the hand over what a click acts on), else the game's own pointer. The free camera hides it, and saved
         // pictures never contain it.
         if (DrawPointer(overlayPass, size, feedbackShot, pointerKind, pointerAt)) wrote = true;
+        if (_hud is not null) _input.ShowNeeds(_hud.Needs(_settings));
         if (wrote) overlay.Flush(size.X, size.Y, null, overlayPass);
     }
 

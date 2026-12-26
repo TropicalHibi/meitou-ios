@@ -13160,3 +13160,30 @@ msgstr "El mantenimiento de las casas en ciudades de PNJ cuesta el {1,num} % de 
 
 msgid "In Properties, sell a house back to the city for {1,num}% of its current city price."
 msgstr "En Propiedades puedes vender una casa a la ciudad por el {1,num} % del precio que cobra actualmente."
+
+msgid "Under attack: {1}"
+msgstr "Bajo ataque: {1}"
+
+msgid "Characters under attack: {1}"
+msgstr "Personajes bajo ataque: {1}"
+
+msgid "Closes the open windows. With none open, opens the game menu."
+msgstr "Cierra las ventanas abiertas. Si no hay ninguna, abre el menú del juego."
+
+msgid "Hold and right click to queue orders one after another. Hold and click a character to add them to the selection."
+msgstr "Mantén pulsado y haz clic derecho para encadenar órdenes una tras otra. Mantén pulsado y haz clic en un personaje para añadirlo a la selección."
+
+msgid "Saves over the save you are playing, or into the quick save slot if it has none of its own."
+msgstr "Guarda sobre la partida que estás jugando, o en la ranura de guardado rápido si no tiene una propia."
+
+msgid "Hold to show the names of the items on the ground, highlight building signs and outline the characters about."
+msgstr "Mantén pulsado para mostrar los nombres de los objetos del suelo, resaltar los letreros de los edificios y perfilar a los personajes cercanos."
+
+msgid "Hold and move the pointer to turn the camera. Hold and right click a fallen character to pick them up or put them down."
+msgstr "Mantén pulsado y mueve el puntero para girar la cámara. Mantén pulsado y haz clic derecho en un personaje caído para recogerlo o dejarlo en el suelo."
+
+msgid "The stances, movement speed, jobs and actions of the selected characters."
+msgstr "Las posturas, la velocidad de movimiento, los trabajos y las acciones de los personajes seleccionados."
+
+msgid "While building: turn the held building left."
+msgstr "Al construir: girar a la izquierda el edificio que sostienes."

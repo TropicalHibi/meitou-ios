@@ -155,10 +155,13 @@ sealed class SettingsWindow(SettingsMenu menu)
 
     /// <summary>
     /// Places the full window (and the minimized bar) within a <paramref name="width"/> × <paramref name="height"/> screen at
-    /// <paramref name="scale"/>, clamped so the window stays on screen, and applies the opening slide <paramref name="slideOffset"/>.
+    /// <paramref name="scale"/>, clamped so the window stays on screen (on a phone, clear of what covers it), and applies the opening slide <paramref name="slideOffset"/>.
     /// </summary>
     internal UiRect Place(int width, int height, float scale, float slideOffset)
     {
+        var room = menu.Player.PhoneScreen?.Room(width, height) ?? new UiRect(0, 0, width, height);
+        (width, height) = ((int)room.Width, (int)room.Height);
+
         float w = MathF.Round(menu.WindowWidth * scale), h = MathF.Round(menu.WindowHeight * scale);
         float centerX = (width - w) / 2, centerY = (height - h) / 2;
         float rawX = centerX + _offset.X * scale, rawY = centerY + _offset.Y * scale;
@@ -184,9 +187,9 @@ sealed class SettingsWindow(SettingsMenu menu)
 
         if (Minimized && scale > 0) KeepOffset(new(rawBarX, rawBarY), new(barX, barY), new(centerX, centerY), scale);
 
-        MinimizedBounds = new(MathF.Round(barX), MathF.Round(barY), barW, barH);
+        MinimizedBounds = new(MathF.Round(room.X + barX), MathF.Round(room.Y + barY), barW, barH);
 
-        return new(MathF.Round(x), MathF.Round(y) + slideOffset, w, h);
+        return new(MathF.Round(room.X + x), MathF.Round(room.Y + y) + slideOffset, w, h);
     }
 
     /// <summary>

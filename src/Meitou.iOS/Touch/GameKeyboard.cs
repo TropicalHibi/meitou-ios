@@ -59,7 +59,15 @@ internal sealed class GameKeyboard(PhoneInput input) : UIView, IUIKeyInput
     public void Toggle()
     {
         if (IsFirstResponder) Close();
-        else BecomeFirstResponder();
+        else Show();
+    }
+
+    /// <summary>
+    /// Shows the keyboard if it is not there.
+    /// </summary>
+    public void Show()
+    {
+        if (!IsFirstResponder) BecomeFirstResponder();
     }
 
     /// <summary>

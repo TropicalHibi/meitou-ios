@@ -5,8 +5,8 @@ using Meitou.Ios.Display;
 namespace Meitou.Ios.Touch;
 
 /// <summary>
-/// The whole screen: it holds the game's picture, enlarges it for <see cref="Magnifier"/> and gives the fingers on it to <see cref="TouchGestures"/>. It
-/// takes the touches itself because it stays where it is while the picture moves. Main thread.
+/// The whole screen: it holds the game's picture, enlarges it for <see cref="Magnifier"/> and gives the fingers on it to <see cref="ScreenKeys"/> where
+/// the picture shows a key, else to <see cref="TouchGestures"/>. It takes the touches itself because it stays where it is while the picture moves. Main thread.
 /// </summary>
 internal sealed class TouchSurface : UIView
 {
@@ -21,6 +21,11 @@ internal sealed class TouchSurface : UIView
     private readonly TouchGestures _gestures;
 
     /// <summary>
+    /// The keys drawn in the picture.
+    /// </summary>
+    private readonly ScreenKeys _keys;
+
+    /// <summary>
     /// How the picture is enlarged.
     /// </summary>
     private readonly Magnifier _magnifier;
@@ -33,9 +38,9 @@ internal sealed class TouchSurface : UIView
     /// <summary>
     /// Puts <paramref name="picture"/> on the screen.
     /// </summary>
-    public TouchSurface(GameView picture, TouchGestures gestures, Magnifier magnifier)
+    public TouchSurface(GameView picture, TouchGestures gestures, ScreenKeys keys, Magnifier magnifier)
     {
-        (_picture, _gestures, _magnifier) = (picture, gestures, magnifier);
+        (_picture, _gestures, _keys, _magnifier) = (picture, gestures, keys, magnifier);
         BackgroundColor = UIColor.Black;
         MultipleTouchEnabled = true;
         AddSubview(picture);
@@ -53,11 +58,21 @@ internal sealed class TouchSurface : UIView
     }
 
     /// <summary>
+    /// Moves the picture up as far as a field that ends at <paramref name="fieldBottom"/> shows over a keyboard <paramref name="keyboard"/> high.
+    /// </summary>
+    public void LiftOver(float fieldBottom, float keyboard)
+    {
+        _magnifier.LiftOver(fieldBottom, keyboard);
+        ShowPicture();
+    }
+
+    /// <summary>
     /// Lets go of what the fingers hold.
     /// </summary>
     public void LetGo()
     {
         _gestures.Cancel();
+        _keys.LetGo();
         Wait();
     }
 
@@ -83,7 +98,12 @@ internal sealed class TouchSurface : UIView
     /// <inheritdoc/>
     public override void TouchesBegan(NSSet touches, UIEvent? evt)
     {
-        foreach (UITouch touch in touches.ToArray<UITouch>()) _gestures.Begin(touch.Handle, At(touch), touch.Timestamp);
+        foreach (UITouch touch in touches.ToArray<UITouch>())
+        {
+            Vector2 at = At(touch), size = new((float)Bounds.Width, (float)Bounds.Height);
+            if (!_keys.Begin(touch.Handle, _magnifier.ToPicture(at) / size)) _gestures.Begin(touch.Handle, at, touch.Timestamp);
+        }
+
         Wait();
     }
 
@@ -98,7 +118,11 @@ internal sealed class TouchSurface : UIView
     /// <inheritdoc/>
     public override void TouchesEnded(NSSet touches, UIEvent? evt)
     {
-        foreach (UITouch touch in touches.ToArray<UITouch>()) _gestures.End(touch.Handle, touch.Timestamp);
+        foreach (UITouch touch in touches.ToArray<UITouch>())
+        {
+            if (!_keys.End(touch.Handle)) _gestures.End(touch.Handle, touch.Timestamp);
+        }
+
         Wait();
     }
 

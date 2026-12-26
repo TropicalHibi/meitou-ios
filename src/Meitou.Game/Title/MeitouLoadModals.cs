@@ -579,6 +579,7 @@ internal sealed class MeitouLoadModals
         var t = canvas.Tokens;
         float w = 460f * s;
         float h = 360f * s;
+        if (player.PhoneScreen is { } phone) h = MathF.Min(h, phone.Room(viewportW, viewportH).Height);
         var winR = new UiRect(MathF.Round((viewportW - w) * 0.5f), MathF.Round((viewportH - h) * 0.5f), w, h);
         canvas.Input.RegisterOverlayHitArea(winR);
         canvas.Plate(winR, t.RadiusCard, dropShadow: true);

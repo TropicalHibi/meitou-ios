@@ -1,6 +1,8 @@
 using System.Numerics;
+using Meitou.Data.Ui;
 using Meitou.Game.Host;
 using Meitou.Game.Host.Input;
+using Meitou.Game.Ui;
 using Meitou.Game.Ui.Hud;
 using Meitou.Ios.Input;
 using Meitou.Ios.Touch;
@@ -27,10 +29,15 @@ internal static class TouchChecks
         TwoFingersNeverClick();
         NothingStaysHeld();
         MagnifiedTouchesLand();
+        MenusScroll();
+        PictureMovesOverTheKeyboard();
+        NeedsAreToldOnce();
         log.Write("  gestures");
 
         StickMovesTheCamera();
         ButtonsFollowThePlayersKeys(made, settings);
+        ScreenKeysAreHeld();
+        CursorPadMovesAndClicks();
         log.Write("  stick and keys");
 
         InterfaceIsMadeLargerOnce(settings);
@@ -210,6 +217,87 @@ internal static class TouchChecks
         EngineChecks.Require(fingers.Magnifier.ToPicture(new Vector2(7, 8)) == new Vector2(7, 8), "The whole picture is not where it was.");
     }
 
+    /// <summary>
+    /// In a menu a finger that moves up or down turns the wheel under where it came down, one that moves to the side drags, and a tap still clicks.
+    /// </summary>
+    private static void MenusScroll()
+    {
+        Fingers fingers = new();
+        List<Vector2> tapped = [];
+        fingers.Gestures.InMenu = true;
+        fingers.Gestures.Tapped = tapped.Add;
+        fingers.Gestures.Begin(1, new Vector2(100, 200), 0);
+        fingers.Move(1, new Vector2(102, 130), 0.1);
+        fingers.Move(1, new Vector2(102, 170), 0.2);
+        fingers.Gestures.End(1, 0.3);
+        fingers.Expect("placed 100 200, wheel -1, wheel -1, wheel 1");
+
+        fingers.Gestures.Begin(1, new Vector2(100, 200), 1);
+        fingers.Move(1, new Vector2(130, 205), 1.1);
+        fingers.Gestures.End(1, 1.2);
+        fingers.Expect("placed 100 200, Left down 100 200");
+        fingers.Expect("moved 130 205, Left up 130 205");
+        EngineChecks.Require(tapped.Count == 0, "A drag counted as a tap.");
+
+        // Two fingers drag a map in any direction.
+        fingers.Two(1.5);
+        fingers.Gestures.Move([(1, new Vector2(100, 130)), (2, new Vector2(200, 130))], 1.6);
+        fingers.Gestures.Move([(1, new Vector2(100, 150)), (2, new Vector2(200, 150))], 1.7);
+        fingers.Gestures.End(1, 1.8);
+        fingers.Gestures.End(2, 1.8);
+        fingers.Expect("placed 150 100, Left down 150 100");
+        fingers.Expect("moved 150 100, moved 150 120, Left up 150 120");
+
+        // A menu that closes ends the scroll with it.
+        fingers.Gestures.Begin(1, new Vector2(100, 200), 1.9);
+        fingers.Move(1, new Vector2(100, 160), 1.91);
+        fingers.Gestures.InMenu = false;
+        fingers.Move(1, new Vector2(100, 40), 1.92);
+        fingers.Gestures.End(1, 1.93);
+        fingers.Expect("placed 100 200, wheel -1");
+        fingers.Gestures.InMenu = true;
+
+        fingers.Gestures.Begin(1, new Vector2(7, 8), 2);
+        fingers.Gestures.End(1, 2.1);
+        fingers.Expect("placed 7 8, Left down 7 8, Left up 7 8");
+        EngineChecks.Require(tapped.SequenceEqual([new Vector2(7, 8)]), "The tap was not told.");
+    }
+
+    /// <summary>
+    /// The picture moves up only as far as the text field needs, a touch still lands on what is under it, and the picture comes back.
+    /// </summary>
+    private static void PictureMovesOverTheKeyboard()
+    {
+        Magnifier magnifier = new();
+        magnifier.Resize(new Vector2(800, 400));
+        magnifier.LiftOver(100, 220);
+        EngineChecks.Require(magnifier.Lift == 0, "The picture moved up by " + magnifier.Lift + " for a field that showed.");
+
+        magnifier.LiftOver(300, 220);
+        EngineChecks.Require(magnifier.Lift == 128, "The picture moved up by " + magnifier.Lift + ".");
+        EngineChecks.Require(magnifier.ToPicture(new Vector2(10, 172)) == new Vector2(10, 300), "A touch lands beside the lifted field.");
+
+        magnifier.LiftOver(300, 0);
+        EngineChecks.Require(magnifier.Lift == 0, "The picture did not come back.");
+    }
+
+    /// <summary>
+    /// The app hears of a change once, and a frame without the text field's place keeps the last one.
+    /// </summary>
+    private static void NeedsAreToldOnce()
+    {
+        PhoneInput input = new(() => null, _ => { });
+        List<InterfaceNeeds> told = [];
+        input.NeedsChanged += told.Add;
+        InterfaceNeeds field = new(true, true, new UiRect(0.1f, 0.2f, 0.3f, 0.1f));
+        input.ShowNeeds(field);
+        input.ShowNeeds(field);
+        input.ShowNeeds(field with { Field = null });
+        input.ShowNeeds(default);
+
+        EngineChecks.Require(told.SequenceEqual([field, default]), "The app was told " + string.Join(" | ", told) + ".");
+    }
+
     #endregion
 
     #region Stick and keys
@@ -263,6 +351,71 @@ internal static class TouchChecks
         File.Delete(settings);
     }
 
+    /// <summary>
+    /// A finger holds a key drawn in the picture until it lifts, the last finger lifts, or the key goes away.
+    /// </summary>
+    private static void ScreenKeysAreHeld()
+    {
+        (PhoneInput input, List<string> seen) = InputChecks.Recorded();
+        ScreenKey shift = new(new UiRect(0, 0, 0.1f, 0.1f), null, KeyModifiers.Shift), save = new(new UiRect(0, 0.1f, 0.1f, 0.1f), InputAction.QuickSave, 0);
+        ScreenKeys keys = new(new PlayerKeys(input));
+        keys.Show([shift, save]);
+
+        EngineChecks.Require(!keys.Begin(1, new Vector2(0.5f, 0.05f)) && !keys.End(1), "A finger beside the keys counts as one on a key.");
+        EngineChecks.Require(keys.Begin(1, new Vector2(0.05f, 0.05f)), "A finger on Shift does not count.");
+        keys.Begin(2, new Vector2(0.05f, 0.05f));
+        keys.Begin(3, new Vector2(0.05f, 0.15f));
+        keys.End(3);
+        keys.End(1);
+        input.RaiseEvents();
+        InputChecks.Expect(seen, "ShiftLeft down held, F5 down held, F5 up free");
+        seen.Clear();
+
+        // The key moved on the screen, and then went away.
+        keys.Show([shift with { Part = new UiRect(0.5f, 0, 0.1f, 0.1f) }]);
+        input.RaiseEvents();
+        InputChecks.Expect(seen, "");
+        keys.Show([]);
+        input.RaiseEvents();
+        InputChecks.Expect(seen, "ShiftLeft up free");
+    }
+
+    /// <summary>
+    /// The pad moves the pointer from the middle by twice the finger's way, inside the screen, and a tap on it clicks there. A finger on the picture takes
+    /// the drawn pointer away.
+    /// </summary>
+    private static void CursorPadMovesAndClicks()
+    {
+        (PhoneInput input, List<string> seen) = InputChecks.Recorded();
+        CursorPad pad = new(input, new PlayerKeys(input)) { Screen = new Vector2(800, 400) };
+        pad.Show();
+        pad.Begin(new Vector2(50, 50), 0);
+        pad.Move(new Vector2(60, 50));
+        pad.Move(new Vector2(70, 45));
+        pad.End(0.1);
+        pad.Begin(new Vector2(50, 50), 1);
+        pad.Move(new Vector2(53, 50));
+        pad.End(1.1);
+        input.RaiseEvents();
+        InputChecks.Expect(seen, "moved 400 200, moved 420 190, Left down 420 190, Left up 420 190");
+        EngineChecks.Require(input.PointerKind == PointerKind.Drawn, "The pad's pointer is not drawn.");
+        seen.Clear();
+
+        pad.RightClick = true;
+        pad.Magnification = 2;
+        pad.Begin(new Vector2(50, 50), 2);
+        pad.End(2.1);
+        pad.Begin(new Vector2(50, 50), 3);
+        pad.Move(new Vector2(100, 50));
+        pad.Move(new Vector2(110, 50));
+        pad.Move(new Vector2(900, 50));
+        pad.End(4);
+        input.PlacePointer(new Vector2(10, 20));
+        input.RaiseEvents();
+        InputChecks.Expect(seen, "Right down 420 190, Right up 420 190, moved 430 190, moved 800 190, placed 10 20");
+        EngineChecks.Require(input.PointerKind == PointerKind.None, "The pointer is still drawn after a finger pointed.");
+    }
+
     #endregion
 
     /// <summary>
@@ -274,32 +427,12 @@ internal static class TouchChecks
         EngineChecks.Require(TouchSettings.WriteOnce(settings, room), "The larger interface was not written.");
 
         UserConfig written = UserConfig.LoadFrom(settings, []);
-        HudDockPlacement inspector = written.HudLayout!.GetOrCreate(HudLayoutConfig.LeftInspectorId);
-        UiEdges edges = new(inspector, written.InterfaceScale);
         EngineChecks.Require(written.InterfaceScale == 1.5f, "The interface scale is " + written.InterfaceScale + ".");
-        EngineChecks.Require(edges is { Left: >= 62 and < 66, Bottom: >= 21 and < 25 }, "The left bar is at " + edges + " points from the edges.");
 
         written.InterfaceScale = 1;
         written.Save();
         EngineChecks.Require(!TouchSettings.WriteOnce(settings, room), "The larger interface was written again.");
         EngineChecks.Require(UserConfig.LoadFrom(settings, []).InterfaceScale == 1, "The player's interface scale was replaced.");
-    }
-
-    /// <summary>
-    /// How far a bar at the lower left is from the screen's edges, in points, on the iPhone 18 Pro's screen.
-    /// </summary>
-    private readonly record struct UiEdges(float Left, float Bottom)
-    {
-        /// <summary>
-        /// Asks the bar's own placement, at the scale that <c>HudComposer</c> works out for 2622 x 1206 pixels.
-        /// </summary>
-        public UiEdges(HudDockPlacement bar, float interfaceScale)
-            : this(0, 0)
-        {
-            const int width = 2622, height = 1206, pixelsPerPoint = 3;
-            var at = bar.ResolveRect(width, height, InspectorDock.LogicalWidth, InspectorDock.LogicalHeight, height / 1080f * 1.11f * interfaceScale);
-            (Left, Bottom) = (at.X / pixelsPerPoint, (height - at.Y - at.Height) / pixelsPerPoint);
-        }
     }
 
     /// <summary>

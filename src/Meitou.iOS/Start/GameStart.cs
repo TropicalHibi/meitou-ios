@@ -36,7 +36,7 @@ internal static class GameStart
 
         if (FirstSettings.WriteIfMissing(UserConfig.DefaultPath)) Console.WriteLine($"phone     wrote the first settings to {UserConfig.DefaultPath}");
         if (TouchSettings.WriteOnce(UserConfig.DefaultPath, room)) Console.WriteLine($"phone     made the interface larger for {room}");
-        string[] arguments = GameArguments.For(step, PhoneFolders.Caches, save, PhoneFolders.Benchmark, limit, options.Game);
+        string[] arguments = GameArguments.For(step, PhoneFolders.Caches, save, PhoneFolders.Benchmark, limit, room, options.Game);
         Console.WriteLine($"phone     options {string.Join(' ', arguments)}");
 
         AppLog.HandOver();

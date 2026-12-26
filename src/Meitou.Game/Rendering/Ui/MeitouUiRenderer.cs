@@ -284,6 +284,17 @@ internal sealed unsafe class MeitouUiRenderer : IDisposable
     }
 
     /// <summary>
+    /// What the text of the windows being drawn is multiplied by on top of <see cref="FontScale"/>: the phone layout's
+    /// (<see cref="Meitou.Game.Ui.Hud.MobileHud.WindowText"/>), 1 elsewhere. The docks are never drawn with it, so their retained slices stay.
+    /// </summary>
+    public float WindowTextScale { get; set; } = 1f;
+
+    /// <summary>
+    /// The multiplier of all text drawn and measured now, within the font size setting's upper limit.
+    /// </summary>
+    float TextScale => MathF.Max(_fontScale, MathF.Min(_fontScale * WindowTextScale, 1.60f));
+
+    /// <summary>
     /// Fraction (0..1) of the viewport covered by opaque native Meitou HUD plates in the last completed frame.
     /// </summary>
     public float OpaqueCoverage
@@ -1067,7 +1078,7 @@ internal sealed unsafe class MeitouUiRenderer : IDisposable
     {
         if (string.IsNullOrEmpty(text)) return 0f;
         var (font, scale) = ResolveFont(pixelSize);
-        if (font is null) return text.Length * pixelSize * _fontScale * 0.55f;
+        if (font is null) return text.Length * pixelSize * TextScale * 0.55f;
 
         font.CheckFallbacks();
         return RunWidth(font, scale, text, letterSpacing, uppercase);
@@ -1126,7 +1137,7 @@ internal sealed unsafe class MeitouUiRenderer : IDisposable
     public float LineHeight(float pixelSize)
     {
         var (font, scale) = ResolveFont(pixelSize);
-        if (font is null) return pixelSize * _fontScale * 1.25f;
+        if (font is null) return pixelSize * TextScale * 1.25f;
         return font.LineHeight * scale;
     }
 
@@ -1248,7 +1259,7 @@ internal sealed unsafe class MeitouUiRenderer : IDisposable
     (UiFont? Font, float Scale) ResolveFont(float pixelSize, string? path, Dictionary<int, UiFont> fonts)
     {
         if (path is null) return (null, 1f);
-        float scaledPx = pixelSize * _fontScale;
+        float scaledPx = pixelSize * TextScale;
         int key = FontKey(scaledPx);
         float exactScale = scaledPx is >= 9f and <= 48f ? 1f : scaledPx / Math.Max(key, 1);
         if (fonts.TryGetValue(key, out var existing)) return (existing, exactScale);
@@ -1284,7 +1295,7 @@ internal sealed unsafe class MeitouUiRenderer : IDisposable
     {
         if (_bannerFontPath is null) return ResolveFont(pixelSize);
 
-        float scaledPx = pixelSize * _fontScale;
+        float scaledPx = pixelSize * TextScale;
         int key = Math.Clamp((int)MathF.Round(scaledPx), 20, 110);
         float scale = scaledPx / Math.Max(key, 1);
         if (_bannerFonts.TryGetValue(key, out var existing)) return (existing, scale);
