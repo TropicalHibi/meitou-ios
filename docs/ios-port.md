@@ -77,6 +77,9 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
 - `phone-test.ps1` reads the battery's temperature over the cable once a minute: `summary.txt` has each step's first, highest and last one,
   `numbers.txt` all.
 - The screen stays on while the game is in front.
+- An error that ends the game is in `log.txt` as `the game failed`. It is written before the thread's autorelease pool goes: an error in the middle of a
+  frame leaves a Metal encoder open, and Metal aborts the app when that is released. **Observed** in three crash reports of the build before
+  (`MTLReportFailure` under `-[_MTLCommandEncoder dealloc]`), whose logs had no error.
 - .NET on iOS has no `Process.TotalProcessorTime`, console input or process start: they throw `PlatformNotSupportedException` (**Verified** in 11.0.1's
   `Process.iOS.cs` and with the platform analyzer). `GameConsole.CloseLog` reads the console again, so the app takes its log off the console instead
   before the game opens `log.txt` anew (`Start/AppLog`): with both, two writers would write over each other (**Verified** on Linux). Don't set

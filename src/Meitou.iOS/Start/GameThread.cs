@@ -65,14 +65,30 @@ internal sealed class GameThread(TestScreen screen)
         {
             // Opening Metal leaves objects to a pool; each frame brings its own.
             using NSAutoreleasePool pool = new();
-            int code = _next!();
+            int code = RunLogged(_next!);
             Console.WriteLine($"phone     the game ended with code {code}");
             ended(code, null);
         }
         catch (Exception e)
         {
-            Console.Error.WriteLine($"phone     the game failed: {e}");
             ended(1, e);
+        }
+    }
+
+    /// <summary>
+    /// Runs the game and logs the error that ends it before the pool around it is released: an error in the middle of a frame leaves a Metal encoder
+    /// open, and releasing that closes the app at once.
+    /// </summary>
+    private static int RunLogged(Func<int> game)
+    {
+        try
+        {
+            return game();
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine($"phone     the game failed: {e}");
+            throw;
         }
     }
 }
