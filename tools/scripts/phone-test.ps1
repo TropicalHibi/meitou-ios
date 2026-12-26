@@ -845,6 +845,8 @@ function Watch-Squad($Route, $State) {
     if (@($now.interior.views | Where-Object { $_ }).Count -gt 0 -and -not $State.Looked) {
         $State.Looked = $true
         Add-Note "somebody was inside a building: the squad starts its way again"
+        # Without somebody who died since the minute began: the dead can't be selected.
+        $State.Ids = @(Get-Squad (Get-Characters) | ForEach-Object { $_.id })
         Start-Walk $Route $State
     }
 }
