@@ -26,6 +26,27 @@ internal sealed class GamePlatform
     /// </summary>
     public OpenAudioOutput OpenAudio { get; init; } = AudioOutput.TryOpen;
 
+    /// <summary>
+    /// Opens a web page; null where the system opens one by its address alone, as the desktop does.
+    /// </summary>
+    public Action<Uri>? OpenPage { get; init; }
+
+    /// <summary>
+    /// The page the Feedback button opens instead of Meitou's own form; null for the form.
+    /// </summary>
+    public Func<Uri>? FeedbackPage { get; init; }
+
+    /// <summary>
+    /// Changes the game's default settings to those a first start has here, which Restore defaults then brings back; null where they are the game's own,
+    /// as on the desktop.
+    /// </summary>
+    public Action<UserConfig>? FirstSettings { get; init; }
+
+    /// <summary>
+    /// Told of the settings menu once it is made and has the saved settings; null: nobody.
+    /// </summary>
+    public Action<SettingsMenu>? SettingsReady { get; init; }
+
 #if MEITOU_METAL
     /// <summary>
     /// Opens the display of a run on the Metal path.

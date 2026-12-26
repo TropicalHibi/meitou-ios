@@ -213,6 +213,9 @@ sealed class NewGameLaunch(GameHost host)
     {
         if (host.Saves.Tutorials is not { Fresh: true }) return;
 
+        // The phone starts with the tutorials off, and then no tutorial file is ever written: the hints would come back with every new game.
+        if (OperatingSystem.IsIOS() && host.Config.Tutorials == false) return;
+
         string[] hints =
         [
             "Hold middle mouse button to rotate the camera",

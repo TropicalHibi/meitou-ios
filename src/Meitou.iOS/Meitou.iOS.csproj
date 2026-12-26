@@ -14,6 +14,9 @@
     <ApplicationTitle>Meitou</ApplicationTitle>
     <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
+    <!-- The .NET SDK adds the commit, which Directory.Build.props turns off elsewhere; Start/ProblemReport reads both. -->
+    <EnableSourceControlManagerQueries>true</EnableSourceControlManagerQueries>
+    <InformationalVersion>$(ApplicationDisplayVersion)</InformationalVersion>
     <!-- The .ipa is unsigned: the sideloading tool signs it. -->
     <EnableCodeSigning>false</EnableCodeSigning>
     <!-- Trimming turns this off by default in .NET, and the silenced JSON warnings would hide that. -->

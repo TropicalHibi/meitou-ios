@@ -1,10 +1,11 @@
 using System.Text.RegularExpressions;
+using Meitou.Ios.Bench;
 
 namespace Meitou.Ios.Start;
 
 /// <summary>
-/// What was asked of this launch: a step to start by itself (<c>--start picture</c> among the app's own arguments, which the phone test script gives), and
-/// the options and variables for the game from <see cref="FileName"/>.
+/// What was asked of this launch: a step to start by itself (<c>--start picture</c> among the app's own arguments, which the phone test script gives, with
+/// <c>--preset low</c> for a benchmark), and the options and variables for the game from <see cref="FileName"/>.
 /// </summary>
 internal sealed partial class LaunchOptions
 {
@@ -20,9 +21,19 @@ internal sealed partial class LaunchOptions
     private const string StartArgument = "--start";
 
     /// <summary>
+    /// The argument that names the <see cref="BenchmarkPreset"/> of a benchmark that starts by itself.
+    /// </summary>
+    private const string PresetArgument = "--preset";
+
+    /// <summary>
     /// The step to start as soon as the app is ready; null: the player chooses.
     /// </summary>
     public StartStep? Start { get; private init; }
+
+    /// <summary>
+    /// The preset of a benchmark that starts by itself: Potato unless another is asked for.
+    /// </summary>
+    public BenchmarkPreset Preset { get; private init; }
 
     /// <summary>
     /// Options for the game, added after the app's own, so that they win.
@@ -44,20 +55,21 @@ internal sealed partial class LaunchOptions
 
         return new LaunchOptions
         {
-            Start = StartOf(arguments),
+            Start = Named<StartStep>(arguments, StartArgument),
+            Preset = Named<BenchmarkPreset>(arguments, PresetArgument) ?? BenchmarkPreset.Potato,
             Game = [.. words.Where(word => !IsVariable(word))],
             Variables = [.. words.Where(IsVariable).Select(word => (word[..word.IndexOf('=')], word[(word.IndexOf('=') + 1)..]))],
         };
     }
 
     /// <summary>
-    /// The step after <see cref="StartArgument"/>; null without one, or for a name that is none.
+    /// The value named after <paramref name="argument"/>; null without one, or for a name that is none.
     /// </summary>
-    private static StartStep? StartOf(IReadOnlyList<string> arguments)
+    private static T? Named<T>(IReadOnlyList<string> arguments, string argument) where T : struct, Enum
     {
         for (int i = 0; i + 1 < arguments.Count; i++)
         {
-            if (arguments[i] == StartArgument && Enum.TryParse(arguments[i + 1], ignoreCase: true, out StartStep step)) return step;
+            if (arguments[i] == argument && Enum.TryParse(arguments[i + 1], ignoreCase: true, out T value)) return value;
         }
 
         return null;

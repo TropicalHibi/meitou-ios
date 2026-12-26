@@ -152,6 +152,11 @@ sealed class GamePages(SettingsMenu menu)
     Slider? _playerTagRangeSlider;
 
     /// <summary>
+    /// The multiplayer player tag dots threshold slider, made on first use.
+    /// </summary>
+    Slider? _playerTagDotsSlider;
+
+    /// <summary>
     /// The follow camera offset's height and side sliders, made on first use.
     /// </summary>
     Slider? _followRaiseSlider, _followSideSlider;
@@ -551,6 +556,20 @@ sealed class GamePages(SettingsMenu menu)
         menu.Player.PlayerTagRange = menu.Config.PlayerTagRange = UserConfig.ClampPlayerTagRange(MathF.Round(v / 100) * 100);
 
     /// <summary>
+    /// The multiplayer player tag dots threshold slider in steps of 5, marked at Meitou's default.
+    /// </summary>
+    Slider PlayerTagDotsSlider => _playerTagDotsSlider ??= new("Player tag dots", UserConfig.MinPlayerTagDots, UserConfig.MaxPlayerTagDots,
+        () => menu.Config.PlayerTagDots, SetPlayerTagDots, "0",
+        Text: v => v <= UserConfig.MinPlayerTagDots ? Loc.Tr("Always") : v >= UserConfig.MaxPlayerTagDots ? Loc.Tr("Off") : $"{v:0}",
+        Meitou: UserConfig.DefaultPlayerTagDots, Step: 5);
+
+    /// <summary>
+    /// Sets the multiplayer player tag dots threshold in steps of 5 within its bounds and applies it to the interface.
+    /// </summary>
+    void SetPlayerTagDots(float v) =>
+        menu.Player.PlayerTagDots = menu.Config.PlayerTagDots = UserConfig.ClampPlayerTagDots((int)MathF.Round(v / 5) * 5);
+
+    /// <summary>
     /// The Interface page: UI style, units, floaters, font size, interface scale, animations, names, markers and the mouse.
     /// </summary>
     internal void InterfaceRows(List<SettingsMenu.Entry> result)
@@ -607,11 +626,10 @@ sealed class GamePages(SettingsMenu menu)
             result.Add(new(PlayerTagRangeSlider.Label,
                 "How far horizontally from your characters other players' overhead name tags show in multiplayer. Off hides them.",
                 Slider: PlayerTagRangeSlider, Depth: 1));
-            result.Add(new("Player tag style",
-                "Faction tag shows the 3-letter faction tag in front of player names in multiplayer. Classic shows only the player name, or the "
-                + "full faction name for clans of two or more.",
-                Choice: new(() => ["Faction tag", "Classic"], () => menu.Config.ShowFactionTag ? 0 : 1,
-                    i => menu.Player.ShowFactionTag = menu.Config.ShowFactionTag = i == 0), Depth: 1));
+            result.Add(new(PlayerTagDotsSlider.Label,
+                "Replace overlapping overhead player name tags with small faction dots in multiplayer when more than this many player characters "
+                + "are on screen. Always uses dots at any count; Off never uses dots.",
+                Slider: PlayerTagDotsSlider, Depth: 1));
         }
         result.Add(new("Show mod information",
             "The mods an item or building comes from, shown at the bottom of the item tooltip and the building description.",
@@ -1324,6 +1342,11 @@ sealed class GamePages(SettingsMenu menu)
             + "In the game the take needs room, so a bag filled with anything (ore, bars, crops) leaves the character idle and hungry.",
             Toggle: new("Eat from a food store with a full bag", () => menu.WorldConfig.FixFullBagStoreEat,
                 v => menu.SetWorldSwitch(WorldSwitch.FullBagStoreEat, v), Remaster: true, OnOff: true)));
+        result.Add(new("Prosthetic unarmed damage bonus",
+            "Fitted prosthetics add their unarmed damage bonus to martial arts attacks. "
+            + "In the game the stat is shown on the item tooltip but never applied.",
+            Toggle: new("Prosthetic unarmed damage bonus", () => menu.WorldConfig.FixLimbUnarmedDamage,
+                v => menu.SetWorldSwitch(WorldSwitch.LimbUnarmedDamage, v), Remaster: true, OnOff: true)));
         result.Add(new("Guards spare their own",
             "Slavers and other cage guards leave their own faction's people in their cages alone instead of making them slaves. "
             + "In the game they enslave them too. Arrests that end in slavery are not affected.",
@@ -1782,10 +1805,10 @@ sealed class GamePages(SettingsMenu menu)
             + "On dyes it by default. Use the drop under the eye to override the default for everyone who sees the item.",
             Choice: new(() => ["Off", "Per item", "On"], DyeMode, SetDyeMode)));
         result.Add(new("Debug menu",
-            "Enable the F10 (Ctrl+F10 on macOS) debug menu shortcut for developer tools and world repair. Off by default.",
-            Toggle: new("Debug menu", () => menu.Config.DebugMenu, v =>
+            "Enable the F10 (Ctrl+F10 on macOS) debug menu shortcut for developer tools and world repair. On by default.",
+            Toggle: new("Debug menu", () => menu.Config.DebugMenuEnabled, v =>
             {
-                menu.Config.DebugMenu = v;
+                menu.Config.DebugMenuEnabled = v;
                 menu.DebugMenuChanged?.Invoke(v);
             }, OnOff: true)));
     }
@@ -1889,8 +1912,8 @@ sealed class GamePages(SettingsMenu menu)
         (menu.Config.FollowCameraRaise, menu.Config.FollowCameraSide) = (FollowFocus.DefaultRaise, 0);
         (menu.Config.HideHats, menu.Config.HideHatsOfOthers) = (HideHats.Off, false);
         SetDyeMode(0);
-        menu.Config.DebugMenu = false;
-        menu.DebugMenuChanged?.Invoke(false);
+        menu.Config.DebugMenuEnabled = true;
+        menu.DebugMenuChanged?.Invoke(true);
     }
 
     /// <summary>
