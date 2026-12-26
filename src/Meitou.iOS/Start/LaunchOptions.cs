@@ -41,7 +41,7 @@ internal sealed partial class LaunchOptions
     {
         string file = Path.Combine(documents, FileName);
         string[] words = File.Exists(file) ? [.. File.ReadLines(file).Where(line => !line.StartsWith('#')).SelectMany(Words)] : [];
-        
+
         return new LaunchOptions
         {
             Start = StartOf(arguments),

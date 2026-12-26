@@ -69,7 +69,8 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
   `MEITOU_...=value` is an environment variable, single quotes keep double ones inside (`--exec 'gfx "Grass density x" 1'`), and a line that starts
   with # is left out. It is read when the app starts.
 - A first start writes the settings file with the Potato preset and without Discord (`Start/FirstSettings`); without a file the game takes High.
-- `--fps-limit <n>` in that file is the [frame limit](#the-platforms-parts) for one run, 0 for none. The benchmark always runs without one.
+- `--fps-limit <n>` in that file is the [frame limit](#the-platforms-parts) at the start, 0 for none; the game saves it like one chosen
+  in its settings. The benchmark always runs without one.
 - `--metal-gpu-budget` is a third of the memory iOS lets the app use, at least 1024 MB: the game's default is made for Macs.
 - `Logs/log.txt` gets the time, shader time and memory of each loading step, the frame times with iOS's heat level, a line whenever the memory use
   changed by 128 MB, and the battery's charge and the heat level at the start, the end, every 5 minutes and when the heat changes.
