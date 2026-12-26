@@ -307,14 +307,19 @@ function Test-WithOptions([string] $Name, [string] $Options, [string] $Expected,
     }
 }
 
+# Whether the tool says that a file is not on the phone. It wraps its lines.
+function Test-Missing([object[]] $Lines) {
+    ($Lines -join "") -replace "\s" -match "Nosuchfileonthedevice|AFCstatusOBJECT_NOT_FOUND"
+}
+
 # Keeps the text of the phone's launch-options.txt in a file. Stops, before anything changed, when it can't be read.
 function Save-Options([string] $File) {
     if (Test-Path $File) { Remove-Item $File }
     $lines = Invoke-Phone @("apps", "pull", "--documents", $app, "/Documents/launch-options.txt", $File)
     if ($LASTEXITCODE -eq 0 -and (Test-Path $File)) { return }
 
-    # Only the phone's word for a missing file counts (the tool wraps its lines). One with just a comment then stays: this script deletes nothing there.
-    if (($lines -join "") -replace "\s" -match "Nosuchfileonthedevice|AFCstatusOBJECT_NOT_FOUND") {
+    # Only the phone's word for a missing file counts. One with just a comment then stays: this script deletes nothing there.
+    if (Test-Missing $lines) {
         [IO.File]::WriteAllText($File, "# Options for the game, see docs/ios-port.md`n")
         return
     }
@@ -371,8 +376,9 @@ $stressFolder = "MeitouStress"
 $waveUsual = 2
 $waveLarge = 8
 $waveMost = 30
-# The line to the game: the client, its reader and writer, and the number of the last command.
-$line = @{ Client = $null; Reader = $null; Writer = $null; Id = 0; Port = 0; Forward = $null }
+# The line to the game: the client, its reader and writer, the number of the last command, and
+# the minute the large squads came in (-1: not yet).
+$line = @{ Client = $null; Reader = $null; Writer = $null; Id = 0; Port = 0; Forward = $null; Large = -1 }
 # What the run notes down: a row a minute, and what went wrong.
 $stressRows = [Collections.Generic.List[object]]::new()
 $stressNotes = [Collections.Generic.List[string]]::new()
@@ -383,8 +389,19 @@ function Test-Stress {
     $container = Find-DataFolder
     if (-not $container) { return "FAIL stress: the phone does not tell the app's folder, so nothing was started" }
 
-    # Settings of an earlier run would still have the large squads. The folder is this step's own; without one the tool fails.
-    Invoke-Phone @("apps", "rm", "--documents", $app, "/Documents/$stressFolder") | Out-Null
+    # A line there wins over what the launch gives, also over the run's own folder.
+    $options = Join-Path $scratch "options.txt"
+    Save-Options $options
+    if (@(Get-Content $options | Where-Object { $_.Trim() -and -not $_.StartsWith("#") }).Count -gt 0) {
+        return "FAIL stress: launch-options.txt on the phone has options, so nothing was started. Take them out first (On My iPhone > Meitou)"
+    }
+
+    # Settings of an earlier run would still have the large squads. The folder is this step's own.
+    $lines = Invoke-Phone @("apps", "rm", "--documents", $app, "/Documents/$stressFolder")
+    if ($LASTEXITCODE -ne 0 -and -not (Test-Missing $lines)) {
+        $lines | Select-Object -Last 15 | ForEach-Object { Write-Host "  $_" }
+        return "FAIL stress: the last run's $stressFolder folder could not be deleted, so nothing was started"
+    }
     Add-Temperature "stress" -Now
     $result = "not started"
     try {
@@ -401,11 +418,16 @@ function Test-Stress {
         Save-Results "stress"
         # Not left running: a game played on from here would be saved in the run's own folder.
         Stop-App
+        $process = Get-AppProcess
+        $stopped = $process -eq 0
+        if (-not $stopped) { Write-Host "Close Meitou on the phone in the app switcher now. Don't play on in this game: the next run deletes it." }
         $stressRows | Export-Csv -NoTypeInformation (Join-Path $folder "stress-minutes.csv")
         $stressNotes | Set-Content (Join-Path $folder "stress-notes.txt")
     }
 
-    Format-Result "stress" ($result -eq "done") "$result after $($stressRows.Count) of $StressMinutes minutes"
+    $squads = if ($line.Large -ge 0) { "large enemy squads from minute $($line.Large)" } else { "without the large enemy squads" }
+    Format-Result "stress" ($result -eq "done" -and $line.Large -ge 0) "$result after $($stressRows.Count) of $StressMinutes minutes, $squads"
+    if (-not $stopped) { "     Meitou may still run on the phone: close it in the app switcher, and don't play on in this game" }
     Get-StressTable
 }
 
@@ -444,10 +466,13 @@ function Start-Forward {
         -RedirectStandardError (Join-Path $scratch "forward-errors.txt")
 }
 
-# Connects to the game; false when it does not answer within a minute.
-function Connect-Game {
-    foreach ($try in 1..12) {
+# Connects to the game; false when it does not answer in time, or when the app is gone. A cable that was out comes back by itself.
+function Connect-Game([int] $Minutes = 1) {
+    $limit = (Get-Date).AddMinutes($Minutes)
+    $why = ""
+    while ((Get-Date) -lt $limit) {
         Disconnect-Game
+        if ($line.Forward.HasExited) { Start-Forward }
         try {
             $line.Client = [Net.Sockets.TcpClient]::new("127.0.0.1", $line.Port)
             $line.Client.ReceiveTimeout = 15000
@@ -458,9 +483,11 @@ function Connect-Game {
             $line.Writer.AutoFlush = $true
             if ((Send-Game "events off").ok) { return $true }
         }
-        catch { Add-Note "no connection yet: $($_.Exception.Message)" }
+        catch { $why = $_.Exception.Message }
         Start-Sleep -Seconds $pause
+        if (-not (Test-Running)) { break }
     }
+    Add-Note "no connection: $why"
     $false
 }
 
@@ -501,6 +528,19 @@ function Send-Game([string] $Command, [switch] $NoReply) {
     }
 }
 
+# Selects characters and waits until the game shows them selected: commands for the selection would still go to the one before. False when it does not.
+function Select-Characters([string[]] $Ids) {
+    if (-not (Send-Game "select $($Ids -join ' ')").ok) { return $false }
+
+    foreach ($try in 1..40) {
+        $now = (Send-Game "state").data
+        if ($now.selected -eq $Ids.Count -and ($Ids.Count -gt 1 -or $now.player.id -eq $Ids[0])) { return $true }
+        Start-Sleep -Milliseconds 50
+    }
+    Add-Note "not all selected: $($Ids -join ' ')"
+    $false
+}
+
 # Sets the run up and plays it; "done", or how it stopped before that.
 function Invoke-Stress {
     Set-Awake $true
@@ -521,21 +561,15 @@ function Invoke-Stress {
 # where standing at night is a crime.
 function Enter-Town {
     $first = @(Get-Characters | Where-Object { $_.player })[0]
-    Send-Game "select $($first.id)" | Out-Null
-    $moved = Send-Game "tp $stressTown"
-    if (-not $moved.ok) { return }
+    if (-not $first -or -not (Select-Characters @($first.id))) { return }
+    if (-not (Send-Game "tp $stressTown").ok) { return }
 
     Start-Sleep -Seconds 2
     Send-Game "pause" | Out-Null
     $town = (Send-Game "town $stressTown").data
-    foreach ($try in 1..8) {
-        # The town's buildings and ways are still loading at first.
-        Start-Sleep -Seconds (3 * $pause)
-        $route = @(Find-Route $town)
-        if ($route.Count -ge 3) { break }
-        # In case they load only while the game runs.
-        if ($try -eq 4) { Send-Game "resume" | Out-Null }
-    }
+    if (-not $town) { return }
+
+    $route = @(Find-LoadedRoute $town)
     if ($route.Count -lt 3) { return }
 
     Add-Note "the way: $(($route | ForEach-Object { "$($_.X) $($_.Z)" }) -join ', ')"
@@ -544,22 +578,50 @@ function Enter-Town {
     $route
 }
 
-# Three to five places outdoors, each a straight walk from the one before, on which there is no building: so nobody walks into a shop.
-function Find-Route($Town) {
-    $spots = foreach ($reach in 0, 100, 200, 300, 400) {
+# The squad's way once the town has loaded: a building that has not looks like open ground. So the places must come out the same twice, some of them
+# indoors, and the way must still be free a while later.
+function Find-LoadedRoute($Town) {
+    $before = ""
+    foreach ($try in 1..12) {
+        Start-Sleep -Seconds (3 * $pause)
+        # In case it loads only while the game runs.
+        if ($try -eq 6) { Send-Game "resume" | Out-Null }
+        $spots = @(Get-Spots $Town)
+        $free = @($spots | Where-Object { Test-Outdoors $_.X $_.Z })
+        $now = ($free | ForEach-Object { "$($_.X) $($_.Z)" }) -join ","
+        $same = $now -eq $before
+        $before = $now
+        if (-not $same -or $free.Count -eq $spots.Count) { continue }
+
+        $route = @(Find-Route $free)
+        if ($route.Count -lt 3) { continue }
+        Start-Sleep -Seconds (3 * $pause)
+        $bad = @(1..($route.Count - 1) | Where-Object { -not (Test-Way $route[$_ - 1] $route[$_]) })
+        if ($bad.Count -eq 0) { return $route }
+    }
+}
+
+# Places round the middle of the town, 40 metres away at most, which is well inside its walls.
+function Get-Spots($Town) {
+    foreach ($reach in 0, 100, 200, 300, 400) {
         foreach ($turn in 0..7) {
             if ($reach -eq 0 -and $turn -gt 0) { continue }
             $angle = $turn * [Math]::PI / 4
             [PSCustomObject]@{ X = [int] ($Town.x + $reach * [Math]::Cos($angle)); Z = [int] ($Town.z + $reach * [Math]::Sin($angle)) }
         }
     }
-    $free = @($spots | Where-Object { Test-Outdoors $_.X $_.Z })
+}
+
+# Three to five of the free places, each a straight walk from the one before, on which there is no building: so nobody walks into a shop.
+function Find-Route([object[]] $Free) {
     $best = @()
-    foreach ($start in $free | Select-Object -First 8) {
+    # The game puts a squad down in a row of 10 units each along x.
+    $starts = @($Free | Where-Object { (Test-Outdoors ($_.X + 20) $_.Z) -and (Test-Outdoors ($_.X + 40) $_.Z) } | Select-Object -First 8)
+    foreach ($start in $starts) {
         $route = @($start)
         while ($route.Count -lt 5) {
             $last = $route[-1]
-            $next = $free | Where-Object { $_ -notin $route -and (Get-Distance $_ $last) -ge 90 } | Sort-Object { Get-Distance $_ $last } |
+            $next = $Free | Where-Object { $_ -notin $route -and (Get-Distance $_ $last) -ge 90 } | Sort-Object { Get-Distance $_ $last } |
                 Select-Object -First 6 | Where-Object { Test-Way $last $_ } | Select-Object -First 1
             if (-not $next) { break }
             $route += $next
@@ -581,16 +643,20 @@ function Test-Outdoors([int] $X, [int] $Z) {
     $answer.ok -and $answer.data.text -match " floor -1 "
 }
 
-# Whether the way between two places is a straight one over open ground.
+# Whether the way between two places is a straight one over open ground, a metre and a half to each side too.
 function Test-Way($From, $To) {
     $path = Send-Game "path-check $($From.X) $($From.Z) $($To.X) $($To.Z)"
     if (-not $path.ok -or -not $path.data.reachable -or $path.data.length -gt 1.1 * $path.data.straight) { return $false }
 
     $parts = [Math]::Ceiling((Get-Distance $From $To) / 20)
-    foreach ($part in 1..$parts) {
-        $x = [int] ($From.X + ($To.X - $From.X) * $part / $parts)
-        $z = [int] ($From.Z + ($To.Z - $From.Z) * $part / $parts)
-        if (-not (Test-Outdoors $x $z)) { return $false }
+    $sideX = 15 * ($From.Z - $To.Z) / (Get-Distance $From $To)
+    $sideZ = 15 * ($To.X - $From.X) / (Get-Distance $From $To)
+    foreach ($side in 0, 1, -1) {
+        foreach ($part in 0..$parts) {
+            $x = [int] ($From.X + ($To.X - $From.X) * $part / $parts + $side * $sideX)
+            $z = [int] ($From.Z + ($To.Z - $From.Z) * $part / $parts + $side * $sideZ)
+            if (-not (Test-Outdoors $x $z)) { return $false }
+        }
     }
     $true
 }
@@ -609,7 +675,7 @@ function Add-Members($At, [int] $Living) {
     }
     $squad = @(Get-Squad (Get-Characters))
     if ($squad.Count -lt $stressMembers) { Add-Note "only $($squad.Count) characters in the squad" }
-    Send-Game "select $(($squad | ForEach-Object { $_.id }) -join ' ')" | Out-Null
+    Select-Characters @($squad | ForEach-Object { $_.id }) | Out-Null
     Send-Game "maxstats" | Out-Null
     Send-Game "stance hold on" | Out-Null
 }
@@ -621,7 +687,7 @@ function Get-Squad([object[]] $Characters) {
 
 # Teleports characters to a place, the camera with them.
 function Move-Squad([string[]] $Ids, $To) {
-    Send-Game "select $($Ids -join ' ')" | Out-Null
+    Select-Characters $Ids | Out-Null
     Send-Game "tp $($To.X) $($To.Z)" | Out-Null
 }
 
@@ -630,18 +696,19 @@ function Invoke-Minutes($Route) {
     # The summary counts the time from this command on, which the log shows.
     Send-Game "speed 1" | Out-Null
     $began = Get-Date
-    $large = $false
     $minute = 0
-    $state = @{ Ids = @(); Enemies = @(); Looked = $false }
+    $state = @{ Ids = @(); Enemies = @(); Looked = $false; Tick = -1; Still = 0 }
 
     while ($minute -lt $StressMinutes) {
         try {
-            if (-not $large -and $minute -ge $StressMinutes / 3) {
-                Invoke-Phone @("developer", "dvt", "screenshot", (Join-Path $folder "stress-usual.png")) | Out-Null
-                Set-LargeSquads
-                $large = $true
+            if ($line.Large -lt 0 -and $minute -ge $StressMinutes / 3) {
+                $picture = Join-Path $folder "stress-usual.png"
+                if (-not (Test-Path $picture)) { Invoke-Phone @("developer", "dvt", "screenshot", $picture) | Out-Null }
+                # Again next minute when it did not work.
+                if (Set-LargeSquads) { $line.Large = $minute }
             }
-            Invoke-Minute $Route $state $minute $large
+            if (-not (Test-Clock $state)) { return "the game stood still" }
+            Invoke-Minute $Route $state $minute ($line.Large -ge 0)
             while ((Get-Date) -lt $began.AddMinutes($minute + 1)) {
                 Start-Sleep -Seconds (2 * $pause)
                 Watch-Squad $Route $state
@@ -650,12 +717,24 @@ function Invoke-Minutes($Route) {
         catch {
             Add-Note "minute ${minute}: $($_.Exception.Message)"
             if (-not (Test-Running)) { return "closed" }
-            if (-not (Connect-Game)) { return $(if (Test-Running) { "the game stopped answering" } else { "closed" }) }
+            if (-not (Connect-Game 10)) { return $(if (Test-Running) { "the game stopped answering" } else { "closed" }) }
             while ((Get-Date) -lt $began.AddMinutes($minute + 1)) { Start-Sleep -Seconds $pause }
         }
         $minute = [Math]::Max($minute, [int] [Math]::Floor(((Get-Date) - $began).TotalMinutes))
     }
     "done"
+}
+
+# Whether the game's clock still runs, asked once a minute: false when it did not three times. A window or a message can hold it.
+function Test-Clock($State) {
+    $now = (Send-Game "state").data
+    if ($now.tick -eq $State.Tick) {
+        $State.Still++
+        Add-Note "the game stands still, on the screen '$($now.screen)'"
+    }
+    else { $State.Still = 0 }
+    $State.Tick = $now.tick
+    $State.Still -lt 3
 }
 
 # What happens once a minute: the squad is healed and counted, and every second minute it starts its way again, with new
@@ -683,8 +762,7 @@ function Invoke-Minute($Route, $State, [int] $Minute, [bool] $Large) {
     })
 
     foreach ($member in $squad) {
-        Send-Game "select $($member.id)" | Out-Null
-        Send-Game "heal" | Out-Null
+        if (Select-Characters @($member.id)) { Send-Game "heal" | Out-Null }
     }
     if ($Minute % 2 -eq 0) {
         if ($squad.Count -lt $stressMembers) {
@@ -708,7 +786,7 @@ function Start-Walk($Route, $State) {
     Move-Squad $State.Ids $Route[0]
     $places = @($Route[1..($Route.Count - 1)]) + @($Route[($Route.Count - 2)..0])
     $queue = ""
-    foreach ($round in 1..4) {
+    foreach ($round in 1..12) {
         foreach ($place in $places) {
             Send-Game "order move $($place.X) $($place.Z)$queue" | Out-Null
             $queue = " --queue"
@@ -736,26 +814,37 @@ function Watch-Squad($Route, $State) {
     }
     if ((Send-Game "dialogue").data.open) { Send-Game "dialogue end" | Out-Null }
     # The game opens a building while a character of the player is inside. Once a minute at most, so that the squad gets somewhere.
-    if (@($now.interior.views).Count -gt 0 -and -not $State.Looked) {
+    if (@($now.interior.views | Where-Object { $_ }).Count -gt 0 -and -not $State.Looked) {
         $State.Looked = $true
         Add-Note "somebody was inside a building: the squad starts its way again"
         Start-Walk $Route $State
     }
 }
 
-# Sets the game's own sliders for the size and the number of enemy squads to their most, 3 and 4 times. They act on squads that are made from now on.
+# Sets the game's own sliders for the size and the number of enemy squads to their most, 3 and 4 times. They act on squads that are made from
+# now on. Whether it worked.
 function Set-LargeSquads {
     Send-Game "ui-open settings:gameplay" | Out-Null
     Start-Sleep -Seconds 2
+    $done = 0
     foreach ($name in "Squad size multiplier", "Global population multiplier") {
         $set = Send-Game "ui-set `"$name`" 1"
-        if ($set.ok) { Add-Note $set.data.text }
+        if ($set.ok) {
+            Add-Note $set.data.text
+            $done++
+        }
     }
     Send-Game "ui-click Close" | Out-Null
-    if ((Send-Game "state").data.screen -eq "settings") { Add-Note "the settings window did not close" }
+    # It fades out.
+    Start-Sleep -Seconds 1
+    $closed = (Send-Game "state").data.screen -ne "settings"
+    if (-not $closed) { Add-Note "the settings window did not close" }
+
+    $done -eq 2 -and $closed
 }
 
-# The run in parts of ten minutes, from the app's log: frames a second, the longest frame, the most memory and the heat level.
+# The run in parts of ten minutes, from the app's log: frames a second, the longest frame, stops of over half a second, which the
+# app counts apart, the most memory and the heat level.
 function Get-StressTable {
     $parts = [ordered] @{}
     $seconds = -1.0
@@ -767,7 +856,7 @@ function Get-StressTable {
             $each = [double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture)
             $most = [double]::Parse($Matches[2], [Globalization.CultureInfo]::InvariantCulture)
             $key = [string] [Math]::Floor($seconds / 600)
-            if (-not $parts.Contains($key)) { $parts[$key] = @{ Lines = 0; Sum = 0.0; Most = 0.0; Memory = 0; Heat = "" } }
+            if (-not $parts.Contains($key)) { $parts[$key] = @{ Lines = 0; Sum = 0.0; Most = 0.0; Stops = 0; Gap = 0.0; Memory = 0; Heat = "" } }
             $part = $parts[$key]
             $part.Lines++
             $part.Sum += $each
@@ -775,13 +864,21 @@ function Get-StressTable {
             $part.Heat = $Matches[3]
             $seconds += 0.6 * $each
         }
+        elseif ($parts.Count -gt 0 -and $text -match "^phone .*drawing again after ([\d.]+) s") {
+            $gap = [double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture)
+            $parts[$parts.Count - 1].Stops++
+            $parts[$parts.Count - 1].Gap = [Math]::Max($parts[$parts.Count - 1].Gap, $gap)
+            $seconds += $gap
+        }
         if ($seconds -ge 0 -and $parts.Count -gt 0) { $parts[$parts.Count - 1].Memory = [Math]::Max($parts[$parts.Count - 1].Memory, $memory) }
     }
 
     foreach ($key in $parts.Keys) {
         $part = $parts[$key]
-        [string]::Format([Globalization.CultureInfo]::InvariantCulture, "     from minute {0}: {1:0.0} frames a second, longest frame {2:0} ms, memory {3} MB at most, heat {4}",
-            10 * [int] $key, 1000 * $part.Lines / $part.Sum, $part.Most, $part.Memory, $part.Heat)
+        $stops = if ($part.Stops -gt 0) { "$($part.Stops) stops of up to $($part.Gap.ToString([Globalization.CultureInfo]::InvariantCulture)) s" } else { "no stop over 0.5 s" }
+        $text = "     from minute {0}: {1:0.0} frames a second, longest frame {2:0} ms, {3}, memory {4} MB at most, heat {5}"
+        [string]::Format([Globalization.CultureInfo]::InvariantCulture, $text, 10 * [int] $key, 1000 * $part.Lines / $part.Sum, $part.Most, $stops,
+            $part.Memory, $part.Heat)
     }
 }
 
