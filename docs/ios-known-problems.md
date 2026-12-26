@@ -2,6 +2,19 @@
 
 This is an early test version of Meitou for the iPhone, based on Meitou v0.52.0. You can start, play, save and load a singleplayer game by touch, but expect rough edges. It has only been tested on one iPhone 18 Pro, in short sessions.
 
+## Which iPhones work
+
+The app is made for the iPhone 18 Pro and needs iOS 27. The rest is an estimate: the game uses 4.5 to 5 GB of memory, and iOS closes apps that use too much.
+
+| iPhone | Memory | Will it work? |
+| --- | --- | --- |
+| 18 Pro | 12 GB | Yes, tested |
+| 18 Pro Max, 17 Pro, 17 Pro Max, Air | 12 GB | Probably. The 17 series and the Air may be slower or get hotter |
+| 17, 17e, all 16 models, 15 Pro, 15 Pro Max | 8 GB | Uncertain. It may close while loading or in busy towns |
+| 15, 15 Plus and everything older | 6 GB or less | Most likely not |
+
+If you try another iPhone, please [tell us how it runs](https://github.com/TropicalHibi/meitou-ios/issues), even if it works well.
+
 ## Seen on the iPhone
 
 - **It slows down when the phone gets hot.** In a busy town, Meitou's benchmark ran at 61 frames a second on a cool phone and 39 on a hot one. If the phone gets hot, lower Settings > Display > Frame limit, or take a break.
@@ -23,7 +36,7 @@ This is an early test version of Meitou for the iPhone, based on Meitou v0.52.0.
 These may work or not. If you try one, tell us how it went.
 
 - **Mods.** Ordinary Kenshi mods should work, but mods that contain their own code probably won't. Start without mods.
-- **Other iPhones and iPads.** Older iPhones have less memory and may not be able to run the game.
+- **Other iPhones and iPads.** See [Which iPhones work](#which-iphones-work).
 - **Languages other than English.** The game uses the language set in the copy of Kenshi you put on the phone.
 - **Long sessions and large bases.** The longest measured session was 12 minutes. Battery use has not been measured.
 - **Saves from your PC.**
