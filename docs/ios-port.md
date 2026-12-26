@@ -39,6 +39,9 @@ settings and calling the entry point come from [KenshiDroid](https://github.com/
 - That type answers commands sent from a dedicated server's admin page. Only `HeadlessGameLoop` (`--no-gpu`) starts the page, and only with `--server`,
   an admin port and a password, so singleplayer does not reach it. `JitWarmup` lists every type of the game, but goes on without those that do not load.
 - The app carries Meitou's `LICENSE`, `LICENSE-EXCEPTION.md` and `THIRD_PARTY_NOTICES.md`, as the desktop's packages do; `check-ipa.sh` looks for them.
+- The icon is two plain files, `AppIcon/AppIcon60x60@2x.png` and `@3x.png`, named in `Info.plist` ([Apple](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleicons/cfbundleprimaryicon)):
+  no asset catalog has to be compiled. They are `assets/branding/meitou-icon-2048.png` at 86% of the width on the colour (14, 13, 16), since iOS wants no
+  transparency. `check-ipa.sh` fails without them.
 - `UseAppHost=false` on the reference keeps the game's desktop launcher file out of the published app.
 - The game's `Assets` and `locale` folders go beside the executable, where the game reads them. The iOS SDK copies only file types it knows and leaves
   the rest out with a warning, so `GameFiles.targets` marks both folders as resources (`PublishFolderType`). **Verified** with `run.sh files` of

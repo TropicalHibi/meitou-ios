@@ -54,6 +54,10 @@
     <LicenceFile Include="../../LICENSE;../../LICENSE-EXCEPTION.md;../../THIRD_PARTY_NOTICES.md" />
     <BundleResource Include="@(LicenceFile)" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
+  <!-- The app's icon, Meitou's own (docs/ios-port.md). Info.plist names the files, so no asset catalog is needed. -->
+  <ItemGroup>
+    <BundleResource Include="AppIcon/AppIcon60x60@2x.png;AppIcon/AppIcon60x60@3x.png" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
   <ItemGroup>
     <TrimmerRootDescriptor Include="Trimming/KeptTypes.xml" />
   </ItemGroup>

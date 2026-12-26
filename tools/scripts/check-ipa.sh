@@ -67,6 +67,18 @@ check_game_files() {
   if LC_ALL=C grep -q SDL_ "$executable"; then problem "SDL is linked into $executable."; fi
 }
 
+# The icon's files are where Info.plist says, in the sizes that iPhones show: without them iOS shows a blank icon and says nothing.
+check_icon() {
+  local name scale file size
+  name="$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconFiles.0 raw Info.plist)" || problem "Info.plist names no icon."
+
+  for scale in 2 3; do
+    file="$name@${scale}x.png"
+    size="$(sips -g pixelWidth -g pixelHeight "$file" 2>/dev/null | awk '/pixel(Width|Height):/ { printf "%s ", $2 }')"
+    [ "$size" = "$((60 * scale)) $((60 * scale)) " ] || problem "$file is missing, or not $((60 * scale)) pixels wide and high."
+  done
+}
+
 check_licences() {
   local file
   for file in LICENSE LICENSE-EXCEPTION.md THIRD_PARTY_NOTICES.md; do
@@ -94,6 +106,7 @@ check_architectures
 check_unsigned
 check_memory_request
 check_game_files
+check_icon
 check_licences
 check_platforms
 otool -L "$executable"

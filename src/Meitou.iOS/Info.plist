@@ -9,6 +9,17 @@
   <true/>
   <key>LSApplicationCategoryType</key>
   <string>public.app-category.role-playing-games</string>
+  <!-- The files AppIcon60x60@2x.png and @3x.png beside the executable. -->
+  <key>CFBundleIcons</key>
+  <dict>
+    <key>CFBundlePrimaryIcon</key>
+    <dict>
+      <key>CFBundleIconFiles</key>
+      <array>
+        <string>AppIcon60x60</string>
+      </array>
+    </dict>
+  </dict>
   <!-- The Documents folder, where the log is, in the Files app. -->
   <key>UIFileSharingEnabled</key>
   <true/>
