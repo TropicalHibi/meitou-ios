@@ -1,7 +1,7 @@
 # Meitou on an iPhone: install guide
 
-**The game isn't playable yet.** The app checks itself and your Kenshi files, and shows the main menu. What works so far is on the
-[progress page](https://github.com/TropicalHibi/meitou-ios/issues/18).
+**This is an early version.** Singleplayer runs with touch controls, saves and the lowest graphics preset. In busy towns the game can stop for a moment
+now and then, and the phone gets warm. What works so far is on the [progress page](https://github.com/TropicalHibi/meitou-ios/issues/18).
 
 ## What you need
 

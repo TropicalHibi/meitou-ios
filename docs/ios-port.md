@@ -120,6 +120,14 @@ On the phone, PR #19's build, 6144 MB for the app, Potato, **Observed** in one r
 PR #21's build, commit d8b2707a3, **Observed** in one run each: test floor 2.0 GB at most, main menu without the two settings 4.6 GB. The new game with them
 had 4923 MB at most (managed heap 2603 MB, 1221 MB left, one iOS warning) and 4477 MB later (heap 1619 MB).
 
+PR #22's build, commit 66b268425, with the early collections below, **Observed** in one run each:
+
+| Step | Highest logged | Collections |
+| --- | --- | --- |
+| New game in The Hub, 12 minutes | 4783 MB, one iOS warning | 3 early ones |
+| Play by hand, two places | 4812 MB, no iOS warning | the longest frame 0.36 s, just after loading |
+| Meitou's benchmark at Shark, 109 s | 5047 MB, 17 iOS warnings | 30 that stop the game for more than 60 ms, 8.3 s in all; 6 of them early ones |
+
 - `Start/MemoryPressure` asks for a collection beside the running game when iOS gives less than 2048 MB more and the managed heap grew by 256 MB
   since its smallest size. The log's `collecting` lines have the memory and the total time that collections paused the game.
 - **Observed** on Linux with the app's settings, 1300 MB of live objects, 40 MB/s that live for 3 s and 80 MB/s that die at once, 60 s, two runs each:
@@ -357,3 +365,15 @@ their textures through [the bindless table](metal-backend.md#the-bindless-table)
 
 **Verified** by hand and with `phone-test.ps1` on the same phone (PR #21, commit d8b2707a3): "Check all shaders" passed 191 and refused 0, all 16 checks pass,
 no crash; [memory](#runtime-settings); the new game in The Hub draws a frame in 16.67 ms after loading.
+
+**Verified** by hand and with `phone-test.ps1` on the same phone (PR #22, commit 66b268425): "Check all shaders" passed 191 and refused 0, all 22 checks pass,
+no crash. Locking the phone, turning the camera with two fingers and placing a building work; [memory](#runtime-settings).
+
+| What | Result |
+| --- | --- |
+| Main menu left open for 5 minutes | 16.67 to 17.06 ms a frame after the first 600 |
+| New game paused for 5 minutes | 16.67 ms a frame after the first 600 |
+| New game in The Hub for 12 minutes, Potato | 16.67 ms a frame; Kenshi's own autosave written |
+| Leaving the app | saved in 0.24 and 0.35 s; Continue loads that save |
+| Meitou's benchmark at Shark, Potato | 41 to 56 frames a second, battery 48.2 °C, heat Serious |
+| Water, grass, and ten times the grass | drawn |
