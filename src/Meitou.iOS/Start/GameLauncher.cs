@@ -182,7 +182,7 @@ internal sealed class GameLauncher
         bool ready = _thread is not null && !_failed && _kenshi is not null && _checked && !_busy && !_playing;
         _save = ready ? SaveFolders.Newest(_kenshi!) : null;
         _panel.AllowStart(ready, _save is not null);
-        if (ready && _started is null && _options.Start is { } step) Begin(step);
+        if (ready && _started is null && _options.Start is { } step) Begin(step, _options.Preset);
     }
 
     /// <summary>

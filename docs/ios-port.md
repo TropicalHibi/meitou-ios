@@ -60,9 +60,9 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
 | Main menu | `menu` | The game's normal start |
 | New game | `newgame` | `--new-game Wanderer` |
 | Continue | `continue` | `--load` with the newest whole save, Meitou's or one in the Kenshi folder; off without one |
-| Benchmark | `benchmark` | `--benchmark` with `shark-flyby` at the chosen preset, by itself always `potato`; results in `Documents/Benchmark`, then the game ends ([more](#the-benchmark)) |
+| Benchmark | `benchmark` | `--benchmark` with `shark-flyby` at the chosen preset; results in `Documents/Benchmark`, then the game ends ([more](#the-benchmark)) |
 
-- `--start <step>` among the app's launch arguments starts a step by itself. `Logs/test-status.txt` says how far it is: `waiting`, then `Floor: done` or
+- `--start <step>` among the app's launch arguments starts a step by itself, a benchmark at Potato or at `--preset <low or medium>`. `Logs/test-status.txt` says how far it is: `waiting`, then `Floor: done` or
   `Floor: ended`. `tools/scripts/phone-test.ps1` uses both to go through the steps from a Windows PC; its `leave` step
   opens the phone's Settings over the game and waits for the save.
 - `Documents/launch-options.txt` adds [launch options](launch-options.md) after the app's own (`Start/GameArguments`), so they win. A word
