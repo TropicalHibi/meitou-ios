@@ -64,8 +64,8 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
 | None | `defaults` | The main menu in an empty data folder in the caches (`Start/DefaultsTest`), as after a first install, then changed settings and Restore defaults. `log.txt` has a line `defaults  the same ...`, or one `FAILED` for each setting that differs; then the game ends |
 
 - `--start <step>` among the app's launch arguments starts a step by itself, a benchmark at Potato or at `--preset <low or medium>`.
-  `Logs/test-status.txt` says how far it is: `waiting`, then `Floor: done` or `Floor: ended`. `tools/scripts/phone-test.ps1` uses both to go through the steps from a Windows PC; its `leave` step
-  opens the phone's Settings over the game and waits for the save.
+  `Logs/test-status.txt` says how far it is: `waiting`, then `Floor: done` or `Floor: ended`. `tools/scripts/phone-test.ps1` uses both to go through
+  the steps from a Windows PC; its `leave` step opens the phone's Settings over the game and waits for the save.
 - `Documents/launch-options.txt` adds [launch options](launch-options.md) after the app's own (`Start/GameArguments`), so they win. A word
   `MEITOU_...=value` is an environment variable, single quotes keep double ones inside (`--exec 'gfx "Grass density x" 1'`), and a line that starts
   with # is left out. It is read when the app starts.
@@ -120,8 +120,10 @@ reads the heat level and the memory use once a second and shows the result when 
   Meitou's launcher shows the same group. The app adds its own highest memory use, loading included, and the heat level at the start and at most.
 - The scene is always 1920x1080 without a frame limit ([bench](bench.md)); play draws at the player's Render resolution.
 - The game neither reads nor writes the player's settings in a benchmark (`UserConfig.ForBenchmark`), so the preset is never kept, however the run ends.
-- The phone test script starts the same run as the button: the same command line, no other memory settings (**Verified** by the check "Benchmark" and in
-  the script), and `launch-options.txt` counts for both. The script's phone is on the cable, and charging warms it: the result says so.
+- The phone test script starts the same run as the button: the same command line, no other memory settings (**Verified** by the check "Benchmark" and
+  in the script), and `launch-options.txt` counts for both. Around it, the script waits for a battery of at most 38 °C, starts without the hint, and
+  keeps the phone on the cable, over which it reads the status every 5 s and the battery's temperature once a minute. Charging warms the phone: the
+  result says when it was plugged in.
 - An app gets no temperature from iOS ([Apple](https://developer.apple.com/forums/thread/696700)), only four
   [levels](https://developer.apple.com/documentation/foundation/processinfo/thermalstate-swift.enum).
 - **Share result** opens the form `.github/ISSUE_TEMPLATE/benchmark.yml` in the browser with the phone's model, the versions of iOS and the app, and the

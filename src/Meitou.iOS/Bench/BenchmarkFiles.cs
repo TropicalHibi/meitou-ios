@@ -15,6 +15,11 @@ internal static class BenchmarkFiles
     private const string RunName = "phone.json";
 
     /// <summary>
+    /// The file with the game's result.
+    /// </summary>
+    private const string ResultName = "result.json";
+
+    /// <summary>
     /// The last run in <paramref name="folder"/>; null without a readable one.
     /// </summary>
     public static BenchmarkRun? Read(string folder)
@@ -30,6 +35,22 @@ internal static class BenchmarkFiles
         {
             Console.WriteLine($"phone     the last benchmark cannot be read: {error.Message}");
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Begins <paramref name="run"/>: an earlier run's result goes, so that it can't pass for this one's.
+    /// </summary>
+    public static void Begin(string folder, BenchmarkRun run)
+    {
+        Write(folder, run);
+        try
+        {
+            File.Delete(Path.Combine(folder, ResultName));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"phone     the last benchmark's result cannot be deleted: {error.Message}");
         }
     }
 
@@ -64,7 +85,7 @@ internal static class BenchmarkFiles
     {
         try
         {
-            JsonNode? result = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "result.json")));
+            JsonNode? result = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, ResultName)));
             JsonNode? flight = result?["groups"]?["flight"];
             if (flight?["avgFps"] is { } fps && flight["maxMs"] is { } longest && result?["resolution"] is { } resolution)
                 return new(fps.GetValue<double>(), longest.GetValue<double>(), resolution.GetValue<string>());

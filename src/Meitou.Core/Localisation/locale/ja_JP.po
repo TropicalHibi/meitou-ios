@@ -15795,8 +15795,8 @@ msgstr "ベンチマークは常に{1}ピクセルで描画するため、実際
 msgid "You left the app during the run, so this result can't be compared. Please run it again."
 msgstr "測定中にアプリを離れたため、この結果は比較できません。もう一度実行してください。"
 
-msgid "The app closed during the last benchmark. iOS does that when an app needs more memory than the phone can give."
-msgstr "前回のベンチマーク中にアプリが閉じました。iPhoneが用意できる以上のメモリをアプリが必要とすると、iOSはアプリを閉じます。"
+msgid "The app closed during the last benchmark. It probably needed more memory than the phone can give, but an error is possible too."
+msgstr "前回のベンチマーク中にアプリが閉じました。おそらくiPhoneが用意できる以上のメモリが必要だったためですが、エラーの可能性もあります。"
 
 msgid "That is worth sharing too: it shows which iPhones can't run the game yet."
 msgstr "この結果も共有する価値があります。まだゲームが動かないiPhoneがわかるからです。"

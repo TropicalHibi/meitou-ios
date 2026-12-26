@@ -75,6 +75,8 @@ $grass = "--no-population --at -48153,-25640 --distance 300 --pitch 20 --time 12
 # Seconds between two looks at the phone.
 $pause = 5
 $folder = Join-Path $Output (Get-Date -Format "yyyy-MM-dd_HH-mm-ss")
+# The app's note on the benchmark before the running step.
+$runBefore = ""
 # The battery's temperatures: the step, the time and degrees Celsius of each reading.
 $temperatures = [Collections.Generic.List[object]]::new()
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ("meitou-phone-test-" + [Guid]::NewGuid().ToString("N"))
@@ -244,6 +246,7 @@ function Test-Step([string] $Step, [string] $Name = $Step, [string] $Expected = 
     $launch = @("developer", "dvt", "launch", "$app --start $Step$preset")
     if ($cleanups.ContainsKey($Name)) { $launch += $cleanups[$Name] }
     elseif ($Name -ne $Step -and -not $preset -and $Name -notin "menuopen", "paused") { $launch += $memorySettings }
+    if ($Name -like "bench*") { $script:runBefore = Get-BenchmarkRun $Name }
     $lines = Invoke-Phone $launch
     Assert-Phone "Starting Meitou" $lines
 
@@ -260,17 +263,29 @@ function Test-Step([string] $Step, [string] $Name = $Step, [string] $Expected = 
     if ($good -and $Expected -eq "ended") { $good = Test-LastRun $Name $Step "the game ended with code 0" }
     $doubt = ""
     if ($Proof -and -not (Test-LastRun $Name $Step $Proof)) { $good, $doubt = $false, ", but the log lacks '$Proof'" }
-    Format-Result $Name $good "$result$doubt$(Get-FrameText $Name $Step)$(Get-BenchmarkText $Name $result)"
+    Format-Result $Name $good "$result$doubt$(Get-FrameText $Name $Step)$(Get-BenchmarkText $Name)"
+}
+
+# The app's note on its last benchmark as text, from the phone; empty without one.
+function Get-BenchmarkRun([string] $Name) {
+    # A step can run twice in one go: its first note must not count for the second.
+    $file = Join-Path $folder "$Name-phone.json"
+    if (Test-Path $file) { Remove-Item $file }
+    if (-not (Copy-FromPhone "Benchmark/phone.json" "$Name-phone.json")) { return "" }
+
+    [IO.File]::ReadAllText($file)
+    Remove-Item $file
 }
 
 # What the app noted of a benchmark, for the summary; empty for other steps, and for builds that note nothing.
-function Get-BenchmarkText([string] $Name, [string] $Result) {
+function Get-BenchmarkText([string] $Name) {
     $file = Join-Path $folder "$Name-phone.json"
     if (-not (Test-Path $file)) { return "" }
 
-    $run = Get-Content -Raw $file | ConvertFrom-Json
-    # The app writes a new file at the start of a run. One that does not fit how the step ended is from an earlier run.
-    if (($Result -eq "ended") -ne ($null -ne $run.result)) { return ", but the app noted nothing of this run" }
+    # The app writes a new note at the start of a run. The same one as before the step is an earlier run's.
+    $text = [IO.File]::ReadAllText($file)
+    if ($text -eq $runBefore) { return ", but the app noted nothing of this run" }
+    $run = $text | ConvertFrom-Json
 
     $culture = [Globalization.CultureInfo]::InvariantCulture
     $memory = "$($run.preset), memory $(($run.memory / 1GB).ToString("0.0", $culture)) GB at most, heat $($run.heat) at most"

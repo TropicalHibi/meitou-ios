@@ -84,7 +84,8 @@ internal static class BenchmarkChecks
         EngineChecks.Require(hotter is { Heat: HeatLevel.Serious, HeatBefore: HeatLevel.Nominal } && hotter.Memory == 2L << 30, "The highest is lost.");
         BenchmarkRun unplugged = Running.With(HeatLevel.Nominal, 0, pluggedIn: true).With(HeatLevel.Nominal, 0, pluggedIn: false);
         EngineChecks.Require(unplugged.PluggedIn && unplugged.IsNews(Running), "The cable is forgotten.");
-        EngineChecks.Require(hotter.IsNews(Running) && !Running.With(HeatLevel.Nominal, (2L << 30) + 1, pluggedIn: false).IsNews(Running), "The wrong readings are news.");
+        bool sameIsNews = Running.With(HeatLevel.Nominal, (2L << 30) + 1, pluggedIn: false).IsNews(Running);
+        EngineChecks.Require(hotter.IsNews(Running) && !sameIsNews, "The wrong readings are news.");
 
         BenchmarkFiles.Write(folder, Running);
         BenchmarkFiles.Write(folder, hotter);
@@ -113,6 +114,9 @@ internal static class BenchmarkChecks
             File.WriteAllText(file, text);
             EngineChecks.Require(BenchmarkFiles.ReadResult(folder) is null, "A result was read from " + text);
         }
+
+        BenchmarkFiles.Begin(folder, Running);
+        EngineChecks.Require(!File.Exists(file) && BenchmarkFiles.Read(folder) == Running, "A new run keeps the last one's result.");
     }
 
     /// <summary>

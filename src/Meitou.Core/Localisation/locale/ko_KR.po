@@ -15795,8 +15795,8 @@ msgstr "벤치마크는 항상 {1}픽셀로 그리므로 실제 게임은 더 �
 msgid "You left the app during the run, so this result can't be compared. Please run it again."
 msgstr "측정 중에 앱을 나갔으므로 이 결과는 비교할 수 없습니다. 다시 실행해 주세요."
 
-msgid "The app closed during the last benchmark. iOS does that when an app needs more memory than the phone can give."
-msgstr "지난 벤치마크 도중 앱이 닫혔습니다. 앱에 필요한 메모리가 iPhone이 줄 수 있는 것보다 많으면 iOS가 앱을 닫습니다."
+msgid "The app closed during the last benchmark. It probably needed more memory than the phone can give, but an error is possible too."
+msgstr "지난 벤치마크 도중 앱이 닫혔습니다. 아마 iPhone이 줄 수 있는 것보다 많은 메모리가 필요했겠지만, 오류일 수도 있습니다."
 
 msgid "That is worth sharing too: it shows which iPhones can't run the game yet."
 msgstr "이 결과도 공유할 가치가 있습니다. 아직 게임을 실행할 수 없는 iPhone을 알려 주기 때문입니다."
