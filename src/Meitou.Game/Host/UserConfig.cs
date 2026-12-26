@@ -198,6 +198,11 @@ sealed class UserConfig
     /// </summary>
     public const float MinPlayerTagRange = 0, MaxPlayerTagRange = 3000, DefaultPlayerTagRange = 3000;
     /// <summary>
+    /// The range and default of <see cref="PlayerTagDots"/>: on-screen player character threshold above which overlapping multiplayer name tags
+    /// collapse to small faction dots (0 = always, <see cref="MaxPlayerTagDots"/> = off, default 20).
+    /// </summary>
+    public const int MinPlayerTagDots = 0, MaxPlayerTagDots = 105, DefaultPlayerTagDots = 20;
+    /// <summary>
     /// The Advanced settings' player squad and faction cap sliders: the server caps' range (<see cref="Simulation.ServerScaling.MaxCharacterCap"/>), with
     /// the base game's CONSTANTS values (30, 20, 10) as defaults.
     /// </summary>
@@ -568,11 +573,11 @@ sealed class UserConfig
     [BenchmarkNeutral]
     public float PlayerTagRange { get; set; } = DefaultPlayerTagRange;
     /// <summary>
-    /// Shows the 3-letter faction tag in front of player names on multiplayer overhead tags (Interface settings, on by default; off keeps the
-    /// classic format).
+    /// On-screen player character threshold above which overlapping multiplayer overhead name tags collapse to small faction dots (Interface
+    /// settings, <see cref="MinPlayerTagDots"/> = always … <see cref="MaxPlayerTagDots"/> = off; default <see cref="DefaultPlayerTagDots"/>).
     /// </summary>
     [BenchmarkNeutral]
-    public bool ShowFactionTag { get; set; } = true;
+    public int PlayerTagDots { get; set; } = DefaultPlayerTagDots;
     /// <summary>
     /// Highlights a squad member's portrait while the character is idle (Interface settings, off by default).
     /// </summary>
@@ -1239,6 +1244,13 @@ sealed class UserConfig
     [WorldSetting]
     public bool FixFullBagStoreEat { get; set; } = true;
     /// <summary>
+    /// Fitted prosthetics add their <c>unarmed damage bonus</c> to martial arts attacks (Fixes settings,
+    /// <see cref="Simulation.World.LimbUnarmedDamageFix"/>; off: shown on the item tooltip but never applied, as in the game;
+    /// docs/optional-fixes.md "Prosthetic unarmed damage bonus does nothing").
+    /// </summary>
+    [WorldSetting]
+    public bool FixLimbUnarmedDamage { get; set; } = true;
+    /// <summary>
     /// A shopkeeper at its counter is talked to from the counter's front (Gameplay settings, Meitou; off: the game's talk reach, so the customer
     /// walks round behind the counter; <c>World.CounterTalk</c>).
     /// </summary>
@@ -1393,10 +1405,10 @@ sealed class UserConfig
     [BenchmarkNeutral]
     public bool? Blood { get; set; }
     /// <summary>
-    /// Whether the F10 (Ctrl+F10 on Metal) debug menu shortcut is enabled (Advanced settings, off by default).
+    /// Whether the F10 (Ctrl+F10 on Metal) debug menu shortcut is enabled (Advanced settings, on by default).
     /// </summary>
     [BenchmarkNeutral]
-    public bool DebugMenu { get; set; }
+    public bool DebugMenuEnabled { get; set; } = true;
     /// <summary>
     /// The original's `invert X` (default off) and `invert Y` (default on); Controls settings. Null until first used, then taken from the install's
     /// settings.cfg.
@@ -1802,6 +1814,11 @@ sealed class UserConfig
     /// </summary>
     public static float ClampPlayerTagRange(float range) =>
         float.IsFinite(range) ? Math.Clamp(range, MinPlayerTagRange, MaxPlayerTagRange) : DefaultPlayerTagRange;
+
+    /// <summary>
+    /// A multiplayer player tag dots threshold inside <see cref="MinPlayerTagDots"/> … <see cref="MaxPlayerTagDots"/>.
+    /// </summary>
+    public static int ClampPlayerTagDots(int count) => Math.Clamp(count, MinPlayerTagDots, MaxPlayerTagDots);
 
     #endregion
 
@@ -2388,6 +2405,7 @@ sealed class UserConfig
             ? Math.Clamp(BedrollHealRate, Simulation.ServerScaling.MinBedHealRate, Simulation.ServerScaling.MaxBedHealRate) : 1;
         HighlightReach = Simulation.Player.PlayerSeat.ClampHighlightReach(HighlightReach);
         PlayerTagRange = ClampPlayerTagRange(PlayerTagRange);
+        PlayerTagDots = ClampPlayerTagDots(PlayerTagDots);
         SquadSkillXp = SkillXp.Kept(SquadSkillXp);
         MaxFactionSize = MaxFactionSize is { } faction ? Math.Clamp(faction, MinSquadLimit, MaxSquadLimit) : null;
         MaxSquadSize = MaxSquadSize is { } squad ? Math.Clamp(squad, MinSquadLimit, MaxSquadLimit) : null;
