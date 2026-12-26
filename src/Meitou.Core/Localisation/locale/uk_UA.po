@@ -13484,3 +13484,51 @@ msgstr "Форпости, утримання та термін"
 
 msgid "Active player outposts pay daily upkeep by tier at midnight (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved clan ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
 msgstr "Активні форпости гравців опівночі сплачують щоденне утримання за рівнем (без боргу; див. Ділянки -> Книга зборів). Окремі табірні об'єкти, меблі поза будівлями чи форпостами та порожні плани забудови зникають через 72 ігрові години простою разом із контейнерами та їхнім вмістом. Руїни розпущених кланів зникають через 72 реальні години без привласнення, порожні форпости видаляються, а сервер може автоматично розбирати будівлі неактивних одиночних фракцій у схованку для отримання."
+
+msgid "Camera stick"
+msgstr "Стік камери"
+
+msgid "Cursor"
+msgstr "Курсор"
+
+msgid "Hide controls"
+msgstr "Сховати керування"
+
+msgid "Show controls"
+msgstr "Показати керування"
+
+msgid "Keyboard"
+msgstr "Клавіатура"
+
+msgid "Magnify"
+msgstr "Збільшити"
+
+msgid "Right click"
+msgstr "Правий клік"
+
+msgid "Stop"
+msgstr "Стоп"
+
+msgid "Speed 1"
+msgstr "Швидкість 1"
+
+msgid "Speed 2"
+msgstr "Швидкість 2"
+
+msgid "Speed 3"
+msgstr "Швидкість 3"
+
+msgid "Turn the camera left"
+msgstr "Повернути камеру ліворуч"
+
+msgid "Turn the camera right"
+msgstr "Повернути камеру праворуч"
+
+msgid "Pause the game first: the world goes on. Drag a control to move it."
+msgstr "Спершу поставте гру на паузу: світ не зупиняється. Перетягніть елемент керування, щоб перемістити його."
+
+msgid "There is no room here. Move a control, or make one smaller."
+msgstr "Тут немає місця. Перемістіть елемент керування або зменште якийсь."
+
+msgid "The layout could not be saved. The log says why."
+msgstr "Не вдалося зберегти розташування. Причину вказано в журналі."

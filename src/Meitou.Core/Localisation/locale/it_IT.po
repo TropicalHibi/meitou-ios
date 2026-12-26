@@ -13487,3 +13487,51 @@ msgstr "Avamposti, manutenzione e scadenza"
 
 msgid "Active player outposts pay daily upkeep by tier at midnight (no debt; check Plots -> Fee ledger). Standalone camp items, standalone furniture outside buildings or outposts, and empty build plans expire after 72 in-game hours once vacant, including containers and their contents. Dissolved clan ruins expire after 72 real hours if unclaimed, empty outposts are removed, and servers can auto-dismantle inactive solo factions' buildings into a claimable stash."
 msgstr "Gli avamposti attivi pagano una manutenzione giornaliera per livello a mezzanotte (senza debiti; vedi Lotti -> Registro spese). Oggetti da campo, mobili isolati fuori da edifici o avamposti e progetti vuoti scadono dopo 72 ore di gioco se inutilizzati, inclusi contenitori e contenuto. Le rovine di clan sciolti scadono dopo 72 ore reali se non reclamate, gli avamposti vuoti vengono rimossi e i server possono smantellare gli edifici di fazioni singole inattive in una scorta riscattabile."
+
+msgid "Camera stick"
+msgstr "Levetta della telecamera"
+
+msgid "Cursor"
+msgstr "Cursore"
+
+msgid "Hide controls"
+msgstr "Nascondi i comandi"
+
+msgid "Show controls"
+msgstr "Mostra i comandi"
+
+msgid "Keyboard"
+msgstr "Tastiera"
+
+msgid "Magnify"
+msgstr "Ingrandisci"
+
+msgid "Right click"
+msgstr "Clic destro"
+
+msgid "Stop"
+msgstr "Fermati"
+
+msgid "Speed 1"
+msgstr "Velocità 1"
+
+msgid "Speed 2"
+msgstr "Velocità 2"
+
+msgid "Speed 3"
+msgstr "Velocità 3"
+
+msgid "Turn the camera left"
+msgstr "Ruota la telecamera a sinistra"
+
+msgid "Turn the camera right"
+msgstr "Ruota la telecamera a destra"
+
+msgid "Pause the game first: the world goes on. Drag a control to move it."
+msgstr "Metti prima in pausa il gioco: il mondo va avanti. Trascina un comando per spostarlo."
+
+msgid "There is no room here. Move a control, or make one smaller."
+msgstr "Qui non c'è spazio. Sposta un comando o rimpiccioliscine uno."
+
+msgid "The layout could not be saved. The log says why."
+msgstr "Impossibile salvare la disposizione. Il motivo è nel registro."
