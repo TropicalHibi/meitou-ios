@@ -49,9 +49,9 @@ internal sealed class TouchControls : UIView
     private const float BarsShare = 0.35f;
 
     /// <summary>
-    /// How much higher the stick stands in build mode, whose plates are higher than the card, as a part of the screen's height.
+    /// The least space between the stick and a building's panel or build mode's plates, which are higher than the card.
     /// </summary>
-    private const float BuildShare = 0.1f;
+    private const float PanelSpace = 4;
 
     /// <summary>
     /// The room at a side of the screen that a menu leaves free and that is wide enough for a button: beside the Dynamic Island.
@@ -378,15 +378,19 @@ internal sealed class TouchControls : UIView
     }
 
     /// <summary>
-    /// Moves the stick and the buttons clear of the rails, whose width follows the Interface scale, and of build mode's plates.
+    /// Moves the stick and the buttons clear of the rails, whose width follows the Interface scale, and of what stands at the bottom.
     /// </summary>
     private void KeepClear()
     {
         double keys = _needs.Keys is { Count: > 0 } shown ? shown.Max(key => key.Part.X + key.Part.Width) * Bounds.Width - SafeAreaInsets.Left : 0;
         nfloat side = (nfloat)Math.Max(keys + KeySpace, RailRoom);
         (_stickSide!.Constant, _gridSide!.Constant) = (side, -side);
-        _stickBottom!.Constant = _needs.Building ? -BuildShare * Bounds.Height : 0;
-        _gridTop!.Constant = _needs.Building ? Space : TopRoom;
+
+        double over = _needs.LeftTop > 0 ? (1 - BarsShare - _needs.LeftTop) * Bounds.Height + PanelSpace : 0;
+        _stickBottom!.Constant = -(nfloat)Math.Max(over, 0);
+
+        // Without room at the side, the game's Feedback button is in the way at the top.
+        _gridTop!.Constant = _needs.Building && HasSideRoom ? Space : TopRoom;
     }
 
     /// <summary>

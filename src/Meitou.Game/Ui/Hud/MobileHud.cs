@@ -298,6 +298,9 @@ internal sealed class MobileHud
         var (railR, buttonH) = RailLayout(right - RailWidth * s, UnderStrip(player, s), room.Y + room.Height, 6, ZoomGap, s);
         DrawRail(canvas, player, railR, buttonH, s);
         PanelBounds = default;
+
+        // The outpost card, which says whether the pointer is on it (the town's border shows then), is not drawn.
+        if (_open != Panel.Ownership) player.TownPanel.PanelHovered = false;
         DrawOpenPanel(canvas, player, command, railR, s, runSpeedLabels, mods);
 
         canvas.Scale = prevScale;

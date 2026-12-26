@@ -833,9 +833,10 @@ internal sealed class HudComposer : IDisposable
     bool PanelsShown => _lastPlayer is { MobileHud: true, ModalOpen: false } player && !DocksHidden(player);
 
     /// <summary>
-    /// Whether a panel or build mode of the phone layout takes the tutorial notes' place.
+    /// Whether a panel, a building's panel or build mode of the phone layout takes the tutorial notes' place, or that of the camera stick under them.
     /// </summary>
-    internal bool NotesCovered => PanelsShown && (_mobileLeft.PanelOpen || _mobile.PanelOpen) || _lastPlayer is { } player && BuildRailShown(player);
+    internal bool NotesCovered => PanelsShown && (_mobileLeft.PanelOpen || _mobile.PanelOpen || _lastPlayer!.BuildingSelection.BuildingFocus() is not null)
+        || _lastPlayer is { } player && BuildRailShown(player);
 
     /// <summary>
     /// What <paramref name="player"/>'s interface needs from controls on the screen while the world is played: the keys drawn, and which half of the
@@ -850,8 +851,20 @@ internal sealed class HudComposer : IDisposable
             LeftTaken = both || PanelsShown && _mobileLeft.PanelOpen,
             RightTaken = both || PanelsShown && _mobile.PanelOpen,
             Building = BuildRailShown(player),
+            LeftTop = LeftTop(player),
             Keys = !player.MobileHud ? null : HardHidden(player) ? [] : _keys.Shown,
         };
+    }
+
+    /// <summary>
+    /// Where the phone layout's card, building panel or build mode's plates begin at the left (<see cref="InterfaceNeeds.LeftTop"/>).
+    /// </summary>
+    float LeftTop(PlayerInterface player)
+    {
+        if (!player.MobileHud || player.Height <= 0) return 0f;
+
+        var part = BuildRailShown(player) ? _buildWindow.LastSelectorBounds : _mobileLeft.CardBounds;
+        return part.Height > 0f ? part.Y / player.Height : 0f;
     }
 
     /// <summary>

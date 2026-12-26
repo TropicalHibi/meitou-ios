@@ -23,6 +23,12 @@ internal readonly record struct InterfaceNeeds(bool MenuOpen, bool Typing, UiRec
     public bool Building { get; init; }
 
     /// <summary>
+    /// How far down the picture (0 to 1) what stands at the bottom left begins: the phone layout's card, a building's panel or build mode's plates; 0
+    /// when nothing does.
+    /// </summary>
+    public float LeftTop { get; init; }
+
+    /// <summary>
     /// The keys drawn in the picture, which are held while a finger is on them; null in a layout without such keys. The same object as long as nothing changes.
     /// </summary>
     public IReadOnlyList<ScreenKey>? Keys { get; init; }
