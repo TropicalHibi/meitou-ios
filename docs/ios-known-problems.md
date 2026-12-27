@@ -1,10 +1,10 @@
 # Known problems on the iPhone
 
-This is an early test version of Meitou for the iPhone, based on Meitou v0.52.0. You can start, play, save and load a singleplayer game by touch, but expect rough edges. It has only been tested on one iPhone 18 Pro, in short sessions.
+This is an early test version of Meitou for the iPhone, based on Meitou v0.52.0. You can start, play, save and load a singleplayer game by touch, but expect rough edges. It has only been tested on one iPhone 18 Pro.
 
 ## Which iPhones work
 
-The app is made for the iPhone 18 Pro and needs iOS 27. The rest is an estimate: the game uses 4.5 to 5 GB of memory, and iOS closes apps that use too much.
+The app is made for the iPhone 18 Pro and needs iOS 27. The rest is an estimate: the game uses 4.5 to 5.5 GB of memory, and iOS closes apps that use too much.
 
 | iPhone | Memory | Will it work? |
 | --- | --- | --- |
@@ -25,12 +25,12 @@ To add yours, tap Benchmark on the app's start screen, then Share result. The be
 
 ## Seen on the iPhone
 
-- **It can slow down when the phone gets hot.** If the phone gets hot, lower Settings > Display > Frame limit, or take a break.
+- **It slows down when the phone gets hot.** In a test that played by itself for an hour in a busy town, on the charger, it went from 59 to 39 frames a second. If the phone gets hot, lower Settings > Display > Frame limit, or take a break.
 - **Short stops at the fastest game speed.** On a hot phone, 5x speed near a town caused stops of up to 1.3 seconds. We don't know the cause yet. At 2x in that town there were none.
 - **The graphics are basic.** The app starts on Potato, the lowest preset. That is the only one tested.
-- **It uses a lot of memory.** Play has used up to 5 of the 6 GB that iOS allows. iOS can close an app that goes over the limit, so save often.
+- **It uses a lot of memory.** Play has used up to 5.4 GB. iOS allowed 8 GB, but only 6 GB while a phone call covered the game. iOS can close an app that goes over the limit, so save often.
 - **Odd shapes in Shark.** From one angle, a black shape and a white streak showed up in this swamp town.
-- **The game runs on as soon as you come back to the app.** Pause before you leave if you're in danger.
+- **Leaving the app on a loading screen doesn't pause the game.** At any other time in a game it does: tap Pause when you come back.
 - **At Christmas, other notes can cover the OK button of the Christmas message** while the game is paused. Unpause to reach it.
 
 ## Doesn't work
@@ -46,7 +46,7 @@ These may work or not. If you try one, tell us how it went.
 - **Mods.** Ordinary Kenshi mods should work, but mods that contain their own code probably won't. Start without mods.
 - **Other iPhones and iPads.** See [Which iPhones work](#which-iphones-work).
 - **Languages other than English.** The game uses the language set in the copy of Kenshi you put on the phone.
-- **Long sessions and large bases.** The longest measured session was 12 minutes. Battery use has not been measured.
+- **Long sessions by hand, and large bases.** An hour of play by itself had no crash. How long the battery lasts has not been measured.
 - **Saves from your PC.**
 - **Higher graphics presets, and any Render resolution but the default**, which is half the screen's.
 

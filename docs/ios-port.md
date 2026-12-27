@@ -114,6 +114,9 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
   the battery of every minute, `stress-notes.txt` what went wrong.
 - The frame times are for coming down over the hour, not for comparing with the benchmark: the channel costs a little all the time, listing all characters
   once a minute costs a frame some, and the cable charges the phone, which may warm it. The run says nothing about touch.
+- **Observed** in one run on an iPhone 18 Pro, iOS 27.3.1, commit 595b03246 (Meitou v0.52.0), Potato, on the cable: no crash; 59.2, 57.8, 50.0, 42.4, 40.4
+  and 39.1 frames a second in the six parts of ten minutes; 5095 to 5358 MB at most; battery 38.1 to 49.2 °C, heat Serious from minute 7. The large squads
+  came from minute 20, so heat and fights are not told apart. The only stops of over 0.5 s, 0.5 and 3.8 s, came with a phone call that was declined.
 
 ### The benchmark
 
@@ -169,6 +172,8 @@ The game needs more memory than iOS gives an app by default, so the app asks for
 - SideStore does not turn the limit on for a free Apple account (**Verified** in SideSign 752d1ef, `Feature.freeFeatures`).
 - **Observed** on an iPhone 18 Pro, iOS 27.3.1: 8192 MB with the build of c9be08d87, 6144 MB with every build before it on the same iOS. That build is the
   first with the request above and with `LSSupportsGameMode` and a games `LSApplicationCategoryType` in `Info.plist`; which of them did it was not tested apart.
+- **Observed** with 595b03246 on the same phone: while a phone call covered the app the limit was 6144 MB (5020.7 used, 1123.3 left) and iOS warned of low
+  memory; afterwards it was 8192 MB again.
 - `Logs/log.txt` has the limit in the line `phone     starting ...`. Under 5 GB the start screen warns the player (`Start/MemoryWarning`), but starts the
   game all the same.
 
