@@ -506,4 +506,5 @@ crash in, work in three fresh starts. The build window's storage line was not se
 **Verified** by hand on the same phone (PR #32, commit a3d5688d, on Meitou v0.52.0): the start screen is dark with the planets in light and dark mode, without
 a flash or a beep, and its buttons work with the phone held either way round. Leaving the app, locking the phone and Control Center pause a game, which goes on
 at its speed from before; a game that was paused stays paused. The touch buttons work, every window's X can be tapped, and the side bars fold and stay folded.
-The settings are right. `phone-test.ps1`, the benchmark and the test of [the memory request](#the-memory-limit) with a new iloader were not run on this build.
+The settings are right, Feedback opens the filled-in form, Host only says that the server could not be started, and the message after the game ends is
+readable. `phone-test.ps1`, the benchmark and the test of [the memory request](#the-memory-limit) with a new iloader were not run on this build.
