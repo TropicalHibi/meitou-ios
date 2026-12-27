@@ -5,7 +5,7 @@ that Core, Data, Simulation and the game's assembly work, without game files (`C
 [platform's parts](#the-platforms-parts) in the game's place, under a panel about [the player's Kenshi files](#the-kenshi-files). The panel's buttons then
 [start the game](#starting-the-game).
 
-- The start screen is dark, with the planets of Meitou's icon (`assets/branding/meitou-icon-2048.png`) until something starts. The panel's first line says
+- The start screen is dark, with the planets of Meitou's icon (`assets/branding/meitou-icon-2048.png`) until the game starts. The panel's first line says
   whether the checks run or all passed; a red bar means that one failed. Orange: Metal or the test screen failed; the reason is in the logs.
 - `Logs/log.txt` in the same folder as the log below is the game's own log: the folders, frame times, input and interruptions of the test screen.
 - The log is `meitou-ios.log` in the Files app, On My iPhone > Meitou; the launch before is in `meitou-ios-previous.log`. Each line is on disk before

@@ -1,7 +1,7 @@
 namespace Meitou.Ios.Display;
 
 /// <summary>
-/// The planets of Meitou's icon at the right edge of the start screen, behind the panels, until something starts. The dark round them is the test
+/// The planets of Meitou's icon at the right edge of the start screen, behind the panels, until the game starts. The dark round them is the test
 /// screen's.
 /// </summary>
 internal sealed class StartPicture : UIView

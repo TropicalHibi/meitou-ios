@@ -8,7 +8,7 @@ internal abstract class Panel : UIView
     /// <summary>
     /// The space round the panel's contents and between them, in points.
     /// </summary>
-    private const float Space = 12;
+    protected const float Space = 12;
 
     /// <summary>
     /// The panel's width where its buttons fit, in points, so that lines stay short enough to read, and its largest width.
@@ -38,6 +38,11 @@ internal abstract class Panel : UIView
     }
 
     /// <summary>
+    /// Whether the panel may always take its largest width, for a long text. Set before <see cref="Place"/>.
+    /// </summary>
+    protected bool Wide { get; set; }
+
+    /// <summary>
     /// Puts the panel at the top left of <paramref name="view"/>, clear of the Dynamic Island and the round corners.
     /// </summary>
     public void Place(UIView view)
@@ -45,7 +50,7 @@ internal abstract class Panel : UIView
         TranslatesAutoresizingMaskIntoConstraints = false;
         view.AddSubview(this);
         UILayoutGuide safe = view.SafeAreaLayoutGuide;
-        NSLayoutConstraint usualWidth = WidthAnchor.ConstraintLessThanOrEqualTo(UsualWidth);
+        NSLayoutConstraint usualWidth = WidthAnchor.ConstraintLessThanOrEqualTo(Wide ? LargestWidth : UsualWidth);
         usualWidth.Priority = WidthPriority;
 
         NSLayoutConstraint.ActivateConstraints(

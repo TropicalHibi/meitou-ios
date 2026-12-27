@@ -8,8 +8,8 @@ using Meitou.Localisation;
 namespace Meitou.Ios.Display;
 
 /// <summary>
-/// The panel over the test screen: how the app's checks ended, a warning when there is too little memory, what the app found of the player's Kenshi files, a button to check
-/// again, a try of copy and paste, and the buttons that start the game.
+/// The panel over the test screen: how the app's checks ended, a warning when there is too little memory, what the app found of the player's Kenshi
+/// files, a button to check again, a try of copy and paste, and the buttons that start the game.
 /// </summary>
 internal sealed class FilesPanel : Panel
 {
@@ -73,6 +73,7 @@ internal sealed class FilesPanel : Panel
         string? warning = MemoryWarning.For(MemoryUse.Limit());
         UIButton phones = Button(Loc.Tr("Which iPhones work"), () => WebPage.Open(MemoryWarning.PhonesPage));
         phones.Hidden = warning is null;
+        Wide = warning is not null;
 
         UIStackView buttons = Stack(UILayoutConstraintAxis.Horizontal,
             Button(Loc.Tr("Check again"), _check.Start), Button(Loc.Tr("Copy"), clipboard.Copy), Button(Loc.Tr("Paste"), clipboard.Paste), phones);
@@ -95,6 +96,7 @@ internal sealed class FilesPanel : Panel
         CutFirst(_files);
         Fill(Stack(UILayoutConstraintAxis.Vertical, _checksBar, WarningLabel(warning), _files, buttons, Stack(UILayoutConstraintAxis.Horizontal, play),
             Stack(UILayoutConstraintAxis.Horizontal, tests), _note));
+        _checksBar.WidthAnchor.ConstraintEqualTo(WidthAnchor, 1, -2 * Space).Active = true;
     }
 
     /// <summary>
@@ -116,13 +118,15 @@ internal sealed class FilesPanel : Panel
     }
 
     /// <summary>
-    /// Shows how the app's checks ended: a quiet line when all passed, a red bar when one failed. Main thread.
+    /// Shows how the app's checks ended: a quiet line when all passed, a red bar when one failed. Beside the memory warning the quiet
+    /// line makes room for the text about the Kenshi files. Main thread.
     /// </summary>
     public void ShowChecks(bool passed)
     {
         if (passed)
         {
             _checks.Text = "\u2713 " + Loc.Tr("All checks passed");
+            _checksBar.Hidden = Wide;
             return;
         }
 

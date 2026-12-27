@@ -38,6 +38,7 @@ internal sealed class BenchmarkPanel : Panel
     {
         _title.Font = UIFont.PreferredHeadline!;
         Hidden = true;
+        Wide = true;
 
         CutFirst(_text);
         Fill(Stack(UILayoutConstraintAxis.Vertical, _title, _text, _presets, _buttons));
