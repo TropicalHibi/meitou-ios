@@ -4,7 +4,7 @@ This is an early test version of Meitou for the iPhone, based on Meitou v0.52.0.
 
 ## Which iPhones work
 
-The app is made for the iPhone 18 Pro and needs iOS 27. The rest is an estimate: the game uses 4.5 to 5.5 GB of memory, and iOS closes apps that use too much.
+The app is made for the iPhone 18 Pro and needs iOS 27. The rest is an estimate: the game uses 4.5 to 5.2 GB of memory, and iOS closes apps that use too much.
 
 | iPhone | Memory | Will it work? |
 | --- | --- | --- |
@@ -25,10 +25,10 @@ To add yours, tap Benchmark on the app's start screen, then Share result. The be
 
 ## Seen on the iPhone
 
-- **It slows down when the phone gets hot.** In a test that played by itself for an hour in a busy town, on the charger, it went from 59 to 39 frames a second. If the phone gets hot, lower Settings > Display > Frame limit, or take a break.
+- **It slows down when the phone gets hot.** In a test that played by itself for an hour in a busy town, on the charger, it went from 59 to 39 frames a second, probably from the heat and the growing fights. If the phone gets hot, lower Settings > Display > Frame limit, or take a break.
 - **Short stops at the fastest game speed.** On a hot phone, 5x speed near a town caused stops of up to 1.3 seconds. We don't know the cause yet. At 2x in that town there were none.
 - **The graphics are basic.** The app starts on Potato, the lowest preset. That is the only one tested.
-- **It uses a lot of memory.** Play has used up to 5.4 GB. iOS allowed 8 GB, but only 6 GB while a phone call covered the game. iOS can close an app that goes over the limit, so save often.
+- **It uses a lot of memory.** Play has used up to 5.2 GB. iOS allowed 8 GB, but only 6 GB while a phone call covered the game. iOS can close an app that goes over the limit, so save often.
 - **Odd shapes in Shark.** From one angle, a black shape and a white streak showed up in this swamp town.
 - **Leaving the app on a loading screen doesn't pause the game.** At any other time in a game it does: tap Pause when you come back.
 - **At Christmas, other notes can cover the OK button of the Christmas message** while the game is paused. Unpause to reach it.
