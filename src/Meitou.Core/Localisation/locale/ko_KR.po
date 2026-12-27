@@ -15843,6 +15843,12 @@ msgstr "결과 공유"
 msgid "The phone was plugged in during the run. Charging makes it warmer, which can slow it down."
 msgstr "측정 중에 iPhone이 전원에 연결되어 있었습니다. 충전하면 더 따뜻해져 느려질 수 있습니다."
 
+msgid "The game was still preparing the town, as it does the first time and after some updates. This result can't be compared. Please run it again."
+msgstr "게임이 아직 마을을 준비하고 있었습니다. 처음 실행할 때와 일부 업데이트 후에 그렇습니다. 이 결과는 비교할 수 없습니다. 다시 실행해 주세요."
+
+msgid "Low Power Mode was on during the run, which slows the phone, so this result can't be compared."
+msgstr "측정 중에 iPhone을 느리게 하는 저전력 모드가 켜져 있었으므로 이 결과는 비교할 수 없습니다."
+
 msgid "iOS gives Meitou only {1} GB of memory. The game needs about {2} GB, so it will probably close by itself."
 msgstr "iOS가 Meitou에 준 메모리는 {1}GB뿐입니다. 게임에는 약 {2}GB가 필요하므로 저절로 닫힐 가능성이 높습니다."
 

@@ -15848,6 +15848,12 @@ msgstr "Поділитися результатом"
 msgid "The phone was plugged in during the run. Charging makes it warmer, which can slow it down."
 msgstr "Під час тесту iPhone був під'єднаний до живлення. Від заряджання він дужче гріється й може працювати повільніше."
 
+msgid "The game was still preparing the town, as it does the first time and after some updates. This result can't be compared. Please run it again."
+msgstr "Гра ще готувала місто, як уперше та після деяких оновлень. Цей результат не можна порівнювати. Запустіть тест ще раз."
+
+msgid "Low Power Mode was on during the run, which slows the phone, so this result can't be compared."
+msgstr "Під час тесту було увімкнено режим енергозбереження, який сповільнює iPhone, тож цей результат не можна порівнювати."
+
 msgid "iOS gives Meitou only {1} GB of memory. The game needs about {2} GB, so it will probably close by itself."
 msgstr "iOS дає Meitou лише {1} ГБ пам'яті. Грі потрібно близько {2} ГБ, тож вона, найімовірніше, закриється сама."
 

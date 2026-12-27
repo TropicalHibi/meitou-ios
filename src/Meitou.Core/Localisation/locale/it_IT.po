@@ -15851,6 +15851,12 @@ msgstr "Condividi risultato"
 msgid "The phone was plugged in during the run. Charging makes it warmer, which can slow it down."
 msgstr "L'iPhone era collegato all'alimentazione durante la prova. La ricarica lo scalda, e questo può rallentarlo."
 
+msgid "The game was still preparing the town, as it does the first time and after some updates. This result can't be compared. Please run it again."
+msgstr "Il gioco stava ancora preparando la città, come la prima volta e dopo alcuni aggiornamenti. Questo risultato non è confrontabile. Ripeti la prova, per favore."
+
+msgid "Low Power Mode was on during the run, which slows the phone, so this result can't be compared."
+msgstr "Durante la prova era attivo il risparmio energetico, che rallenta l'iPhone, quindi questo risultato non è confrontabile."
+
 msgid "iOS gives Meitou only {1} GB of memory. The game needs about {2} GB, so it will probably close by itself."
 msgstr "iOS dà a Meitou solo {1} GB di memoria. Al gioco ne servono circa {2}, quindi probabilmente si chiuderà da solo."
 

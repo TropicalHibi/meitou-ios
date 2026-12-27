@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -18,6 +19,21 @@ internal static class BenchmarkFiles
     /// The file with the game's result.
     /// </summary>
     private const string ResultName = "result.json";
+
+    /// <summary>
+    /// The file with the game's times of every frame.
+    /// </summary>
+    private const string FramesName = "frames.csv";
+
+    /// <summary>
+    /// The file with the game's result as text.
+    /// </summary>
+    private const string SummaryName = "summary.md";
+
+    /// <summary>
+    /// The segment of <see cref="FramesName"/> in which the town settles, before the flight.
+    /// </summary>
+    private const string SettleSegment = "settle";
 
     /// <summary>
     /// The last run in <paramref name="folder"/>; null without a readable one.
@@ -46,7 +62,7 @@ internal static class BenchmarkFiles
         Write(folder, run);
         try
         {
-            File.Delete(Path.Combine(folder, ResultName));
+            foreach (string name in new[] { ResultName, FramesName, SummaryName }) File.Delete(Path.Combine(folder, name));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -79,7 +95,7 @@ internal static class BenchmarkFiles
     }
 
     /// <summary>
-    /// The flight's numbers from the result.json that the game wrote; null, with the reason in the log, when they are not there.
+    /// The flight's numbers from the files that the game wrote; null, with the reason in the log, when they are not there.
     /// </summary>
     public static FlightResult? ReadResult(string folder)
     {
@@ -87,8 +103,9 @@ internal static class BenchmarkFiles
         {
             JsonNode? result = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, ResultName)));
             JsonNode? flight = result?["groups"]?["flight"];
-            if (flight?["avgFps"] is { } fps && flight["maxMs"] is { } longest && result?["resolution"] is { } resolution)
-                return new(fps.GetValue<double>(), longest.GetValue<double>(), resolution.GetValue<string>());
+            if (flight?["avgFps"] is { } fps && flight["maxMs"] is { } longest && result?["resolution"] is { } resolution
+                && ReadSettleSeconds(folder) is { } settle)
+                return new(fps.GetValue<double>(), longest.GetValue<double>(), resolution.GetValue<string>(), settle);
 
             Console.WriteLine("phone     the benchmark's result lacks the flight's numbers");
         }
@@ -98,6 +115,19 @@ internal static class BenchmarkFiles
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// When the flight began, in seconds since the town began to settle; null when the frames do not tell.
+    /// </summary>
+    private static double? ReadSettleSeconds(string folder)
+    {
+        // The columns: frame, segment, t (seconds since the start of the script), and more.
+        string? first = File.ReadLines(Path.Combine(folder, FramesName))
+            .Skip(1)
+            .FirstOrDefault(line => line.Split(',', 3) is [_, not SettleSegment, _]);
+
+        return first?.Split(',', 4) is [_, _, string seconds, _] ? double.Parse(seconds, CultureInfo.InvariantCulture) : null;
     }
 }
 
