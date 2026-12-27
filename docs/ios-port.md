@@ -149,7 +149,7 @@ reads the heat level and the memory use once a second and shows the result when 
 - **Leaving the app also pauses the game** as the player's own pause does, so the player resumes it (`GamePlatform.PausesWhenLeft`, `MetalGameLoop`'s
   loss of the focus). Whatever takes the focus does it: the lock, the home screen, the app switcher, Control Center, a call. Not at the title, under a
   loading screen, in the benchmark or on another player's server. The log then has `paused: it lost the focus`: `phone-test.ps1` counts these lines, fails
-  a step that they left paused, and lets the long run go on.
+  a step that they left paused, and lets the long run go on within about 10 seconds, whose paused frames are in its table too.
 - **A save cut off while it was written:** `SaveWriter` moves the old save to `<name>.old` before the new one takes its name. When only the `.old` one is
   there, the app gives it its name back before the game starts (`Start/SaveFolders`). It deletes nothing.
 - The game's `--continue` also takes a cut-off save's `_current<N>` or `.old` folder, so the app picks the save itself and uses `--load`.
