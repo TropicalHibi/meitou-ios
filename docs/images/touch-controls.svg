@@ -35,118 +35,134 @@
 <text x="1140" y="125" font-size="18" fill="#f2ead8" text-anchor="middle">Report a problem in the browser</text>
 <line x1="1140" y1="133" x2="1140" y2="177" stroke="#ffd24a" stroke-width="2"/>
 <rect x="414" y="179" width="76" height="562" rx="10" fill="#2a2622" stroke="none" stroke-width="2"/>
-<rect x="420" y="184" width="64" height="61" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
+<rect x="420" y="184" width="64" height="53" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
 <g opacity="1">
-<text x="452.0" y="221.5" font-size="19" fill="#f2ead8" text-anchor="middle" font-weight="bold">Esc</text>
+<text x="452.0" y="217.5" font-size="19" fill="#f2ead8" text-anchor="middle" font-weight="bold">Esc</text>
 </g>
-<line x1="376" y1="214" x2="418" y2="214" stroke="#ffd24a" stroke-width="2"/>
-<text x="26" y="222" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Esc</text>
-<text x="366" y="210" font-size="18" fill="#f2ead8" text-anchor="end">Closes what is open, then</text>
-<text x="366" y="232" font-size="18" fill="#f2ead8" text-anchor="end">opens the game menu</text>
-<rect x="420" y="254" width="64" height="61" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
+<line x1="376" y1="210" x2="418" y2="210" stroke="#ffd24a" stroke-width="2"/>
+<text x="26" y="218" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Esc</text>
+<text x="366" y="206" font-size="18" fill="#f2ead8" text-anchor="end">Closes what is open, then</text>
+<text x="366" y="228" font-size="18" fill="#f2ead8" text-anchor="end">opens the game menu</text>
+<rect x="420" y="246" width="64" height="53" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
 <g opacity="1">
-<text x="452.0" y="291.5" font-size="19" fill="#f2ead8" text-anchor="middle" font-weight="bold">Shift</text>
+<text x="452.0" y="279.5" font-size="19" fill="#f2ead8" text-anchor="middle" font-weight="bold">Shift</text>
 </g>
-<line x1="376" y1="284" x2="418" y2="284" stroke="#ffd24a" stroke-width="2"/>
-<text x="26" y="292" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Shift</text>
-<text x="366" y="280" font-size="18" fill="#f2ead8" text-anchor="end">Hold: add to the selection,</text>
-<text x="366" y="302" font-size="18" fill="#f2ead8" text-anchor="end">or queue orders</text>
-<rect x="420" y="324" width="64" height="61" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
+<line x1="376" y1="273" x2="418" y2="273" stroke="#ffd24a" stroke-width="2"/>
+<text x="26" y="281" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Shift</text>
+<text x="366" y="269" font-size="18" fill="#f2ead8" text-anchor="end">Hold: add to the selection,</text>
+<text x="366" y="291" font-size="18" fill="#f2ead8" text-anchor="end">or queue orders</text>
+<rect x="420" y="309" width="64" height="53" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
 <g opacity="1">
-<text x="452.0" y="361.5" font-size="19" fill="#f2ead8" text-anchor="middle" font-weight="bold">Save</text>
+<text x="452.0" y="342.5" font-size="19" fill="#f2ead8" text-anchor="middle" font-weight="bold">Save</text>
 </g>
-<line x1="376" y1="355" x2="418" y2="355" stroke="#ffd24a" stroke-width="2"/>
-<text x="26" y="363" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Save</text>
-<text x="366" y="351" font-size="18" fill="#f2ead8" text-anchor="end">Saves over the save</text>
-<text x="366" y="373" font-size="18" fill="#f2ead8" text-anchor="end">you are playing</text>
-<rect x="420" y="395" width="64" height="61" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
+<line x1="376" y1="335" x2="418" y2="335" stroke="#ffd24a" stroke-width="2"/>
+<text x="26" y="343" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Save</text>
+<text x="366" y="331" font-size="18" fill="#f2ead8" text-anchor="end">Saves over the save</text>
+<text x="366" y="353" font-size="18" fill="#f2ead8" text-anchor="end">you are playing</text>
+<rect x="420" y="371" width="64" height="53" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
 <g opacity="1">
-<text x="452.0" y="432.5" font-size="19" fill="#f2ead8" text-anchor="middle" font-weight="bold">Alt</text>
+<text x="452.0" y="404.5" font-size="19" fill="#f2ead8" text-anchor="middle" font-weight="bold">Alt</text>
 </g>
-<line x1="376" y1="425" x2="418" y2="425" stroke="#ffd24a" stroke-width="2"/>
-<text x="26" y="433" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Alt</text>
-<text x="366" y="421" font-size="18" fill="#f2ead8" text-anchor="end">Hold: shows the names of</text>
-<text x="366" y="443" font-size="18" fill="#f2ead8" text-anchor="end">items on the ground</text>
-<rect x="420" y="465" width="64" height="61" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
+<line x1="376" y1="398" x2="418" y2="398" stroke="#ffd24a" stroke-width="2"/>
+<text x="26" y="406" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Alt</text>
+<text x="366" y="394" font-size="18" fill="#f2ead8" text-anchor="end">Hold: shows the names of</text>
+<text x="366" y="416" font-size="18" fill="#f2ead8" text-anchor="end">items on the ground</text>
+<rect x="420" y="434" width="64" height="53" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
 <g opacity="1">
-<text x="452.0" y="502.5" font-size="19" fill="#f2ead8" text-anchor="middle" font-weight="bold">Ctrl</text>
+<text x="452.0" y="467.5" font-size="19" fill="#f2ead8" text-anchor="middle" font-weight="bold">Ctrl</text>
 </g>
-<line x1="376" y1="495" x2="418" y2="495" stroke="#ffd24a" stroke-width="2"/>
-<text x="26" y="503" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Ctrl</text>
-<text x="366" y="491" font-size="18" fill="#f2ead8" text-anchor="end">Hold, then order: pick up a</text>
-<text x="366" y="513" font-size="18" fill="#f2ead8" text-anchor="end">fallen character, or put down</text>
-<rect x="420" y="535" width="64" height="61" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
+<line x1="376" y1="460" x2="418" y2="460" stroke="#ffd24a" stroke-width="2"/>
+<text x="26" y="468" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Ctrl</text>
+<text x="366" y="456" font-size="18" fill="#f2ead8" text-anchor="end">Hold, then order: pick up a</text>
+<text x="366" y="478" font-size="18" fill="#f2ead8" text-anchor="end">fallen character, or put down</text>
+<rect x="420" y="496" width="64" height="53" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
 <g opacity="1">
-<text x="452.0" y="572.5" font-size="19" fill="#f2ead8" text-anchor="middle" font-weight="bold">X</text>
+<text x="452.0" y="529.5" font-size="19" fill="#f2ead8" text-anchor="middle" font-weight="bold">X</text>
 </g>
-<line x1="376" y1="565" x2="418" y2="565" stroke="#ffd24a" stroke-width="2"/>
-<text x="26" y="573" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">X</text>
-<text x="366" y="561" font-size="18" fill="#f2ead8" text-anchor="end">Hold, then order: go there</text>
-<text x="366" y="583" font-size="18" fill="#f2ead8" text-anchor="end">and attack</text>
-<rect x="420" y="606" width="64" height="61" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
+<line x1="376" y1="522" x2="418" y2="522" stroke="#ffd24a" stroke-width="2"/>
+<text x="26" y="530" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">X</text>
+<text x="366" y="518" font-size="18" fill="#f2ead8" text-anchor="end">Hold, then order: go there</text>
+<text x="366" y="540" font-size="18" fill="#f2ead8" text-anchor="end">and attack</text>
+<rect x="420" y="559" width="64" height="53" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
 <g opacity="1">
-<g transform="translate(452.0 636.5) scale(1)"><circle cx="0" cy="-12" r="5" fill="#f2ead8"/><path d="M0 -5V4M-9 3L0 -4L9 3M-6 15L0 4L6 15" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(452.0 585.5) scale(1)"><circle cx="0" cy="-12" r="5" fill="#f2ead8"/><path d="M0 -5V4M-9 3L0 -4L9 3M-6 15L0 4L6 15" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
 </g>
-<line x1="376" y1="636" x2="418" y2="636" stroke="#ffd24a" stroke-width="2"/>
-<text x="26" y="644" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Body</text>
-<text x="366" y="632" font-size="18" fill="#f2ead8" text-anchor="end">Health of the</text>
-<text x="366" y="654" font-size="18" fill="#f2ead8" text-anchor="end">selected character</text>
-<rect x="420" y="676" width="64" height="61" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
+<line x1="376" y1="585" x2="418" y2="585" stroke="#ffd24a" stroke-width="2"/>
+<text x="26" y="593" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Body</text>
+<text x="366" y="581" font-size="18" fill="#f2ead8" text-anchor="end">Health of the</text>
+<text x="366" y="603" font-size="18" fill="#f2ead8" text-anchor="end">selected character</text>
+<rect x="420" y="621" width="64" height="53" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
 <g opacity="1">
-<g transform="translate(452.0 706.5) scale(1)"><path d="M-9 12V4M0 12V-4M9 12V-12" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="stroke-width:6"/></g>
+<g transform="translate(452.0 647.5) scale(1)"><path d="M-9 12V4M0 12V-4M9 12V-12" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="stroke-width:6"/></g>
 </g>
-<line x1="376" y1="706" x2="418" y2="706" stroke="#ffd24a" stroke-width="2"/>
-<text x="26" y="714" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Stats</text>
-<text x="366" y="702" font-size="18" fill="#f2ead8" text-anchor="end">Stats of the</text>
-<text x="366" y="724" font-size="18" fill="#f2ead8" text-anchor="end">selected character</text>
+<line x1="376" y1="647" x2="418" y2="647" stroke="#ffd24a" stroke-width="2"/>
+<text x="26" y="655" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Stats</text>
+<text x="366" y="643" font-size="18" fill="#f2ead8" text-anchor="end">Stats of the</text>
+<text x="366" y="665" font-size="18" fill="#f2ead8" text-anchor="end">selected character</text>
+<rect x="420" y="684" width="64" height="53" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
+<g opacity="1">
+<g transform="translate(452.0 710.5) scale(1)"><path d="M5 -10L-5 0L5 10" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="stroke-width:4"/></g>
+</g>
+<line x1="376" y1="710" x2="418" y2="710" stroke="#ffd24a" stroke-width="2"/>
+<text x="26" y="718" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Fold</text>
+<text x="366" y="706" font-size="18" fill="#f2ead8" text-anchor="end">Folds this bar away,</text>
+<text x="366" y="728" font-size="18" fill="#f2ead8" text-anchor="end">and brings it back</text>
 <rect x="1110" y="231" width="76" height="510" rx="10" fill="#2a2622" stroke="none" stroke-width="2"/>
-<rect x="1116" y="237" width="64" height="68" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
+<rect x="1116" y="237" width="64" height="62" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
 <g opacity="1">
-<g transform="translate(1148.0 271.0) scale(1)"><path d="M-13 -9H13M-13 0H13M-13 9H13" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(1148.0 268.0) scale(1)"><path d="M-13 -9H13M-13 0H13M-13 9H13" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
 </g>
-<line x1="1184" y1="271" x2="1224" y2="271" stroke="#ffd24a" stroke-width="2"/>
-<text x="1234" y="279" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Menus</text>
-<text x="1360" y="267" font-size="18" fill="#f2ead8" text-anchor="start">Inventory, stats, map,</text>
-<text x="1360" y="289" font-size="18" fill="#f2ead8" text-anchor="start">technology, squads</text>
-<rect x="1116" y="313" width="64" height="68" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
+<line x1="1184" y1="268" x2="1224" y2="268" stroke="#ffd24a" stroke-width="2"/>
+<text x="1234" y="276" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Menus</text>
+<text x="1360" y="264" font-size="18" fill="#f2ead8" text-anchor="start">Inventory, stats, map,</text>
+<text x="1360" y="286" font-size="18" fill="#f2ead8" text-anchor="start">technology, squads</text>
+<rect x="1116" y="307" width="64" height="62" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
 <g opacity="1">
-<g transform="translate(1148.0 347.0) scale(1)"><path d="M-9 15V-14" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M-8 -14L13 -6L-8 2Z" fill="#f2ead8"/></g>
+<g transform="translate(1148.0 338.0) scale(1)"><path d="M-9 15V-14" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M-8 -14L13 -6L-8 2Z" fill="#f2ead8"/></g>
 </g>
-<line x1="1184" y1="347" x2="1224" y2="347" stroke="#ffd24a" stroke-width="2"/>
-<text x="1234" y="355" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Orders</text>
-<text x="1360" y="343" font-size="18" fill="#f2ead8" text-anchor="start">Stances, running speed,</text>
-<text x="1360" y="365" font-size="18" fill="#f2ead8" text-anchor="start">jobs, actions</text>
-<rect x="1116" y="389" width="64" height="68" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
+<line x1="1184" y1="338" x2="1224" y2="338" stroke="#ffd24a" stroke-width="2"/>
+<text x="1234" y="346" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Orders</text>
+<text x="1360" y="334" font-size="18" fill="#f2ead8" text-anchor="start">Stances, running speed,</text>
+<text x="1360" y="356" font-size="18" fill="#f2ead8" text-anchor="start">jobs, actions</text>
+<rect x="1116" y="377" width="64" height="62" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
 <g opacity="0.45">
-<g transform="translate(1148.0 423.0) scale(1)"><path d="M-15 0L0 -13L15 0H10V13H3V4H-3V13H-10V0Z" fill="#f2ead8"/></g>
+<g transform="translate(1148.0 408.0) scale(1)"><path d="M-15 0L0 -13L15 0H10V13H3V4H-3V13H-10V0Z" fill="#f2ead8"/></g>
 </g>
-<line x1="1184" y1="423" x2="1224" y2="423" stroke="#ffd24a" stroke-width="2"/>
-<text x="1234" y="431" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Town</text>
-<text x="1360" y="419" font-size="18" fill="#f2ead8" text-anchor="start">Your own town, while</text>
-<text x="1360" y="441" font-size="18" fill="#f2ead8" text-anchor="start">the camera is there</text>
-<rect x="1116" y="465" width="64" height="68" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
+<line x1="1184" y1="408" x2="1224" y2="408" stroke="#ffd24a" stroke-width="2"/>
+<text x="1234" y="416" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Town</text>
+<text x="1360" y="404" font-size="18" fill="#f2ead8" text-anchor="start">Your own town, while</text>
+<text x="1360" y="426" font-size="18" fill="#f2ead8" text-anchor="start">the camera is there</text>
+<rect x="1116" y="447" width="64" height="62" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
 <g opacity="1">
-<g transform="translate(1148.0 499.0) scale(1)"><path d="M-3 -3L12 13" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="stroke-width:5"/><path d="M-14 -2L-2 -14L4 -8L-8 4Z" fill="#f2ead8"/></g>
+<g transform="translate(1148.0 478.0) scale(1)"><path d="M-3 -3L12 13" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="stroke-width:5"/><path d="M-14 -2L-2 -14L4 -8L-8 4Z" fill="#f2ead8"/></g>
 </g>
-<line x1="1184" y1="499" x2="1224" y2="499" stroke="#ffd24a" stroke-width="2"/>
-<text x="1234" y="507" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Build</text>
-<text x="1360" y="495" font-size="18" fill="#f2ead8" text-anchor="start">Build mode;</text>
-<text x="1360" y="517" font-size="18" fill="#f2ead8" text-anchor="start">Esc leaves it</text>
-<rect x="1116" y="565" width="64" height="68" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
+<line x1="1184" y1="478" x2="1224" y2="478" stroke="#ffd24a" stroke-width="2"/>
+<text x="1234" y="486" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Build</text>
+<text x="1360" y="474" font-size="18" fill="#f2ead8" text-anchor="start">Build mode;</text>
+<text x="1360" y="496" font-size="18" fill="#f2ead8" text-anchor="start">Esc leaves it</text>
+<rect x="1116" y="529" width="64" height="62" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
 <g opacity="1">
-<g transform="translate(1148.0 599.0) scale(1)"><circle cx="-3" cy="-3" r="10" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 4L13 13" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M-8 -3H2M-3 -8V2" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(1148.0 560.0) scale(1)"><circle cx="-3" cy="-3" r="10" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 4L13 13" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M-8 -3H2M-3 -8V2" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
 </g>
-<line x1="1184" y1="599" x2="1224" y2="599" stroke="#ffd24a" stroke-width="2"/>
-<text x="1234" y="607" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Zoom in</text>
-<text x="1360" y="595" font-size="18" fill="#f2ead8" text-anchor="start">Closer (or spread</text>
-<text x="1360" y="617" font-size="18" fill="#f2ead8" text-anchor="start">two fingers)</text>
-<rect x="1116" y="641" width="64" height="68" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
+<line x1="1184" y1="560" x2="1224" y2="560" stroke="#ffd24a" stroke-width="2"/>
+<text x="1234" y="568" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Zoom in</text>
+<text x="1360" y="556" font-size="18" fill="#f2ead8" text-anchor="start">Closer (or spread</text>
+<text x="1360" y="578" font-size="18" fill="#f2ead8" text-anchor="start">two fingers)</text>
+<rect x="1116" y="599" width="64" height="62" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
 <g opacity="1">
-<g transform="translate(1148.0 675.0) scale(1)"><circle cx="-3" cy="-3" r="10" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 4L13 13" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M-8 -3H2" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="translate(1148.0 630.0) scale(1)"><circle cx="-3" cy="-3" r="10" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 4L13 13" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M-8 -3H2" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
 </g>
-<line x1="1184" y1="675" x2="1224" y2="675" stroke="#ffd24a" stroke-width="2"/>
-<text x="1234" y="683" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Zoom out</text>
-<text x="1360" y="682" font-size="18" fill="#f2ead8" text-anchor="start">Farther away (or pinch)</text>
+<line x1="1184" y1="630" x2="1224" y2="630" stroke="#ffd24a" stroke-width="2"/>
+<text x="1234" y="638" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Zoom out</text>
+<text x="1360" y="637" font-size="18" fill="#f2ead8" text-anchor="start">Farther away (or pinch)</text>
+<rect x="1116" y="669" width="64" height="62" rx="8" fill="#4a423a" stroke="#7a6c58" stroke-width="1.5"/>
+<g opacity="1">
+<g transform="translate(1148.0 700.0) scale(1)"><path d="M-5 -10L5 0L-5 10" fill="none" stroke="#f2ead8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="stroke-width:4"/></g>
+</g>
+<line x1="1184" y1="700" x2="1224" y2="700" stroke="#ffd24a" stroke-width="2"/>
+<text x="1234" y="708" font-size="23" fill="#ffd24a" text-anchor="start" font-weight="bold">Fold</text>
+<text x="1360" y="696" font-size="18" fill="#f2ead8" text-anchor="start">Folds this bar away,</text>
+<text x="1360" y="718" font-size="18" fill="#f2ead8" text-anchor="start">and brings it back</text>
 <circle cx="620" cy="380" r="72" fill="#15181c" fill-opacity=".7" stroke="#8b949e" stroke-width="2"/><circle cx="620" cy="380" r="28" fill="#c9d1d9"/>
 <path d="M620 318L628 330H612Z" fill="#c9d1d9" transform="rotate(0 620 380)"/>
 <path d="M620 318L628 330H612Z" fill="#c9d1d9" transform="rotate(90 620 380)"/>

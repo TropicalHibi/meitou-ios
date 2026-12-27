@@ -64,6 +64,16 @@ internal static class MobileIcons
         /// Turn the building right: an arrow round to the right.
         /// </summary>
         TurnRight,
+
+        /// <summary>
+        /// Fold or open a rail to the left: an arrow head to the left.
+        /// </summary>
+        ArrowLeft,
+
+        /// <summary>
+        /// Fold or open a rail to the right: an arrow head to the right.
+        /// </summary>
+        ArrowRight,
     }
 
     /// <summary>
@@ -95,6 +105,8 @@ internal static class MobileIcons
             case Icon.Stats: Stats(pen); break;
             case Icon.TurnLeft: Turn(pen, -1f); break;
             case Icon.TurnRight: Turn(pen, 1f); break;
+            case Icon.ArrowLeft: Arrow(pen, -1f); break;
+            case Icon.ArrowRight: Arrow(pen, 1f); break;
         }
     }
 
@@ -177,6 +189,15 @@ internal static class MobileIcons
         const float radius = 8f, start = MathF.PI * 0.75f, sweep = MathF.PI * 1.25f;
         pen.Arc(Vector2.Zero, radius, start, sweep, direction);
         pen.Triangle(new((radius - 5f) * direction, 0f), new((radius + 5f) * direction, 0f), new(radius * direction, 7f));
+    }
+
+    /// <summary>
+    /// An arrow head to the right for a <paramref name="direction"/> of 1, to the left for -1.
+    /// </summary>
+    static void Arrow(Pen pen, float direction)
+    {
+        pen.Line(-3.5f * direction, -7f, 3.5f * direction, 0f, 3f);
+        pen.Line(3.5f * direction, 0f, -3.5f * direction, 7f, 3f);
     }
 
     /// <summary>

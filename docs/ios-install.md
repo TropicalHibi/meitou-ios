@@ -81,6 +81,7 @@ To turn the camera, slide two fingers together over the world.
 | Hold Shift (left edge) and tap a character, or press for an order | Add to the selection; queue the order |
 | Hold X, Ctrl or Alt (left edge) | With an order: attack on the way, pick someone up. Alt shows names |
 | Cursor (at the right), then slide on the pad | Move a pointer to something small; tap the pad to click |
+| Tap the arrow at the bottom of a side bar | Fold the bar away; tap the arrow again to bring it back |
 | Rest a finger on a button | Its description |
 
 In a menu, Keyboard and Magnify move to the left edge and the other dark buttons are away.
