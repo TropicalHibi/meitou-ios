@@ -43,6 +43,9 @@ internal static class BenchmarkText
 
         if (run.PluggedIn) lines.Add(Loc.Tr("The phone was plugged in during the run. Charging makes it warmer, which can slow it down."));
         if (run.Left) lines.Add(Loc.Tr("You left the app during the run, so this result can't be compared. Please run it again."));
+        if (!result.TownWasReady)
+            lines.Add(Loc.Tr("The game was still preparing the town, as it does the first time and after some updates. This result can't be compared. Please run it again."));
+        if (run.LowPower) lines.Add(Loc.Tr("Low Power Mode was on during the run, which slows the phone, so this result can't be compared."));
         if (run.Changed) lines.Add(ChangedText());
         if (run.Comparable) lines.Add(ShareText());
         return string.Join("\n", lines);

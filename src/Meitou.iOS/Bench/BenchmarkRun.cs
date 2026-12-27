@@ -13,9 +13,10 @@ namespace Meitou.Ios.Bench;
 /// <param name="Changed">The player's launch-options.txt changed what ran.</param>
 /// <param name="PluggedIn">The phone was on the cable at some time in the run, as it is with the phone test script: charging warms it.</param>
 /// <param name="Left">The app went to the background during the run, which stops the game and so spoils its times.</param>
+/// <param name="LowPower">Low Power Mode was on at some time in the run, which slows the phone.</param>
 /// <param name="Result">What the game measured; null until it is done.</param>
 internal sealed record BenchmarkRun(BenchmarkPreset Preset, string App, string System, HeatLevel HeatBefore, HeatLevel Heat, long Memory,
-    long? MemoryLimit, bool Changed, bool PluggedIn = false, bool Left = false, FlightResult? Result = null)
+    long? MemoryLimit, bool Changed, bool PluggedIn = false, bool Left = false, bool LowPower = false, FlightResult? Result = null)
 {
     /// <summary>
     /// The growth of the memory use in bytes that is worth writing the run to disk again.
@@ -23,21 +24,27 @@ internal sealed record BenchmarkRun(BenchmarkPreset Preset, string App, string S
     private const long MemoryStep = 64 << 20;
 
     /// <summary>
-    /// Whether the numbers can stand beside those of other phones.
+    /// Whether the run can stand beside those of other phones: a finished one by its numbers, one that iOS cut off by how it ended. The phone test script
+    /// reads it from the file.
     /// </summary>
-    public bool Comparable => !Changed && !Left;
+    public bool Comparable => !Changed && !Left && (Result is null || (!LowPower && Result.TownWasReady));
 
     /// <summary>
-    /// The run with a new reading of the heat, the memory use and the cable.
+    /// The run with a new reading of the heat, the memory use, the cable and Low Power Mode.
     /// </summary>
-    public BenchmarkRun With(HeatLevel heat, long memory, bool pluggedIn) =>
-        this with { Heat = heat > Heat ? heat : Heat, Memory = Math.Max(memory, Memory), PluggedIn = PluggedIn || pluggedIn };
+    public BenchmarkRun With(HeatLevel heat, long memory, bool pluggedIn, bool lowPower) => this with
+    {
+        Heat = heat > Heat ? heat : Heat,
+        Memory = Math.Max(memory, Memory),
+        PluggedIn = PluggedIn || pluggedIn,
+        LowPower = LowPower || lowPower,
+    };
 
     /// <summary>
     /// Whether this run tells enough more than <paramref name="saved"/>, the one on disk, to be written.
     /// </summary>
     public bool IsNews(BenchmarkRun saved) =>
-        Heat != saved.Heat || PluggedIn != saved.PluggedIn || Memory - saved.Memory >= MemoryStep;
+        Heat != saved.Heat || PluggedIn != saved.PluggedIn || LowPower != saved.LowPower || Memory - saved.Memory >= MemoryStep;
 }
 
 /// <summary>
@@ -46,4 +53,16 @@ internal sealed record BenchmarkRun(BenchmarkPreset Preset, string App, string S
 /// <param name="Fps">The average frames a second.</param>
 /// <param name="LongestMilliseconds">The longest time between two frames.</param>
 /// <param name="Resolution">The size the game drew at, such as 1920x1080.</param>
-internal sealed record FlightResult(double Fps, double LongestMilliseconds, string Resolution);
+/// <param name="SettleSeconds">How long the town took to settle before the flight.</param>
+internal sealed record FlightResult(double Fps, double LongestMilliseconds, string Resolution, double SettleSeconds)
+{
+    /// <summary>
+    /// The longest settling in seconds of a town whose walking maps were there: the game settles for 15, and longer only while the town still fills.
+    /// </summary>
+    private const double ReadySeconds = 20;
+
+    /// <summary>
+    /// Whether the town's walking maps were there. The game keeps them, but builds them anew after some updates, which slows the flight too.
+    /// </summary>
+    public bool TownWasReady => SettleSeconds <= ReadySeconds;
+}

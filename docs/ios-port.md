@@ -122,17 +122,21 @@ reads the heat level and the memory use once a second and shows the result when 
 
 - The numbers are the `flight` group of the game's `result.json`: the average and longest frame time without the 15 seconds in which the town settles.
   Meitou's launcher shows the same group. The app adds its own highest memory use, loading included, and the heat level at the start and at most.
+- **The first run after some updates is slower:** the game keeps the walking maps of the town ([bench](bench.md)) and builds them anew when
+  `NavMeshCache.BuilderVersion` rises. The town then settles for over 30 s instead of 15. **Observed** on an iPhone 18 Pro at Potato: 31 and 48 frames a
+  second with maps to build, 56 and 59 without; the phone was also warmer in the first two. A settling of over 20 s (`FlightResult.TownWasReady`), Low
+  Power Mode, leaving the app or a changed `launch-options.txt` make a result not comparable: the screen says why and has no Share button.
 - The scene is always 1920x1080 without a frame limit ([bench](bench.md)); play draws at the player's Render resolution.
 - The game neither reads nor writes the player's settings in a benchmark (`UserConfig.ForBenchmark`), so the preset is never kept, however the run ends.
 - The phone test script starts the same run as the button: the same command line, no other memory settings (**Verified** by the check "Benchmark" and
-  in the script), and `launch-options.txt` counts for both. Around it, the script waits for a battery of at most 38 °C, starts without the hint, and
+  in the script), and `launch-options.txt` counts for both. Around it, the script does one run that does not count (`<step>-first`), then two of each
+  preset. It fails those that can't be compared. It waits for a battery of at most 38 °C before each of the two, starts without the hint, and
   keeps the phone on the cable, over which it reads the status every 5 s and the battery's temperature once a minute. Charging warms the phone: the
   result says when it was plugged in.
 - An app gets no temperature from iOS ([Apple](https://developer.apple.com/forums/thread/696700)), only four
   [levels](https://developer.apple.com/documentation/foundation/processinfo/thermalstate-swift.enum).
 - **Share result** opens the form `.github/ISSUE_TEMPLATE/benchmark.yml` in the browser with the phone's model, the versions of iOS and the app, and the
-  numbers (`Bench/BenchmarkReport`, `Start/IssueForm`). The app sends nothing itself. It is not offered when the player left the app during the run, which
-  stops the game, or when `launch-options.txt` changed it.
+  numbers (`Bench/BenchmarkReport`, `Start/IssueForm`). The app sends nothing itself.
 - `Documents/Benchmark/phone.json` holds the run from its start. One without a result at the next start means that the app closed meanwhile: the start
   screen says so once, and that can be shared too. A run that the player left is forgotten instead, since they may have closed the app.
 

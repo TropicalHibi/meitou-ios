@@ -15,6 +15,8 @@
 # "benchlow" and "benchmedium" are the benchmark on the presets Low and Medium, "benchmark" is always Potato. Low and Medium need more memory: when iOS
 # closes the app, the summary says so with the highest memory use, and the next step follows. Put these last.
 # "benchmark", "benchlow" and "benchmedium" are the runs of the app's own Benchmark button, but the phone is on the cable, which warms it.
+# Every benchmark runs twice, as <step>-1 and <step>-2. Before the first one comes a run that does not count, <step>-first: after some updates the game
+# builds the town's walking maps in it. A benchmark fails when it can't be compared: it started too warm, in Low Power Mode, before the maps were there ...
 # "defaults" opens the main menu as a first install would, with settings of its own that it throws away, and checks that Restore defaults brings the same
 # settings back. Your settings and saves are not touched.
 # "water" and "grass" take a picture of the swamp round Shark and of Okran's Pride, without people or interface, with any build that has the main menu.
@@ -27,7 +29,7 @@
 # The battery's temperature is read over the cable once a minute.
 # Only Meitou's files are read. Your team's ID and the phone's identifiers are taken out of the texts. The results belong outside the repo.
 # Look at the pictures before you share them: when Meitou ended or closed by itself, they show whatever was on the phone's screen, such as notifications.
-# If Meitou closes by itself, a step waits its full time: -TimeoutMinutes sets it (15).
+# -TimeoutMinutes is how long a step may take (15). When Meitou can't be started, the steps after it are left out.
 # (Runs on PowerShell 7 and Windows PowerShell 5.1.)
 param(
     [string[]] $Steps = @("shaders", "defaults", "picture", "floor", "menu"),
@@ -77,6 +79,11 @@ $pause = 5
 $folder = Join-Path $Output (Get-Date -Format "yyyy-MM-dd_HH-mm-ss")
 # The app's note on the benchmark before the running step.
 $runBefore = ""
+# How many runs of each benchmark there were, and whether the one that does not count is over.
+$benchRuns = @{}
+$benchReady = $false
+# What ran: the name in the results and the app's step.
+$ran = [Collections.Generic.List[object]]::new()
 # The battery's temperatures: the step, the time and degrees Celsius of each reading.
 $temperatures = [Collections.Generic.List[object]]::new()
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ("meitou-phone-test-" + [Guid]::NewGuid().ToString("N"))
@@ -86,12 +93,23 @@ function Invoke-Phone([string[]] $Arguments) {
     & uvx --managed-python $tool @Arguments 2>&1 | ForEach-Object { "$_" }
 }
 
-# Stops with the tool's own words when a needed step failed.
+# Throws, after the tool's own words, when a needed call failed.
 function Assert-Phone([string] $What, [object[]] $Lines) {
     if ($LASTEXITCODE -eq 0) { return }
-    Write-Host "$What failed:"
     $Lines | Select-Object -Last 15 | ForEach-Object { Write-Host "  $_" }
-    exit 1
+    throw "$What failed"
+}
+
+# Keeps Windows from going to sleep, which would end a step.
+function Set-Awake([bool] $Awake) {
+    if ($env:OS -ne "Windows_NT") { return }
+
+    if (-not ("PhoneTest.Power" -as [type])) {
+        Add-Type -Namespace PhoneTest -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);'
+    }
+    # ES_CONTINUOUS, with ES_SYSTEM_REQUIRED while it runs.
+    $flags = if ($Awake) { [uint32] 2147483649 } else { [uint32] 2147483648 }
+    [PhoneTest.Power]::SetThreadExecutionState($flags) | Out-Null
 }
 
 # The app's name on this phone, to which the sideloading tool adds a team's ID. The list of other apps is not kept.
@@ -203,6 +221,14 @@ function Wait-Cool([string] $Name) {
         if ($temperatures.Count -eq $known -or $temperatures[-1].Degrees -le $coolDegrees) { return }
         Start-Sleep -Seconds (6 * $pause)
     }
+    Write-Host "$Name starts although the battery is still warmer."
+}
+
+# Why a step was too warm at its start to be compared, or nothing.
+function Get-WarmDoubt([string] $Name) {
+    $first = $temperatures | Where-Object { $_.Step -eq $Name } | Select-Object -First 1
+    # A degree more than what Wait-Cool waits for: the reading right before the launch is a new one.
+    if ($first -and $first.Degrees -gt $coolDegrees + 1) { "the battery was still too warm at the start" }
 }
 
 # Lets the game go on for a while, for its memory, heat and frame times; "done", or how it stopped before that.
@@ -236,34 +262,77 @@ function Format-Result([string] $Name, [bool] $Good, [string] $Text) {
     "$(if ($Good) { "OK  " } else { "FAIL" }) ${Name}: $Text, $picture, $(Get-TemperatureText $Name)"
 }
 
-# Starts the app with one of its steps and waits for it; the real game then goes on for a while. "$Name" is the step's name in the results, "$Proof" a text
-# that the log must have.
-function Test-Step([string] $Step, [string] $Name = $Step, [string] $Expected = "done", [string] $Proof = "") {
-    Write-Host "$Name ..."
-    Add-Temperature $Name -Now
+# What the launch of a step adds to the app's own command line and memory settings; "$Kind" is the step's name in this script.
+function Get-Launch([string] $Step, [string] $Kind) {
+    $preset = if ($presets.ContainsKey($Kind)) { " --preset $($presets[$Kind])" } else { "" }
     # The tool ends a running copy of the app first.
-    $preset = if ($presets.ContainsKey($Name)) { " --preset $($presets[$Name])" } else { "" }
-    $launch = @("developer", "dvt", "launch", "$app --start $Step$preset")
-    if ($cleanups.ContainsKey($Name)) { $launch += $cleanups[$Name] }
-    elseif ($Name -ne $Step -and -not $preset -and $Name -notin "menuopen", "paused") { $launch += $memorySettings }
-    if ($Name -like "bench*") { $script:runBefore = Get-BenchmarkRun $Name }
-    $lines = Invoke-Phone $launch
+    @("developer", "dvt", "launch", "$app --start $Step$preset")
+
+    if ($cleanups.ContainsKey($Kind)) { $cleanups[$Kind] }
+    elseif ($Kind -ne $Step -and -not $preset -and $Kind -notin "menuopen", "paused") { $memorySettings }
+}
+
+# Starts the app with one of its steps and waits for it; the real game then goes on for a while. "$Kind" is the step's name in this script, "$Name" the one
+# in the results, "$Proof" a text that the log must have. "$Uncounted" is for a benchmark whose numbers do not matter.
+function Test-Step([string] $Step, [string] $Kind = $Step, [string] $Expected = "done", [string] $Proof = "", [string] $Name = $Kind, [switch] $Uncounted) {
+    Write-Host "$Name ..."
+    $ran.Add([PSCustomObject]@{ Name = $Name; Step = $Step })
+    Add-Temperature $Name -Now
+    if ($Kind -like "bench*") { $script:runBefore = Get-BenchmarkRun $Name }
+    $lines = Invoke-Phone (Get-Launch $Step $Kind)
     Assert-Phone "Starting Meitou" $lines
 
     $result = Wait-Step $Step $Name
-    if ($result -eq "done" -and $Name -in "newgame", "continue", "trymenu", "trynoparticles", "tryashlands", "trygame", "menuopen", "paused") {
+    if ($result -eq "done" -and $Kind -in "newgame", "continue", "trymenu", "trynoparticles", "tryashlands", "trygame", "menuopen", "paused") {
         $result = Wait-Play $Step $Name
     }
     # The plants near the camera come a little after the first picture.
-    if ($result -eq "done" -and $Name -in "water", "waterturned", "grass", "thickgrass") { Start-Sleep -Seconds (3 * $pause) }
+    if ($result -eq "done" -and $Kind -in "water", "waterturned", "grass", "thickgrass") { Start-Sleep -Seconds (3 * $pause) }
     Add-Temperature $Name -Now
     Save-Results $Name $result
 
     $good = $result -eq $Expected
     if ($good -and $Expected -eq "ended") { $good = Test-LastRun $Name $Step "the game ended with code 0" }
-    $doubt = ""
-    if ($Proof -and -not (Test-LastRun $Name $Step $Proof)) { $good, $doubt = $false, ", but the log lacks '$Proof'" }
-    Format-Result $Name $good "$result$doubt$(Get-FrameText $Name $Step)$(Get-BenchmarkText $Name)"
+    $doubts = @(if ($Proof -and -not (Test-LastRun $Name $Step $Proof)) { "the log lacks '$Proof'" }
+        if ($Kind -eq "shaders") { Get-ShaderDoubt }
+        if ($Kind -like "bench*" -and -not $Uncounted) { Get-BenchmarkDoubts $Name })
+    $but = if ($doubts.Count -gt 0) { ", but $($doubts -join ' and ')" } else { "" }
+    $what = if ($Uncounted) { "$result, a first run that does not count" } else { $result }
+    Format-Result $Name ($good -and $doubts.Count -eq 0) "$what$but$(Get-FrameText $Name $Step)$(Get-BenchmarkText $Name)"
+}
+
+# Why the shader check did not pass, or nothing: the app says "done" however it went.
+function Get-ShaderDoubt {
+    $file = Join-Path $folder "shaders.log"
+    $line = if (Test-Path $file) { Select-String "RESULT (\d+) passed, (\d+) refused" $file | Select-Object -Last 1 }
+    if (-not $line) { return "shaders.log has no result" }
+
+    $passed, $refused = $line.Matches[0].Groups[1].Value, $line.Matches[0].Groups[2].Value
+    if ([int] $refused -gt 0 -or [int] $passed -eq 0) { "$refused shaders were refused and $passed passed (shaders.log)" }
+}
+
+# Runs a benchmark twice, each time from a cool battery; the first one of all has a run before it that does not count.
+function Test-Benchmark([string] $Kind) {
+    if (-not $benchReady) {
+        $script:benchReady = $true
+        Test-Step "benchmark" $Kind "ended" -Name "$Kind-first" -Uncounted
+    }
+
+    $rates = @()
+    foreach ($round in 1, 2) {
+        $benchRuns[$Kind] = 1 + $benchRuns[$Kind]
+        $name = "$Kind-$($benchRuns[$Kind])"
+        Wait-Cool $name
+        Test-Step "benchmark" $Kind "ended" -Name $name
+
+        $run = Read-BenchmarkRun $name
+        if ($null -eq $run -or $null -eq $run.result) { return "     ${Kind}: nothing to compare, since $name has no result" }
+        $rates += [double] $run.result.fps
+    }
+
+    $culture = [Globalization.CultureInfo]::InvariantCulture
+    $apart = 100 * [Math]::Abs($rates[0] - $rates[1]) / [Math]::Max($rates[0], $rates[1])
+    [string]::Format($culture, "     {0}: {1:0.0} and {2:0.0} frames a second, {3:0} % apart", $Kind, $rates[0], $rates[1], $apart)
 }
 
 # The app's note on its last benchmark as text, from the phone; empty without one.
@@ -277,20 +346,37 @@ function Get-BenchmarkRun([string] $Name) {
     Remove-Item $file
 }
 
-# What the app noted of a benchmark, for the summary; empty for other steps, and for builds that note nothing.
-function Get-BenchmarkText([string] $Name) {
+# What the app noted of a benchmark; nothing for other steps, and for builds or runs that noted nothing.
+function Read-BenchmarkRun([string] $Name) {
     $file = Join-Path $folder "$Name-phone.json"
-    if (-not (Test-Path $file)) { return "" }
+    if (-not (Test-Path $file)) { return }
 
     # The app writes a new note at the start of a run. The same one as before the step is an earlier run's.
     $text = [IO.File]::ReadAllText($file)
-    if ($text -eq $runBefore) { return ", but the app noted nothing of this run" }
-    $run = $text | ConvertFrom-Json
+    if ($text -and $text -ne $runBefore) { $text | ConvertFrom-Json }
+}
+
+# Why a benchmark can't be compared with others, one text for each reason.
+function Get-BenchmarkDoubts([string] $Name) {
+    Get-WarmDoubt $Name
+    $run = Read-BenchmarkRun $Name
+    if ($null -eq $run) { return "the app noted nothing of this run" }
+
+    if ($run.left) { "the app was left during the run" }
+    if ($run.changed) { "launch-options.txt changed it" }
+    if ($run.lowPower) { "Low Power Mode was on" }
+    # The app's own rule for a town that was not ready. Older builds do not have it.
+    if ($null -ne $run.result -and $run.result.townWasReady -eq $false) { "the game was still building the town's walking maps" }
+}
+
+# What the app noted of a benchmark, for the summary; empty for other steps, and without a note.
+function Get-BenchmarkText([string] $Name) {
+    $run = Read-BenchmarkRun $Name
+    if ($null -eq $run) { return "" }
 
     $culture = [Globalization.CultureInfo]::InvariantCulture
-    $memory = "$($run.preset), memory $(($run.memory / 1GB).ToString("0.0", $culture)) GB at most, heat $($run.heat) at most"
+    $memory = "$($run.preset), memory $(($run.memory / 1GB).ToString("0.0", $culture)) GB at most, heat $($run.heatBefore) at the start and $($run.heat) at most"
     if ($run.pluggedIn) { $memory += ", on the cable" }
-    if ($run.changed) { $memory += ", CHANGED by launch-options.txt" }
     if ($null -eq $run.result) { return ", until then $memory" }
     ", $($run.result.fps.ToString("0.0", $culture)) frames a second, longest stop $(($run.result.longestMilliseconds / 1000).ToString("0.00", $culture)) s, $memory"
 }
@@ -307,32 +393,37 @@ function Test-LastRun([string] $Name, [string] $Step, [string] $Text) {
     @(Get-LastRun $Name $Step | Select-String -SimpleMatch $Text).Count -gt 0
 }
 
-# The lines of a step's log since its last start: the log keeps earlier launches.
+# The lines of a step's log since its last start, for the log keeps earlier launches; none when this launch did not come that far, as in the shader check.
 function Get-LastRun([string] $Name, [string] $Step) {
     $log = Join-Path $folder "$Name-log.txt"
     if (-not (Test-Path $log)) { return }
 
     $all = @(Get-Content $log)
-    $starts = @($all | Select-String "phone     starting $Step")
-    $first = if ($starts.Count -gt 0) { $starts[-1].LineNumber - 1 } else { 0 }
-    $all | Select-Object -Skip $first
+    $start = $all | Select-String "phone     starting $Step" | Select-Object -Last 1
+    if ($null -eq $start) { return }
+
+    # The app opens the log with a line of its own, and the game once more after the start.
+    $openedSince = @($all | Select-Object -Skip $start.LineNumber | Select-String "^==== ").Count
+    if ($openedSince -le 1) { $all | Select-Object -Skip ($start.LineNumber - 1) }
 }
 
 # Opens the phone's Settings over the running game, which has to save, and waits for the save.
-function Test-Leave([string] $Before) {
+function Test-Leave {
     Write-Host "leave ..."
     if (-not (Test-Running)) { return "FAIL leave: no game runs; put it after newgame or continue" }
 
     $made = "save on leaving the app: written"
+    # Without a step before it: the last start, whichever it was.
+    $started = if ($ran.Count -gt 0) { $ran[$ran.Count - 1].Step } else { "" }
     Copy-FromPhone "Logs/log.txt" "leave-log.txt" | Out-Null
-    $earlier = @(Get-LastRun "leave" $Before | Select-String -SimpleMatch $made).Count
+    $earlier = @(Get-LastRun "leave" $started | Select-String -SimpleMatch $made).Count
     Invoke-Phone @("developer", "dvt", "launch", "com.apple.Preferences") | Out-Null
 
     # iOS gives the app about half a minute.
     foreach ($try in 1..8) {
         Start-Sleep -Seconds $pause
         Copy-FromPhone "Logs/log.txt" "leave-log.txt" | Out-Null
-        $saves = @(Get-LastRun "leave" $Before | Select-String -SimpleMatch $made)
+        $saves = @(Get-LastRun "leave" $started | Select-String -SimpleMatch $made)
         if ($saves.Count -gt $earlier) { return "OK   leave: $($saves[-1].Line.Trim())" }
     }
     "FAIL leave: the log has no save"
@@ -368,9 +459,8 @@ function Save-Options([string] $File) {
         [IO.File]::WriteAllText($File, "# Options for the game, see docs/ios-port.md`n")
         return
     }
-    Write-Host "Reading launch-options.txt failed, so nothing was changed:"
     $lines | Select-Object -Last 15 | ForEach-Object { Write-Host "  $_" }
-    exit 1
+    throw "Reading launch-options.txt failed, so nothing was changed"
 }
 
 # Replaces the text of the phone's launch-options.txt; "$Advice" is said when that fails.
@@ -383,13 +473,10 @@ function Send-Options([string] $Text, [string] $Advice = "") {
 }
 
 # Runs one step of the list; its line for the summary.
-function Invoke-Step([string] $Step, [string] $Before) {
+function Invoke-Step([string] $Step) {
     switch ($Step) {
-        "leave" { Test-Leave $Before }
-        { $_ -like "bench*" } {
-            Wait-Cool $Step
-            Test-Step "benchmark" $Step "ended"
-        }
+        "leave" { Test-Leave }
+        { $_ -like "bench*" } { Test-Benchmark $Step }
         "trymenu" { Test-Step "menu" $Step }
         "trynoparticles" { Test-WithOptions $Step "--no-particles" "done" }
         "tryashlands" { Test-WithOptions $Step "--no-population --time 12 --camera-code $ashlands" "done" }
@@ -455,6 +542,7 @@ function Test-Stress {
     $stressNotes.Clear()
     Add-Temperature "stress" -Now
     $result = "not started"
+    $ran.Add([PSCustomObject]@{ Name = "stress"; Step = "newgame" })
     try {
         $variables = @("--env", "MEITOU_DATA_DIR=$container/Documents/$stressFolder", "--env", "MEITOU_CONTROL_PORT=$gamePort")
         $lines = Invoke-Phone (@("developer", "dvt", "launch", "$app --start newgame") + $variables)
@@ -464,7 +552,6 @@ function Test-Stress {
     }
     finally {
         Close-Game
-        Set-Awake $false
         Add-Temperature "stress" -Now
         Save-Results "stress"
         # Not left running: a game played on from here would be saved in the run's own folder.
@@ -496,18 +583,6 @@ function Get-StressProblem([string] $Result) {
 function Find-DataFolder {
     $answer = (Invoke-Phone @("apps", "query", $app)) -join "`n"
     if ($answer -match '"Container":\s*"([^"]+)"') { $Matches[1] }
-}
-
-# Keeps Windows from going to sleep, which would end the run.
-function Set-Awake([bool] $Awake) {
-    if ($env:OS -ne "Windows_NT") { return }
-
-    if (-not ("PhoneTest.Power" -as [type])) {
-        Add-Type -Namespace PhoneTest -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);'
-    }
-    # ES_CONTINUOUS, with ES_SYSTEM_REQUIRED while it runs.
-    $flags = if ($Awake) { [uint32] 2147483649 } else { [uint32] 2147483648 }
-    [PhoneTest.Power]::SetThreadExecutionState($flags) | Out-Null
 }
 
 # Notes something for the results, with the time.
@@ -604,7 +679,6 @@ function Select-Characters([string[]] $Ids) {
 
 # Sets the run up and plays it; "done", or how it stopped before that.
 function Invoke-Stress {
-    Set-Awake $true
     Start-Forward
     if (-not (Connect-Game)) { return "the game does not answer over the cable" }
 
@@ -804,7 +878,6 @@ function Test-Clock($State) {
 # What happens once a minute: the squad is healed and counted, and every second minute it starts its way again, with new
 # characters for dead ones, and meets enemies.
 function Invoke-Minute($Route, $State, [int] $Minute, [bool] $Large) {
-    Set-Awake $true
     Add-Temperature "stress" -Now
     $all = @(Get-Characters)
     $squad = @(Get-Squad $all)
@@ -973,18 +1046,33 @@ function Copy-CrashReports {
 
 # The lines with memory, battery, temperature and frame numbers of every step, in one file.
 function Export-Numbers {
-    $lines = foreach ($step in $Steps | Where-Object { $_ -ne "leave" }) {
-        $inMenu = $step -like "try*" -or $step -in "menuopen", "paused", "water", "waterturned", "grass", "thickgrass"
-        $started = if ($inMenu) { "menu" } elseif ($step -eq "stress") { "newgame" } elseif ($step -like "bench*") { "benchmark" } else { $step }
-        "== $step"
-        Get-TemperatureLines $step
-        Get-LastRun $step $started | Where-Object { $_ -match "^phone .*(memory|collecting|battery|frames:)" }
+    $lines = foreach ($run in $ran) {
+        "== $($run.Name)"
+        Get-TemperatureLines $run.Name
+        Get-LastRun $run.Name $run.Step | Where-Object { $_ -match "^phone .*(memory|collecting|battery|frames:)" }
     }
     $lines | Set-Content (Join-Path $folder "numbers.txt")
 }
 
+# Runs the steps, with their lines in the summary as they come. Whether all of them could be started: after one that could not, the rest is left out.
+function Invoke-Steps {
+    for ($number = 0; $number -lt $Steps.Count; $number++) {
+        $step = $Steps[$number]
+        try {
+            Invoke-Step $step | ForEach-Object { $summary.Add($_) }
+        }
+        catch {
+            $rest = @($Steps | Select-Object -Skip ($number + 1))
+            $summary.Add("FAIL ${step}: $($_.Exception.Message). Is the phone connected and unlocked?$(if ($rest) { " Left out: $($rest -join ', ')" })")
+            return $false
+        }
+    }
+    $true
+}
+
 New-Item -ItemType Directory -Force $folder, $scratch | Out-Null
 try {
+    Set-Awake $true
     $app = Find-App
 
     $mode = Invoke-Phone @("mounter", "query-developer-mode-status")
@@ -995,19 +1083,22 @@ try {
     $mount = Invoke-Phone @("mounter", "auto-mount")
     Assert-Phone "Mounting Apple's developer image" $mount
 
-    $before = ""
-    $summary = @(foreach ($step in $Steps) {
-        Invoke-Step $step $before
-        $before = $step
-    })
+    $summary = [Collections.Generic.List[string]]::new()
+    $whole = Invoke-Steps
     foreach ($log in "meitou-ios.log", "kenshi-files.log") { Copy-FromPhone $log $log | Out-Null }
-    $summary += Copy-CrashReports
+    $summary.Add((Copy-CrashReports))
     Export-Numbers
 
     $summary | Set-Content (Join-Path $folder "summary.txt")
     $summary | ForEach-Object { Write-Host $_ }
     Write-Host "Everything is in $folder. Look at the pictures before you share them."
+    if (-not $whole) { exit 1 }
+}
+catch {
+    Write-Host $_.Exception.Message
+    exit 1
 }
 finally {
+    Set-Awake $false
     Remove-Item -Recurse -Force $scratch
 }
