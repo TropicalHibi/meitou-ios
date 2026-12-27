@@ -84,9 +84,10 @@ internal sealed unsafe class PhoneAudio : IAudioOutput
     }
 
     /// <summary>
-    /// The speaker or headphones iOS plays on now.
+    /// The kind of speaker or headphones iOS plays on now. Not its name: the log has this line, players attach the log to public reports, and headphones
+    /// are often named after their owner.
     /// </summary>
-    public string DeviceName => string.Join(", ", AVAudioSession.SharedInstance().CurrentRoute.Outputs.Select(output => output.PortName));
+    public string DeviceName => string.Join(", ", AVAudioSession.SharedInstance().CurrentRoute.Outputs.Select(output => output.PortType));
 
     /// <inheritdoc/>
     public IReadOnlyList<string> Devices => [];

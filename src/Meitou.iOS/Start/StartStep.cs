@@ -36,7 +36,12 @@ internal enum StartStep
     Continue,
 
     /// <summary>
-    /// Meitou's own benchmark that needs no save, at the lowest quality; the game ends after it.
+    /// Meitou's own benchmark that needs no save; the game ends after it.
     /// </summary>
     Benchmark,
+
+    /// <summary>
+    /// The main menu with a data folder of its own, as after a first install, and a comparison of its settings with what Restore defaults leaves.
+    /// </summary>
+    Defaults,
 }

@@ -118,7 +118,7 @@ public sealed class ReplicationHub : IDisposable
         var rules = new HubRules(_settings.RulesFile, _replies, _moderation);
         _host = new HubHost(_settings, _replies, Allowlist, _moderation);
         var admins = new HubAdmins(_settings, _replies);
-        _chat = new HubChat(_settings, _moderation);
+        _chat = new HubChat(_settings, _moderation, Stats);
         _chatChannels = new HubChatChannels(_settings, _moderation);
         _chat.Channels = _chatChannels;
         admins.ChatChannels = _chatChannels;
@@ -274,6 +274,17 @@ public sealed class ReplicationHub : IDisposable
         if (_world is null) return HostResult.Busy;
 
         return _chat.Announce(_clients, text) ? HostResult.Ok : HostResult.BadText;
+    }
+
+    /// <summary>
+    /// Sends a private operator message (<paramref name="text"/>) to the seated client(s) matching <paramref name="identity"/> (RCON
+    /// <c>tell</c>/<c>whisper</c>), on the tick thread. Busy before the first frame; bad text for none or too long; no such player when offline.
+    /// </summary>
+    public HostResult Tell(string identity, string text)
+    {
+        if (_world is null) return HostResult.Busy;
+
+        return _chat.Tell(_clients, identity, text);
     }
 
     /// <summary>

@@ -225,6 +225,11 @@ public sealed class HudLayoutConfig
     public const string FeedbackButtonId = "feedback-button";
 
     /// <summary>
+    /// The phone layout's rails (<see cref="MobileInspector"/>, <see cref="MobileHud"/>): only whether they are folded.
+    /// </summary>
+    internal const string PhoneLeftRailId = "phone-left-rail", PhoneRightRailId = "phone-right-rail";
+
+    /// <summary>
     /// Share code prefix (<c>MH1:</c> + deflated JSON base64).
     /// </summary>
     public const string SharePrefix = "MH1:";
@@ -280,6 +285,11 @@ public sealed class HudLayoutConfig
         Docks[dockId] = created;
         return created;
     }
+
+    /// <summary>
+    /// Whether the player collapsed <paramref name="dockId"/>; false without an entry for it, and then none is made.
+    /// </summary>
+    internal bool IsCollapsed(string dockId) => Docks.TryGetValue(dockId, out var placement) && placement.Collapsed;
 
     /// <summary>
     /// Ensures the preset name is non-empty, the dock map is non-null and case-insensitive, and every placement is clamped to valid ranges.

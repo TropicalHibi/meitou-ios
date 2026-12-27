@@ -13,7 +13,7 @@ namespace Meitou.Simulation.Replication.Hub;
 /// is checked (its text, a mute, the rate, a Local message's speaker) and sent at once to the channel's audience, which the hub finds from the sender's
 /// seat, never from what the client says. Nothing is kept: a player sees what was said while they were seated.
 /// </summary>
-sealed class HubChat(HubSettings settings, HubModeration moderation) : IDisposable
+sealed class HubChat(HubSettings settings, HubModeration moderation, HubStats stats) : IDisposable
 {
     #region Messages
 
@@ -73,6 +73,7 @@ sealed class HubChat(HubSettings settings, HubModeration moderation) : IDisposab
             CustomChannelName = custom?.Name ?? "",
         };
         Send(message, audience);
+        stats.CountChat(line);
         string chLabel = custom is not null ? $"Custom({custom.Name})" : channel.ToString();
         Console.WriteLine($"chat      {chLabel} {client.LogName} to {audience.Count}: {line}");
     }
@@ -105,6 +106,24 @@ sealed class HubChat(HubSettings settings, HubModeration moderation) : IDisposab
         Console.WriteLine($"chat      announce ({source}) to {audience.Count}: {line}");
 
         return true;
+    }
+
+    /// <summary>
+    /// What the server's operator tells one player privately (RCON <c>tell</c>/<c>whisper</c>, <see cref="ReplicationHub.Tell"/>):
+    /// <paramref name="text"/> on one line goes only to the seated client(s) matching <paramref name="identity"/> as a server line with the admin and
+    /// announcement flags, and is not published to the dashboard chat transcript.
+    /// </summary>
+    public HostResult Tell(IReadOnlyList<HubClient> clients, string identity, string text)
+    {
+        string line = HubModeration.OneLine(text, HubProtocol.MaxChatChars);
+        if (line.Length == 0 || text.Length > HubProtocol.MaxChatChars) return HostResult.BadText;
+
+        List<HubClient> audience = [.. Seated(clients).Where(c => string.Equals(c.PlayerId, identity, StringComparison.OrdinalIgnoreCase))];
+        if (audience.Count == 0) return HostResult.NoSuchPlayer;
+
+        Write(new ChatLine(ChatChannel.Global, ServerName, "", line) { IsAdmin = true, IsAnnouncement = true }, audience);
+        Console.WriteLine($"chat      tell to {string.Join(", ", audience.Select(c => c.LogName))}: {line}");
+        return HostResult.Ok;
     }
 
     /// <summary>

@@ -1,0 +1,17 @@
+<Project>
+  <!-- Asks iOS for the higher memory limit, which the game needs. The sideloading tools read an app's requests only from the code signature in
+       its executable, so the executable gets one without a certificate ("ad hoc"). The tool replaces it with its own
+       (docs/ios-port.md "The memory limit"). -->
+  <PropertyGroup>
+    <MemoryRequest>$(MSBuildThisFileDirectory)MemoryRequest.entitlements</MemoryRequest>
+  </PropertyGroup>
+  <!-- On a copy outside the app: beside its Info.plist, codesign would sign the whole app, its frameworks and resources included. -->
+  <Target Name="RequestMemory" AfterTargets="CoreCodesign" Condition="'$(EnableCodeSigning)' == 'false'">
+    <PropertyGroup>
+      <_RequestingExecutable>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)memory-request/$(AssemblyName)</_RequestingExecutable>
+    </PropertyGroup>
+    <Copy SourceFiles="$(AppBundleDir)/$(AssemblyName)" DestinationFiles="$(_RequestingExecutable)" />
+    <Exec Command="codesign --force --sign - --identifier &quot;$(ApplicationId)&quot; --entitlements &quot;$(MemoryRequest)&quot; &quot;$(_RequestingExecutable)&quot;" />
+    <Copy SourceFiles="$(_RequestingExecutable)" DestinationFiles="$(AppBundleDir)/$(AssemblyName)" />
+  </Target>
+</Project>

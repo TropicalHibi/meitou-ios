@@ -12,9 +12,9 @@ namespace Meitou.Game.Ui.Hud;
 /// The left half of the phone layout (<see cref="MobileHud"/>): instead of the <see cref="InspectorDock"/>, a rail at the left, and beside it at the
 /// bottom a small card with the lead character's name, health word and State/Goal/Encumbrance rows. On top the rail has the keys Esc, Shift, Save, Alt,
 /// Ctrl and X (<see cref="MobileKeys"/>), down while a finger is on them, then buttons that open the inspector's parts larger, one at a time: Body (the
-/// medical column) and Stats (the stat rows with the Stats &amp; Vitals drawer's content). A focused building shows the regular inspector's panel,
-/// its content larger. A panel closes with its cross, its rail button again, or Esc. After KenshiDroid's fork of Meitou by udarmolota (GPL-3.0,
-/// https://github.com/udarmolota/MeitouClient).
+/// medical column) and Stats (the stat rows with the Stats &amp; Vitals drawer's content), and an arrow that folds the rail
+/// (<see cref="MobileHud.DrawFold"/>). A focused building shows the regular inspector's panel, its content larger. A panel closes with its cross, its
+/// rail button again, or Esc. After KenshiDroid's fork of Meitou by udarmolota (GPL-3.0, https://github.com/udarmolota/MeitouClient).
 /// </summary>
 internal sealed class MobileInspector(MobileKeys keys)
 {
@@ -62,6 +62,11 @@ internal sealed class MobileInspector(MobileKeys keys)
     const float BuildingContent = 0.88f * 1.275f;
 
     /// <summary>
+    /// The buttons on the rail, its arrow with them, and on build mode's rail, which cannot be folded.
+    /// </summary>
+    const int RailButtons = 9, BuildRailButtons = 7;
+
+    /// <summary>
     /// The panels the left rail opens.
     /// </summary>
     enum Panel
@@ -102,6 +107,11 @@ internal sealed class MobileInspector(MobileKeys keys)
     /// </summary>
     public bool PanelOpen => _open != Panel.None;
 
+    /// <summary>
+    /// Whether the rail is folded to its tab.
+    /// </summary>
+    public bool Folded { get; set; }
+
     #endregion
 
     #region Entry Points
@@ -133,8 +143,8 @@ internal sealed class MobileInspector(MobileKeys keys)
         float s = baseScale * MobileHud.Enlarge;
         canvas.Scale = s;
 
-        var (railR, buttonH) = RailLayout(player, 8, s);
-        if (drawRail) DrawRail(canvas, player, railR, buttonH, s, player.Lead() is not null);
+        var (railR, buttonH) = RailLayout(player, RailButtons, s);
+        if (drawRail) DrawRailOrTab(canvas, player, railR, buttonH, s);
         if (lead is not null) DrawCard(canvas, player, lead, railR, s, katanaDecor);
 
         canvas.Scale = prevScale;
@@ -163,7 +173,7 @@ internal sealed class MobileInspector(MobileKeys keys)
         float prevScale = canvas.Scale;
         float s = baseScale * MobileHud.Enlarge;
         canvas.Scale = s;
-        var railR = RailLayout(player, 8, s).Rail;
+        var railR = RailLayout(player, RailButtons, s).Rail;
         DrawOpenPanel(canvas, player, inspector, lead, railR, s, cleanBars, colourBars, statHairlines, effectiveStats, modSections);
         canvas.Scale = prevScale;
     }
@@ -190,13 +200,24 @@ internal sealed class MobileInspector(MobileKeys keys)
         float s = baseScale * MobileHud.Enlarge;
         canvas.Scale = s;
 
-        var (railR, buttonH) = RailLayout(player, 7, s);
+        var (railR, buttonH) = RailLayout(player, BuildRailButtons, s);
         float step = buttonH + MobileHud.RailGap * s;
         var r = DrawKeys(canvas, player, DrawRailPlate(canvas, railR, buttonH, s), step);
         DrawTurnKey(canvas, player, 5, r, right: false, s);
         DrawTurnKey(canvas, player, 6, r with { Y = r.Y + step }, right: true, s);
 
         canvas.Scale = prevScale;
+    }
+
+    /// <summary>
+    /// Draws the rail, or only its tab while it is folded, and the arrow that changes between the two. A folded rail has no open panel.
+    /// </summary>
+    void DrawRailOrTab(KitCanvas canvas, PlayerInterface player, UiRect railR, float buttonH, float s)
+    {
+        if (!Folded) DrawRail(canvas, player, railR, buttonH, s, player.Lead() is not null);
+
+        Folded = MobileHud.DrawFold(canvas, railR, buttonH, left: true, Folded, s);
+        if (Folded) _open = Panel.None;
     }
 
     /// <summary>

@@ -1,0 +1,83 @@
+name: iPhone benchmark result
+description: How fast Meitou's benchmark ran on your iPhone.
+title: "Benchmark: "
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        The app's Share result button fills in the first part. Your report is public: leave out personal details. The results feed the table of
+        [tested iPhones](https://github.com/TropicalHibi/meitou-ios/blob/ios-port/docs/ios-known-problems.md#tested-on).
+  - type: input
+    id: phone
+    attributes:
+      label: iPhone
+      description: The model, such as iPhone 18 Pro. The app gives Apple's short name for it, such as iPhone18,1, which is fine too.
+    validations:
+      required: true
+  - type: input
+    id: ios
+    attributes:
+      label: iOS version
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+    validations:
+      required: true
+  - type: input
+    id: preset
+    attributes:
+      label: Graphics preset
+      description: Potato, Low or Medium.
+    validations:
+      required: true
+  - type: input
+    id: ending
+    attributes:
+      label: How it ended
+      description: Finished, or the app closed during the benchmark.
+    validations:
+      required: true
+  - type: input
+    id: fps
+    attributes:
+      label: Average frames a second
+      description: Empty when the benchmark did not finish.
+  - type: input
+    id: stop
+    attributes:
+      label: Longest stop
+      description: Empty when the benchmark did not finish.
+  - type: input
+    id: memory
+    attributes:
+      label: Highest memory use
+  - type: input
+    id: heat
+    attributes:
+      label: Heat level
+      description: "iOS's own levels: Nominal, Fair, Serious, Critical. An app can't read the temperature in degrees."
+  - type: checkboxes
+    id: before
+    attributes:
+      label: Before the run
+      options:
+        - label: The phone was cool
+        - label: It was unplugged
+        - label: Low Power Mode was off
+  - type: dropdown
+    id: modded
+    attributes:
+      label: Mods
+      options:
+        - "No mods"
+        - "With mods"
+    validations:
+      required: true
+  - type: textarea
+    id: worked
+    attributes:
+      label: What else worked, or didn't
+      description: If you have played on this iPhone, for example a new game, saving and loading.

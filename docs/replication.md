@@ -1049,7 +1049,7 @@ as it stands, with no creation (a binding from an earlier session still wins);
 replying with the `Welcome`. A client not seated within `JoinTimeout` (15 s outside recovery) of its proof is rejected. With `HubSettings.MaxPlayers` above 0 (`--max-players`, the Host window's *Max players*, at most `MostPlayers` 200), a client other than the host's is rejected
 ("the server is full") when that many other players (members seated, waiting for recovery or with a seat requested) are already in, its own identity left out: a reconnect
 takes its seat back while its dropped connection still holds it, and two new players in one pump cannot both take the last place. The replica shows the refusal and does not
-retry. `MaxClients` (256) caps the connections before any hello. `HubSettings.Mode` (`--player-mode`) puts the roster in a mode before the first join while the host holds
+retry. `MaxClients` (0: no limit) caps the connections before any hello when above 0. `HubSettings.Mode` (`--player-mode`) puts the roster in a mode before the first join while the host holds
 the only seat. A new world (a load, a new game) keeps every connection and sends each client back to joining with its join timeout restarted (`HubClient.JoiningSince`; the
 timeout counts from the proof otherwise, which for a long-lived client has long passed): the identity finds the faction it is bound to in the loaded save's `meitou-factions` sidecar (the
 bound faction as it stands, its active squad's leader selected: `SquadManagement.SelectLeader`; in a faction with other members, a squad holding a living character of the
@@ -1169,7 +1169,7 @@ acknowledging for `DisconnectTimeout` (10 s) is disconnected before its queue re
 acknowledged message or datagram left the queue while bytes are held, `BytesSent` the acknowledged bytes. UDP has no flow control to slow the peer, so a connection whose received messages wait over `MaxInboundBytes` (16 MiB) or that gets one over 8 MiB
 closes. `ByteBudget` is also the count of `MessageQueue` (the TCP and loopback queues).
 
-**Lifecycle.** A request carries the key `Meitou.Replication` (another program is refused) and is refused over `MaxConnections` (256). `UdpConnection.ConnectAsync` tries for `ConnectTimeout` (5 s) and throws
+**Lifecycle.** A request carries the key `Meitou.Replication` (another program is refused) and is refused over `MaxConnections` when above 0 (default 0: no limit). `UdpConnection.ConnectAsync` tries for `ConnectTimeout` (5 s) and throws
 `TimeoutException` (no answer), `IOException` (refused) or `SocketException` (unknown name); `Transports.IsConnectFailure` names these. The library pings every `PingInterval` (1 s) and drops a peer silent for
 `DisconnectTimeout` (10 s): `CloseReason` "timed out" (the hub's own `IdleTimeout`, 60 s, counts messages, and the replica's keep-alive every 5 s feeds it). `Close(reason)` stops sends, waits up to `CloseGrace` (2 s)
 for what is queued to be acknowledged (a `Reject` reaches its client), then disconnects with the reason (64 characters at most), which the other end's `CloseReason` is. `IConnection.ClosedByPeer` says the other end
@@ -1393,7 +1393,7 @@ Code: `src/Meitou.Game/Host/Replica/` (`SeatEcho`, `ReplicaTimeline`, `ReplicaSe
   prediction the server refused is corrected there) or after `clamp(3 x round trip + 4 x send interval + 0.5, 0.75, 5)` seconds (scaling with `_timeline.Interval` so slow ticks and sends do not prematurely revert clicks). Relative and toggle commands (`ActiveSquadCommand` with `-1`, toggle `SelectCommand` and `OrdersCommand`, and `RunSpeedCommand`) are resolved to their concrete target against the current echoed snapshot when queued so replaying them over a snapshot that already includes them stays idempotent until they settle. A character selected or inspected ahead of the server has none of the details the server sends
   such a character (`Hud`, `ItemGrid`, `Skills`...) until its snapshot comes, so the echo gives its copy the ones it last came with (`SeatDetailMemory`: all own characters and up to 256 recently inspected non-own NPCs/other-clan characters, keeping the `OverlayUnits.Details` members but the world-drawn `Path`, `PathExact` and `RangedLine`,
   the grid for own characters, closed/hidden slots, shackle/kit/ko/kidnap/activity lines), and the
-  panels show those (as they were when it was last selected or inspected) until the server's come, instead of drawing blank. `ReplicaSession.FastTrackUi` also promotes arrived character UI/selection/inspection/detail state (`Hud`, `HealthParts`, `Skills`, `Bounties`, `Status`, `ItemGrid`, `Orders`, `Jobs`, `Selected`, `Inspected`, ...) and world UI/inspector state (`InspectedBuilding`, `Machines`, `Trade`, `Research`, `Crafts`, `PlayerSquads`, `Outposts`, `MapPins`, `Viewer`, ...) directly from `_connection.Latest` past `ReplicaTimeline` while keeping 3D world positions, poses, and animations smoothly interpolated. `ISessionView`'s `ServerSnapshot` (`ClientSession`, the newest frame without the echo) is what
+  panels show those (as they were when it was last selected or inspected) until the server's come, instead of drawing blank. `ReplicaSession.FastTrackUi` also promotes arrived character UI/selection/inspection/detail state (`Hud`, `HealthParts`, `Skills`, `Bounties`, `Status`, `ItemGrid`, `Orders`, `Jobs`, `Selected`, `Inspected`, ...) and world UI/inspector state (`InspectedBuilding`, `Machines`, `Trade`, `Conversation`, `CharacterTrade`, `DialogueRequest`, `Research`, `Crafts`, `PlayerSquads`, `Outposts`, `MapPins`, `Viewer`, ...) directly from `_connection.Latest` past `ReplicaTimeline` while keeping 3D world positions, poses, and animations smoothly interpolated. `ISessionView`'s `ServerSnapshot` (`ClientSession`, the newest frame without the echo) is what
   `seats` and the `latency` command judge the server by.
 - **Held item, inventory and trade echo** (`InventoryEcho`, `InventoryGridHelper`): drag lifts/placements/swaps/stack combines/returns/drops/gives,
   right-click quick moves and auto-equip (weapons, armour, crossbows, bags, prosthetics), machine input/output/craft-output/storage transfers,
@@ -1416,6 +1416,11 @@ Code: `src/Meitou.Game/Host/Replica/` (`SeatEcho`, `ReplicaTimeline`, `ReplicaSe
   `SetTownTradeVisibility`, `SetTownAllyBuildAccess`), and map pins (`AddMapPinCommand` with a guarded synthetic negative id, `RemoveMapPinCommand`, `UpdateMapPinCommand`)
   apply as absolute overrides on the next frame, preserving live server progress on active front research and crafting entries. Fast-tracked UI
   overrides settle against the newest tick; 3D building overrides settle against the interpolated shown tick.
+- **Dialogue and trade interaction echo** (`InteractionEcho`): unqueued `TalkOrder` and `OpenTrade` commands already within conservative talk
+  range (`DialogueSystem.TalkReach`, doubled when stopped, without target radius) open the dialogue or trade window on the next frame (using
+  cached trader grid dimensions from `SeatDetailMemory` when visited before, and leaving stock/lines empty until the server's fast-tracked
+  `ConversationView` or `TradeView` arrives, yielding immediately on arrival or settling after ping tick + 3 / timeout); out-of-range `TalkOrder`
+  and `OpenTrade` preview the approach path via `MovePrediction`. `EndConversation` and `CloseCharacterTrade` close their windows immediately.
 - **Orders** keep the immediate sound and marker. On loaded meshes `MovePrediction` shares a four millisecond search budget across an immediate move
   or formation. The client previews the path immediately and interpolates positions between server samples. Server displacement, acknowledgement, timeout,
   a replacement order, stop or world change ends the preview. The server snapshot stays untouched.
@@ -1635,6 +1640,7 @@ Whatever the rules, the characters of players who are not there leave the world 
   door damage, machine work, farm growth and power consumption pause even with another player nearby. Natural deposits outside a player town remain
   mineable when the last miner's faction goes offline.
 - `noOfflineRaids` independently prevents hostile campaigns from targeting offline factions. Active raids retreat on their next manager update.
+- `noOfflineBreakIns` (`--no-offline-break-ins [on|off]`, default on) stops NPCs from bashing doors, gates or walls, or picking or cutting locks, to enter an offline faction's buildings or outposts. It also stops goal `270` from targeting an offline outpost's fortifications. Players are not blocked by this rule; `freezeOffline` still blocks both.
 - `localRaidSpawns` (default Clans only, overridable in both modes) places hostile raids just outside the targeted player outpost when the countdown ends.
   Upcoming Events names the target outpost. Scheduled delays stand.
   Territorial rolls and immediate requests count down the straight-line trip from home at the campaign leader's unloaded speed.
@@ -1690,6 +1696,9 @@ Whatever the rules, the characters of players who are not there leave the world 
 - `barRecruitRespawn` (`--bar-recruit-respawn <hours>`, 0-2400, default 24, 0 = never) replenishes depleted non-unique bar recruit squads in living
   non-player towns that many game hours after first found short ([bar recruit respawn](simulation.md#bar-recruit-respawn-meitou-only)); server only,
   not in `WorldRules`.
+- `barRecruitDespawn` (`--bar-recruit-despawn <hours>`, 0-2400, default 48, 0 = never) despawns unhired non-unique bar recruits in living
+  non-player towns after that many game hours to free their slot ([bar recruit respawn](simulation.md#bar-recruit-respawn-meitou-only)); server only,
+  not in `WorldRules`.
 - `npcRedress` (`--npc-redress <hours>`, 0-2400, default 24, 0 = never) gives an NPC whose worn gear a player took new gear that many game hours
   later ([NPC redress](simulation.md#npc-redress-meitou-only)); server only, not in `WorldRules`.
 - `bossRegear` (`--boss-regear <hours>`, 0-2400, default 72, 0 = never) re-gears emptied slots of a looted or partially looted unique boss that many
@@ -1715,7 +1724,7 @@ Whatever the rules, the characters of players who are not there leave the world 
   units) beyond any road's half-width (`WorldRules.NoRoadBuilding`, protocol 89); interior placements and non-obstacle camp items stay allowed. When
   active, build mode draws nearby roads and their no-build boundary strips alongside `TownRangeRing`, and the world map's Roads layer shades the
   clearance corridors.
-- `maxHousesPerTown` (`--max-houses-per-town <n>`, 0-1000, default 0 = no cap) is the most houses one human faction may own or rent in one
+- `maxHousesPerTown` (`--max-houses-per-town <n>`, 0-1000, default 1, 0 = no cap) is the most houses one human faction may own or rent in one
   town ([house cap](simulation.md#house-cap)); server only, not in `WorldRules`: a refused purchase posts why.
 - `charactersPerPlayer` (`--characters-per-player <n>`, 1-2048, default 10) is the character cap each human player adds to their faction in
   Clans mode (`ServerScaling.CharactersPerPlayer`, `WorldRules.CharactersPerPlayer`, protocol 55; also on the Host game page).
@@ -1782,9 +1791,9 @@ default). The keys older builds kept directly under `multiplayer` (`freezeOfflin
 `interactionTime`, `motd`) are moved there the first time the window opens (`ServerRules.AdoptOlderSettings`).
 
 - **Both modes**: [`spawnTowns`](dedicated-server.md#server-config), `motd`, `noCameraLeash` ("Free camera"), `interactionTime`, `vendorRespawn`, `dailyRestock`,
-  `bossRespawn`, `bossLeash`, `bossGuards`, `bossGuardRespawn`, `nestRespawn`, `lootRespawn`, `uniqueRespawn`, `barRecruitRespawn`, `npcRedress`, `blueprintRecovery`, `noTakeovers`, `npcRelationsChange`, `noBossAssassination`, `noRoadBuilding`, `releaseNormalSpeed`, `noVoice`, `voiceRadius`,
+  `bossRespawn`, `bossLeash`, `bossGuards`, `bossGuardRespawn`, `nestRespawn`, `lootRespawn`, `uniqueRespawn`, `barRecruitRespawn`, `barRecruitDespawn`, `npcRedress`, `blueprintRecovery`, `noTakeovers`, `npcRelationsChange`, `noBossAssassination`, `noRoadBuilding`, `releaseNormalSpeed`, `noVoice`, `voiceRadius`,
   `noMeitouChatHighlight`, `noFeedbackSaves`, `localRaidSpawns`.
-- **Clans only** (they act between factions of different players, of which co-op has one): `freezeOffline`, `noOfflineRaids`, `raidScaling`, `noOfflineWar`, `offlineCagesOpen`,
+- **Clans only** (they act between factions of different players, of which co-op has one): `freezeOffline`, `noOfflineRaids`, `noOfflineBreakIns`, `raidScaling`, `noOfflineWar`, `offlineCagesOpen`,
   `mutualWar`, `pvpZone`, `noSparring`, `sparringXp`, `warOpenReinforcements`, `maxCoalitionFactions`, `bossLootClaimSeconds`, `perPlayerVendorCats`, `noLandlords`,
   `reclaimNotice`, `maxHousesPerTown`, `noPlayerShops`, `localHiddenSlots`, `sharedHiddenSlots`, `chatLocalRadius`, `learnInPlace`. While the Host page's mode is
   Co-op these are greyed, read "Clans only", keep their values and are not passed to the server. With a clans game's save selected (its clans
@@ -1812,6 +1821,8 @@ default). The keys older builds kept directly under `multiplayer` (`freezeOfflin
   spaces and the ends trimmed (`HubModeration.OneLine`) is `BadText`; a muted identity (`HubModeration.IsMuted`) `Muted`; Local without a speaker `NoSpeaker`;
   the rate `TooFast`: per identity `HubSettings.ChatBurst` (5) messages at once, one back each `ChatRefill` (2 s), kept by identity so a reconnect does not
   refill it. A refused message spends no rate.
+- **Count.** Each delivered line adds one to `HubStats.ChatLines` and its Unicode code points to `ChatCharacters` (the dashboard's Server load
+  and the `hub` log line, [dedicated server](dedicated-server.md#web-administration)); a refused line and the server's own lines add nothing.
 - **Audience**: the seated clients (`ClientPhase.Active`), the sender among them on every channel. Global: all. Faction: those whose seat plays the sender's
   faction (`PlayerFaction.Index`, at send time). Coalition: seated clients whose faction is in the sender's active coalition (refused with `NoCoalition` if not in one). Local: the speaker is the first character of the sender's `PlayerSeat.Selection` that lives
   (`CharacterTable.IsAlive` and not `MedicalState.Dead`) and is of the seat's faction; each client whose seat's faction has a living player character within `HubSettings.ChatLocalRadius`

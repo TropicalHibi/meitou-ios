@@ -655,6 +655,8 @@ internal sealed class HudComposer : IDisposable
         bool blockedBefore = _input.BlockedByWindow;
         if (player.MobileHud)
         {
+            TakeFolds(layout);
+
             // The right side's panel reaches over the building panel, and both panels over the portraits: a finger on a panel is the panel's.
             if (Contains(_mobile.PanelBounds, _input.Pointer)) _input.BlockedByWindow = true;
             _mobileLeft.Draw(_canvas, player, _inspector, inspector, baseScale, cleanBars, colourBars, katana, statHairlines, effectiveStats,
@@ -695,6 +697,8 @@ internal sealed class HudComposer : IDisposable
                 if (rightWasOpen) _mobile.ClosePanel();
                 else _mobileLeft.ClosePanel();
             }
+
+            KeepFolds(layout);
         }
         else
         {
@@ -728,6 +732,31 @@ internal sealed class HudComposer : IDisposable
         }
 
         _input.BlockedByWindow = prevBlocked;
+    }
+
+    /// <summary>
+    /// Folds the phone layout's rails as the player left them.
+    /// </summary>
+    void TakeFolds(HudLayoutConfig layout)
+    {
+        _mobileLeft.Folded = layout.IsCollapsed(HudLayoutConfig.PhoneLeftRailId);
+        _mobile.Folded = layout.IsCollapsed(HudLayoutConfig.PhoneRightRailId);
+    }
+
+    /// <summary>
+    /// Remembers a rail that was folded or opened in this frame. Saved at once: iOS may end the app without another chance.
+    /// </summary>
+    void KeepFolds(HudLayoutConfig layout)
+    {
+        bool left = _mobileLeft.Folded, right = _mobile.Folded;
+        if (left == layout.IsCollapsed(HudLayoutConfig.PhoneLeftRailId) && right == layout.IsCollapsed(HudLayoutConfig.PhoneRightRailId)) return;
+
+        layout.GetOrCreate(HudLayoutConfig.PhoneLeftRailId).Collapsed = left;
+        layout.GetOrCreate(HudLayoutConfig.PhoneRightRailId).Collapsed = right;
+        if (Config is not { } config) return;
+
+        config.HudLayout ??= layout.Clone();
+        config.Save();
     }
 
     /// <summary>
@@ -867,8 +896,7 @@ internal sealed class HudComposer : IDisposable
     /// </summary>
     internal InterfaceNeeds PlayNeeds(PlayerInterface player, InterfaceNeeds needs)
     {
-        bool both = player.ContextMenuWindow.OpenMenu is not null || player.FaithfulScreens.OpenScreens.Any(screen => screen != "build")
-            || player.Exchange.ActiveExchange is not null;
+        bool both = player.ContextMenuWindow.OpenMenu is not null || player.WindowOpen;
         return needs with
         {
             LeftTaken = both || PanelsShown && _mobileLeft.PanelOpen,

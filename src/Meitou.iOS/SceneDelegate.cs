@@ -1,5 +1,6 @@
 using Meitou.Game.Host;
 using Meitou.Ios.Audio;
+using Meitou.Ios.Bench;
 using Meitou.Ios.Checks;
 using Meitou.Ios.Display;
 using Meitou.Ios.Files;
@@ -57,8 +58,10 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
 
         _files = new FilesPanel(_view.Input);
         _files.Place(_touch.View!);
+        BenchmarkPanel benchmark = new();
+        benchmark.Place(_touch.View!);
 
-        _launcher = Start(_view, _files);
+        _launcher = Start(_view, _files, benchmark);
         _launcher.GameStarted = _touch.ShowControls;
         _launcher.GameEnded = _touch.HideControls;
     }
@@ -108,7 +111,7 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
     /// Gives the game the phone's parts, then starts the test screen, when there is Metal, and the checks. What the launch asks for follows when they are
     /// over (<see cref="GameLauncher"/>).
     /// </summary>
-    private static GameLauncher Start(GameView view, FilesPanel files)
+    private static GameLauncher Start(GameView view, FilesPanel files, BenchmarkPanel benchmark)
     {
         // Before any thread: the packages are pointed at the libraries once, and the game reads some variables when a class is first used.
         NativeLibraries.Use();
@@ -117,7 +120,8 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
 
         TestScreen? screen = view.Screen is { } display ? NewTestScreen(display) : null;
         GameThread? thread = screen is null ? null : new GameThread(screen);
-        GameLauncher launcher = new(view, files, thread, options);
+        BenchmarkScreen bench = new(benchmark, files, changed: options.Game.Count > 0 || options.Variables.Count > 0);
+        GameLauncher launcher = new(view, files, bench, thread, options);
 
         thread?.Start(
             error => view.BeginInvokeOnMainThread(() => launcher.Failed(error)),
@@ -141,6 +145,10 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
             Folders = new PhoneFolders(),
             OpenAudio = PhoneAudio.TryOpen,
             OpenDisplay = (_, _, _) => display,
+            OpenPage = WebPage.Open,
+            FeedbackPage = ProblemReport.Page,
+            FirstSettings = FirstSettings.Change,
+            SettingsReady = DefaultsTest.Take,
         });
 
         return new TestScreen(display);

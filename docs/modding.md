@@ -608,7 +608,7 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   into the characters' colour program (`CharacterShaders.FragmentBody`, `CharacterSurfaceHooks`), with no Harmony patch on the shader text or
   the draw code. The file defines `void hookSurface(inout vec3 albedo, inout float gloss, inout float metal, inout float alpha, vec2 uv, vec4
   meshColour, vec3 bind)`: the part's surface once its material, the blood and the wounds are laid and before it is lit (`albedo`, `gloss`,
-  `metal`), `uv` the mesh's, `meshColour` the mesh's own vertex colour as the file holds it (`vMeshColour`, in every view, which the colour
+  `metal`; on a body a gloss above 0.5 is then softened towards 0.5 as the original does, dry too, an item keeps it), `uv` the mesh's, `meshColour` the mesh's own vertex colour as the file holds it (`vMeshColour`, in every view, which the colour
   program's `vColour` is not), `bind` the vertex as modelled. It runs only on the parts the mod marks:
   `context.CharacterSurface` (`CharacterSurface`, null without an installed hook) has `Mark(Func<CharacterSurfaceAsk, bool> applies,
   bool overlay = false)`, asked when a part's material is made (a look built or rebuilt; `CharacterSurfaceAsk`: the look, the part and its mesh's
@@ -1093,6 +1093,13 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   `world.Player.Money`). Filters run in system order, each seeing the earlier answer, on any thread (the think searches too): quick, thread-safe,
   a pure read. A throw keeps the answer; the filter is still asked for the rest of that tick, not from the next, and the fault enters the state
   hash. Without a filter nothing is asked. Engine API.
+- **Bed rest:** a registered system implementing `IBedRestFilter` (`Meitou.Simulation.Locks`) is asked `Keeps(World, in BedRestAsk)` whether a
+  player's animal lying in a bed stays there: the tick, the animal, its bed fixture id and `Keeps`, the game's verdict (still wounded, #3844).
+  Asked only where the animal would get up by itself (the Fixes setting "Animals get out of bed to fight" on, no order in its queue, nobody
+  attacking it): an order or an attack gets it up whatever a filter says, and an animal the game holds anyway (the setting off, an NPC's) is not
+  asked. So a mod keeps a tired animal lying until it has rested and then gets it up with an order. Asked by the planners (`Repertoire.CanLeaveBed`),
+  on any thread: quick, thread-safe, a pure read. Filters run in system order, each seeing the earlier answer; a throw keeps the answer, the filter
+  is still asked for the rest of that tick, not from the next, and the fault enters the state hash. Without a filter nothing is asked. Engine API.
 - **Sleep clock:** `CharacterCold.BedUsedHours` is the game hours of the last update of a bed the character lay in (status `+0xc0`, stamped by
   `Task_UseBed`'s update, which row 98's desire reads; **Observed** as the original's last-slept time): hours since it slept are
   `world.GameHours - BedUsedHours`. Derived, not saved (0 after a load until it sleeps).
@@ -1647,7 +1654,8 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   next frame. A root of `UiSlots.Overlay` picks its layer with
   `Layer` (`UiOverlayLayer`): `Hud` (default: over the HUD, under the windows), `Back` (under the HUD and windows, over the name tags,
   floaters and speech; the original's `Back` layer) or `Popup` (over the windows, under the right-click menu and tooltips); input follows the
-  drawing order. `UiFrameContext.Measure(text, font, scale)` (also `UiScreenContext.Frame`) answers a caption's size in pixels as the painter
+  drawing order. The native Meitou HUD draws every layer over its docks and under its windows (a `Popup` stays over a mod's own screen), so there an open window takes the press and Esc
+  closes it before a mod sees the key; in the Faithful style Esc reaches mods first only while a `Popup` overlay is arranged. `UiFrameContext.Measure(text, font, scale)` (also `UiScreenContext.Frame`) answers a caption's size in pixels as the painter
   draws it at that `TextScale` (widest line, lines' height), zero on a host without a painter. Engine API, not in the original. **Observed**
   only by building; not seen in a running game.
 - **Fallback fonts:** `registration.AddFallbackFont(path)` (`UiRegistration`, in `IUiExtension.Register`) adds a TrueType or OpenType font
@@ -2090,15 +2098,15 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   (a key taken from another action, the game's or a mod's, leaves it, with the same notice; Delete or Backspace unbinds). At start the game's
   bindings are laid first (the player's saved ones included), then each mod action's saved keys, in load order, then the `defaults` (keys
   `Key.G`, buttons `MouseButton.Button4`) of the actions with nothing saved, in load order; a key another action of the general key map
-  holds by then is left out with a log line, so neither a default nor a returning mod takes a key the player chose (a key only build mode's
-  map holds is no conflict, as on the Controls page: [build map](game/ui-input.md#4-action-table)). Escape, F6, Alt, Ctrl and Shift as
+  holds by then is left out with a log line unless the player explicitly shared it. Defaults and returning mods do not take a chosen key
+  (build mode's map is not a conflict: [build map](game/ui-input.md#4-action-table)). Escape, F6, Alt, Ctrl and Shift as
   defaults refuse the mod; Insert (the console on the Vulkan host), Delete and Backspace (the page's unbind keys) are left out with a log
   line, and the page refuses them for a mod's action as reserved. Restore defaults lays every action's defaults again, logging those left
-  out. The player's
-  changes are kept in `meitou.user.json` beside the game's (`modBindings`: mod id, `name`, keys as in `bindings`; an empty value unbinds): an
-  action whose keys were not set on the page since the start keeps the entry it had then (none stays none, even when a saved key was left
-  out); one set there (rebound, unbound, or its key taken for another action) is written as its keys, or dropped when they are the mod's
-  defaults in any order; Restore defaults drops them; a running mod's entries for actions it no longer has are dropped while it still has a
+  out. The player's changes are kept in `meitou.user.json` beside the game's (`modBindings`: mod id, `name`, keys as in `bindings`; a `!`
+  prefix marks a deliberately shared key, an empty value unbinds): an action whose keys were not set on the page since the start keeps its
+  entry (none stays none, even when a saved key was left out); one set there (rebound, unbound, or its key taken for another action) is
+  written as its keys, or dropped when they are the mod's defaults in any order without explicit sharing. Restore defaults drops them;
+  a running mod's entries for actions it no longer has are dropped while it still has a
   key action (a mod updated to have none keeps them); a mod not running keeps its entries; and `modBindings` is not written while it is empty.
   A key a mod's action took from a game action stays off that game action after the mod is removed, as the game's own saved bindings say. A
   press reaches it only when the game view gets the key: not while a text field, the console, the settings, the inspector or the interior
@@ -3097,7 +3105,8 @@ type 1000 (VARIABLE) refuse a mod as taken by `BFrizz_Extra_Extensions` ([dialog
   row's work) and readying (`IOrderOwner.LoadDetail`, `Restored`). Without `queued` it replaces the queue. Serial phases only (it throws in a
   parallel one); between ticks the start is written into the state the next tick computes from, as the paused step's commands are. It answers the check of the order's start when it is the only order queued and the character takes orders now: `Run`,
   `Blocked` (with the text the player's order would show) or `Gone` (it left the queue); else `Run` (queued). `Gone` too for an actor not in the
-  world or a row no system owns (nothing queued). An NPC's front starts only while its chooser runs (it has a squad and is not carried, out
+  world or a row no system owns (nothing queued). On a server a `queued` order for a character that has 100 orders answers `Blocked` and is not
+  queued. An NPC's front starts only while its chooser runs (it has a squad and is not carried, out
   cold or dead), else it waits queued; its start ends a goal holding the character (`ModGoalEnd.Order`), and the chooser takes the character
   back once the queue is empty. `CanOrder` asks the same without giving. Engine jobs given as orders (engine API): `TaskType.FindWeapon` (8, no
   target) runs the original's `AI::findWeapon` from the character (`CarrySystem.FindWeapon`) and picks up the ground weapon it finds (row 3,

@@ -17,6 +17,7 @@ that Core, Data, Simulation and the game's assembly work, without game files (`C
   which is used for nothing else, or by hand for any branch. The push reaches it through a webhook in the repo's settings, for push events only; a fork has
   its own settings, so its pushes and pull requests start nothing. A build is stopped after 20 minutes. Change the two together.
 - A sideloading tool signs the `.ipa`, the frameworks in `Frameworks` included. No certificate or profile belongs in the repo or in the workflow.
+  The build only gives the executable a signature without a certificate, which carries [the request for more memory](#the-memory-limit).
 - **Observed**: [iloader](https://github.com/nab138/iloader) installs it. When its sign-in failed with error -29004, "Reset Anisette State" and the
   anisette server "SideStore (.io)" in its settings helped.
 - `.github/workflows/pr-tests.yml` runs the desktop's quick tests on every pull request, on Linux. It repeats the `quick` job of upstream's `tests.yml`:
@@ -38,6 +39,9 @@ settings and calling the entry point come from [KenshiDroid](https://github.com/
 - That type answers commands sent from a dedicated server's admin page. Only `HeadlessGameLoop` (`--no-gpu`) starts the page, and only with `--server`,
   an admin port and a password, so singleplayer does not reach it. `JitWarmup` lists every type of the game, but goes on without those that do not load.
 - The app carries Meitou's `LICENSE`, `LICENSE-EXCEPTION.md` and `THIRD_PARTY_NOTICES.md`, as the desktop's packages do; `check-ipa.sh` looks for them.
+- The icon is two plain files, `AppIcon/AppIcon60x60@2x.png` and `@3x.png`, named in `Info.plist` ([Apple](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleicons/cfbundleprimaryicon)):
+  no asset catalog has to be compiled. They are `assets/branding/meitou-icon-2048.png` at 86% of the width on the colour (14, 13, 16), since iOS wants no
+  transparency. `check-ipa.sh` fails without them.
 - `UseAppHost=false` on the reference keeps the game's desktop launcher file out of the published app.
 - The game's `Assets` and `locale` folders go beside the executable, where the game reads them. The iOS SDK copies only file types it knows and leaves
   the rest out with a warning, so `GameFiles.targets` marks both folders as resources (`PublishFolderType`). **Verified** with `run.sh files` of
@@ -60,15 +64,19 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
 | Main menu | `menu` | The game's normal start |
 | New game | `newgame` | `--new-game Wanderer` |
 | Continue | `continue` | `--load` with the newest whole save, Meitou's or one in the Kenshi folder; off without one |
-| Benchmark | `benchmark` | `--benchmark potato` with `shark-flyby`; results in `Documents/Benchmark`, then the game ends |
+| Benchmark | `benchmark` | `--benchmark` with `shark-flyby` at the chosen preset; results in `Documents/Benchmark`, then the game ends ([more](#the-benchmark)) |
+| None | `defaults` | The main menu in an empty data folder in the caches (`Start/DefaultsTest`), as after a first install, then changed settings and Restore defaults. `log.txt` has a line `defaults  the same ...`, or one `FAILED` for each setting that differs; then the game ends |
 
-- `--start <step>` among the app's launch arguments starts a step by itself. `Logs/test-status.txt` says how far it is: `waiting`, then `Floor: done` or
-  `Floor: ended`. `tools/scripts/phone-test.ps1` uses both to go through the steps from a Windows PC; its `leave` step
-  opens the phone's Settings over the game and waits for the save.
+- `--start <step>` among the app's launch arguments starts a step by itself, a benchmark at Potato or at `--preset <low or medium>`.
+  `Logs/test-status.txt` says how far it is: `waiting`, then `Floor: done` or `Floor: ended`. `tools/scripts/phone-test.ps1` uses both to go through
+  the steps from a Windows PC; its `leave` step opens the phone's Settings over the game and waits for the save.
 - `Documents/launch-options.txt` adds [launch options](launch-options.md) after the app's own (`Start/GameArguments`), so they win. A word
   `MEITOU_...=value` is an environment variable, single quotes keep double ones inside (`--exec 'gfx "Grass density x" 1'`), and a line that starts
   with # is left out. It is read when the app starts.
-- A first start writes the settings file with the Potato preset and without Discord (`Start/FirstSettings`); without a file the game takes High.
+- A first start writes the settings file with the Potato preset, the frame limit 60, the larger interface and without Discord or tutorial hints
+  (`Start/FirstSettings`); without a file the game takes High. Restore defaults brings these back too (`GamePlatform.FirstSettings`), besides what it resets on a PC.
+  The harness's check "Restore defaults" compares the two over stand-ins for the graphics settings, also after a restart; the step `defaults` does so
+  with the real ones.
 - `--fps-limit <n>` in that file is the [frame limit](#the-platforms-parts) at the start, 0 for none; the game saves it like one chosen
   in its settings. The benchmark always runs without one.
 - `--metal-gpu-budget` is a third of the memory iOS lets the app use, at least 1024 MB: the game's default is made for Macs.
@@ -85,6 +93,53 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
   before the game opens `log.txt` anew (`Start/AppLog`): with both, two writers would write over each other (**Verified** on Linux). Don't set
   `MEITOU_LOG_TIMES` there.
 
+### The long run
+
+`phone-test.ps1 -Steps stress` plays by itself for an hour (`-StressMinutes`). It needs nothing in the app:
+
+- The game's [control channel](agent-playtest.md#4-the-control-channel) listens on the phone's own 127.0.0.1 (`MEITOU_CONTROL_PORT`, set at the launch), and
+  `pymobiledevice3 usbmux forward` carries the port over the cable.
+- `MEITOU_DATA_DIR` points at `Documents/MeitouStress`, which each run makes anew: Potato and the first settings, and all of the run's saves. The player's
+  settings and saves in `Documents/Meitou` are never opened, also when the run is cut off. The path comes from the phone (`apps query`), since it changes
+  with an installation. A `launch-options.txt` with options could override it, so the step refuses to start then. The script ends the app afterwards, or says
+  that the player has to, when the cable is out.
+- A new Wanderer game is moved to Mongrel and gets four more characters, all with every stat at 100. The game's `state` lists a building while a character
+  of the player is inside: they go back to the street then, once a minute at most, since a shop at night is trespassing. Their way is made of
+  straight legs without a building's floor (`ground-at`, `path-check`), and they hold their ground instead of running after enemies.
+- For a third of the time two bandits come every two minutes. Then the game's Squad size and Global population multipliers go to 3 and 4, for squads made from
+  then on, and eight come. The squad is healed every minute, and dead members are replaced.
+- The step fails when the app ends, when the game's clock stands still for three minutes or at the end, when the multipliers could not be set, or when the
+  characters, most enemies or a fifth of the minutes are missing.
+- `summary.txt` has the frames a second, longest frame, stops of over 0.5 s, memory and heat of every ten minutes, `stress-minutes.csv` the characters and
+  the battery of every minute, `stress-notes.txt` what went wrong.
+- The frame times are for coming down over the hour, not for comparing with the benchmark: the channel costs a little all the time, listing all characters
+  once a minute costs a frame some, and the cable charges the phone, which may warm it. The run says nothing about touch.
+
+### The benchmark
+
+The button first shows a hint, with what does not fit now (Low Power Mode, plugged in, warm), and the choice of Potato, Low or Medium. `Bench/BenchmarkScreen`
+reads the heat level and the memory use once a second and shows the result when the game has ended.
+
+- The numbers are the `flight` group of the game's `result.json`: the average and longest frame time without the 15 seconds in which the town settles.
+  Meitou's launcher shows the same group. The app adds its own highest memory use, loading included, and the heat level at the start and at most.
+- **The first run after some updates is slower:** the game keeps the walking maps of the town ([bench](bench.md)) and builds them anew when
+  `NavMeshCache.BuilderVersion` rises. The town then settles for over 30 s instead of 15. **Observed** on an iPhone 18 Pro at Potato: 31 and 48 frames a
+  second with maps to build, 56 and 59 without; the phone was also warmer in the first two. A settling of over 20 s (`FlightResult.TownWasReady`), Low
+  Power Mode, leaving the app or a changed `launch-options.txt` make a result not comparable: the screen says why and has no Share button.
+- The scene is always 1920x1080 without a frame limit ([bench](bench.md)); play draws at the player's Render resolution.
+- The game neither reads nor writes the player's settings in a benchmark (`UserConfig.ForBenchmark`), so the preset is never kept, however the run ends.
+- The phone test script starts the same run as the button: the same command line, no other memory settings (**Verified** by the check "Benchmark" and
+  in the script), and `launch-options.txt` counts for both. Around it, the script does one run that does not count (`<step>-first`), then two of each
+  preset. It fails those that can't be compared. It waits for a battery of at most 38 °C before each of the two, starts without the hint, and
+  keeps the phone on the cable, over which it reads the status every 5 s and the battery's temperature once a minute. Charging warms the phone: the
+  result says when it was plugged in.
+- An app gets no temperature from iOS ([Apple](https://developer.apple.com/forums/thread/696700)), only four
+  [levels](https://developer.apple.com/documentation/foundation/processinfo/thermalstate-swift.enum).
+- **Share result** opens the form `.github/ISSUE_TEMPLATE/benchmark.yml` in the browser with the phone's model, the versions of iOS and the app, and the
+  numbers (`Bench/BenchmarkReport`, `Start/IssueForm`). The app sends nothing itself.
+- `Documents/Benchmark/phone.json` holds the run from its start. One without a result at the next start means that the app closed meanwhile: the start
+  screen says so once, and that can be shared too. A run that the player left is forgotten instead, since they may have closed the app.
+
 ### Saves
 
 - **Leaving the app saves the game** into the slot `autosave-left`, at most once a minute (`Start/LeaveSave`). The app asks as soon as something covers it,
@@ -96,6 +151,22 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
 - The game's `--continue` also takes a cut-off save's `_current<N>` or `.old` folder, so the app picks the save itself and uses `--load`.
 - The app clears the settings' `continueSave` at each start, so the menu's Continue takes Meitou's newest save: iOS can move the app's folder with an
   update, and then a kept path is wrong.
+
+### The memory limit
+
+The game needs more memory than iOS gives an app by default, so the app asks for `com.apple.developer.kernel.increased-memory-limit`
+(`MemoryRequest.entitlements`). The sideloading tools read such requests only from the code signature in the executable, so `MemoryRequest.targets` has
+`codesign` write one without a certificate; the tool puts its own in its place. `check-ipa.sh` fails without the request, or with a certificate.
+
+- **Verified** in the source of iloader 2.4.1 to 2.4.8 (its library `isideload`): up to 2.4.5 it turns the higher limit on for every app, from 2.4.6 on
+  only for an app that asks. So does AltStore Classic 2.3 (`FetchProvisioningProfilesOperation`, AltSign's `ALTFeatureForEntitlement`).
+- **Verified** on Linux with iloader's signing library, `apple-codesign-quick` 0.2.0, on a small arm64 iOS executable signed this way by `rcodesign`: it
+  finds the request there and none in an unsigned one. That version and 0.1.0, of iloader 2.4.1 to 2.4.5, replace the signature.
+- SideStore does not turn the limit on for a free Apple account (**Verified** in SideSign 752d1ef, `Feature.freeFeatures`).
+- **Observed** on an iPhone 18 Pro, iOS 27.3.1: 8192 MB with the build of c9be08d87, 6144 MB with every build before it on the same iOS. That build is the
+  first with the request above and with `LSSupportsGameMode` and a games `LSApplicationCategoryType` in `Info.plist`; which of them did it was not tested apart.
+- `Logs/log.txt` has the limit in the line `phone     starting ...`. Under 5 GB the start screen warns the player (`Start/MemoryWarning`), but starts the
+  game all the same.
 
 ### Runtime settings
 
@@ -181,7 +252,8 @@ the game's entry point. The rules each class follows are in the interfaces' comm
   thread, until the app is back; the main thread waits until those sent before are scheduled. Between two frames the gate holds the game thread itself.
 - **Frame rate:** the game's Frame limit, 60 at first and at most 120, is the rate `Display/ScreenLink` asks of the screen, and a frame starts at each
   of its ticks (`Display/FrameTicks`, `IMetalDisplay.LimitFrames`). An iPhone's ProMotion screen has 120, 80, 60, 48, 40, 30 and less; a limit between two
-  takes the nearer, and one above 120 (Restore defaults asks for 240) becomes 60. Above 60 needs `CADisableMinimumFrameDurationOnPhone` in `Info.plist`, and iOS shows fewer in Low Power Mode or on a hot phone
+  takes the nearer, and one above 120 becomes 60. Above 60 needs `CADisableMinimumFrameDurationOnPhone` in `Info.plist`, and iOS shows fewer in Low
+  Power Mode or on a hot phone
   ([Apple](https://developer.apple.com/documentation/quartzcore/optimizing-iphone-and-ipad-apps-to-support-promotion-displays)). `Start/FrameSettings`
   makes a saved limit outside 30 to 120 the default at each start: the game's own is 150.
 - **Input:** a Bluetooth keyboard and [touch](#touch), which post to the same `PhoneInput`.
@@ -189,6 +261,15 @@ the game's entry point. The rules each class follows are in the interfaces' comm
 - **Files:** .NET's per-user data folder is the app's Documents, so settings and saves are in `Documents/Meitou`, seen in the Files app and backed up.
   Logs go to `Documents/Logs`, screenshots to `Documents/Screenshots`. `--cache-root` is to be `Library/Caches/Meitou`, which is not backed up.
   **Verified** in .NET 11.0.1's iOS library (`Environment.GetFolderPath`).
+- **Game Mode:** `LSSupportsGameMode` in `Info.plist` makes the app eligible; iOS turns it on when the game starts, and decides itself
+  ([Apple](https://developer.apple.com/documentation/bundleresources/information-property-list/lssupportsgamemode)). The player sees it
+  and turns it off in Control Centre: the game's name with "Game Overlay" at the top, then Controls. Off stays off for that game
+  ([Apple](https://support.apple.com/en-us/105118)). The older `GCSupportsGameMode` ends with iOS 18.6, so the app leaves it out.
+  `LSApplicationCategoryType` names a game category, as [Apple's forum](https://developer.apple.com/forums/thread/782343) advises for Game Mode; its
+  reference lists it for the Mac only.
+- **Web pages:** the game's links and its Feedback button go through `GamePlatform.OpenPage`, since iOS starts no other program. Feedback opens this
+  repository's bug form (`GamePlatform.FeedbackPage`, `Start/ProblemReport`) with the version, phone and iOS filled in by the ids of its fields in
+  `.github/ISSUE_TEMPLATE/bug.yml`. GitHub shows the form of the default branch. The commit in the version is the merge commit in a pull request's build.
 - SharpMetal marks its types as macOS only, so the files in `Display` that use it [silence CA1416](ios-silenced-warnings.md).
   Its calls go to the Objective-C runtime, as on a Mac.
 
@@ -398,3 +479,17 @@ no crash. Locking the phone, turning the camera with two fingers and placing a b
 | Play by hand | the longest frame 0.36 s, just after loading |
 | Meitou's benchmark at Shark, Potato | 41 to 56 frames a second on average in its four parts, battery 48.2 °C, heat Serious |
 | Water, grass, and ten times the grass | drawn |
+
+**Verified** by hand and with `phone-test.ps1` on the same phone (PR #26, commit 4e642df19, on Meitou v0.50.0): "Check all shaders" passed 191 and refused 0,
+all 22 checks pass, no crash. Choosing and scrolling the starts under New game, saving under a new name and loading that save, which PR #22's build could
+crash in, work in three fresh starts. The build window's storage line was not seen: it needs research.
+
+| What | Result |
+| --- | --- |
+| New game in The Hub, and Continue, Potato | 16.68 ms a frame at the end; 4639 and 4255 MB at most |
+| Leaving the app | saved in 0.27 and 0.45 s |
+| Frame limit | all six rates can be chosen; 30 is even; 40 is kept over a restart; 120 stays smooth after the Home Screen |
+| Frame limit at 120, Potato | 8.33 to 8.35 ms a frame for 30 seconds, heat Nominal; also smooth at 5x speed |
+| Play at 5x speed on the way into Squin, heat Serious | 26.5 ms a frame, with stops of up to 1.3 s; none noticed at 2x in Squin |
+| Meitou's benchmark at Shark, Potato, cool phone | 61.5 frames a second over the whole run, 58.9 in the flight; battery 30.7 to 38.8 °C; 4777 MB at most, no iOS warning |
+| The same after five other steps, and with the town's walking maps still to build ([why it matters](#the-benchmark)) | 39.5 frames a second over the whole run, 31.4 in the flight; battery 38.0 to 44.2 °C; 5038 MB at most, 13 iOS warnings |

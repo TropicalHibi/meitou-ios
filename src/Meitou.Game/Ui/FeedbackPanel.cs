@@ -318,13 +318,16 @@ sealed class FeedbackPanel(PlayerInterface player)
 
     /// <summary>
     /// The button at the top right (or its Meitou HUD layout placement during play), over everything; left out of the feedback screenshot and while
-    /// the form is open, and during play when <see cref="PlayerInterface.FeedbackButtonInPlay"/> is off unless the title, game menu, or HUD layout
-    /// editor is open.
+    /// the form is open, on a phone while a window is open, and during play when <see cref="PlayerInterface.FeedbackButtonInPlay"/> is off unless the
+    /// title, game menu, or HUD layout editor is open.
     /// </summary>
     internal void AddFeedbackButton(List<UiControl> controls)
     {
         _feedbackButtonBounds = default;
         if (ButtonLayout is null || ShotWithoutMenus || player.FaithfulScreens.IsOpen(FeedbackScreen)) return;
+
+        // On a phone a dialog or a window fills the screen, and the button would cover its close button.
+        if (player.PhoneScreen is not null && (player.NativeFrontendDialogActive || player.WindowOpen)) return;
 
         bool editingHud = player.NativeMeitouHud && player.HudComposer!.EditOverlay.Active && !player.HudComposer.EditOverlay.EditBuildMode;
         if (UsesHudLayout)

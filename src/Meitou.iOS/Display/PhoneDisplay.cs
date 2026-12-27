@@ -126,9 +126,9 @@ internal sealed class PhoneDisplay : IMetalDisplay
     public double RefreshRate => _ticks.Limit > 0 ? _ticks.Limit : FrameTicks.Default;
 
     /// <summary>
-    /// Never: iOS ends the app, not the game.
+    /// Whether the game has to end: only <see cref="DefaultsTest"/> asks for it. Else iOS ends the app, not the game.
     /// </summary>
-    public bool IsClosing => false;
+    public bool IsClosing { get; set; }
 
     /// <summary>
     /// Never, as seen from the game thread: it is held in <see cref="HandleEvents"/> while the app is away.

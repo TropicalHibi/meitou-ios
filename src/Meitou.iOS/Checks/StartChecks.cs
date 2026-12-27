@@ -3,6 +3,7 @@ using Meitou.Game.Host;
 using Meitou.Game.Rendering.Frame;
 using Meitou.Game.Settings;
 using Meitou.Game.Ui;
+using Meitou.Ios.Bench;
 using Meitou.Ios.Display;
 using Meitou.Ios.Start;
 using Meitou.Ios.Touch;
@@ -30,6 +31,7 @@ internal static class StartChecks
             FrameLimitFitsTheScreen(folder);
             FramesFollowTheTicks();
             FirstSettingsAreRead(folder);
+            FeedbackPageIsFilledIn(log);
         }
         finally
         {
@@ -70,6 +72,19 @@ internal static class StartChecks
     }
 
     /// <summary>
+    /// The page behind the Feedback button names the app, the phone and iOS, each in the form's own field and nothing else.
+    /// </summary>
+    private static void FeedbackPageIsFilledIn(CheckLog log)
+    {
+        const string page = "https://github.com/TropicalHibi/meitou-ios/issues/new?template=bug.yml&version=0.1%2B123456789&phone=iPhone18%2C1&ios=27.1.0";
+        string app = ProblemReport.AppVersion("0.1+1234567890abcdef");
+        EngineChecks.Require(ProblemReport.Page(app, "iPhone18,1", "27.1.0").AbsoluteUri == page, "The Feedback page is another one.");
+        EngineChecks.Require(ProblemReport.AppVersion("0.1") == "0.1", "A version without a commit is not told as it is.");
+
+        log.Write("  Feedback tells the version " + ProblemReport.AppVersion(ProblemReport.InformationalVersion));
+    }
+
+    /// <summary>
     /// New game, Continue and Benchmark through the game's own parser.
     /// </summary>
     private static void StepsStartTheRightGame(string folder)
@@ -90,7 +105,7 @@ internal static class StartChecks
     /// </summary>
     private static (GameOptions Game, WorldOptions World) Parse(StartStep step, string folder, string[] added)
     {
-        (GameOptions game, string[] rest) = GameOptions.Split(GameArguments.For(step, folder, "the save", "the results", 6000L << 20,
+        (GameOptions game, string[] rest) = GameOptions.Split(GameArguments.For(step, BenchmarkPreset.Potato, folder, "the save", "the results", 6000L << 20,
             new HudRoom(874, 402, 62, 21), added));
         WorldOptions? world = WorldOptions.Parse(rest);
         EngineChecks.Require(world is not null, "The game refused the options.");
@@ -109,6 +124,9 @@ internal static class StartChecks
         File.WriteAllText(Path.Combine(folder, LaunchOptions.FileName), "# --no-water\n--load \"my save\"  --no-foliage\nMEITOU_METAL_WATER=0\n");
         LaunchOptions read = LaunchOptions.Read(["Meitou", "--start", "floor"], folder);
         EngineChecks.Require(read.Start == StartStep.Floor, "The step is " + read.Start + ".");
+        EngineChecks.Require(read.Preset == BenchmarkPreset.Potato, "A benchmark has another preset by itself.");
+        LaunchOptions medium = LaunchOptions.Read(["Meitou", "--start", "benchmark", "--preset", "medium"], folder);
+        EngineChecks.Require(medium is { Start: StartStep.Benchmark, Preset: BenchmarkPreset.Medium }, "The benchmark's preset is not taken.");
         EngineChecks.Require(read.Game.SequenceEqual(["--load", "my save", "--no-foliage"]), "The options are " + string.Join('|', read.Game) + ".");
         EngineChecks.Require(read.Variables.SequenceEqual([("MEITOU_METAL_WATER", "0")]), "The variables were not read.");
 
@@ -173,7 +191,8 @@ internal static class StartChecks
 
         UserConfig settings = UserConfig.Load(file);
         EngineChecks.Require(QualityTiers.SavedPresetIndex(settings) == QualityTiers.PotatoPreset, "The preset is " + settings.GraphicsPreset + ".");
-        EngineChecks.Require(settings is { MeitouMainMenu: true, DiscordPresence: false }, "The menu or Discord is set otherwise.");
+        EngineChecks.Require(settings is { MeitouMainMenu: true, DiscordPresence: false, Tutorials: false, FpsLimit: 60, InterfaceScale: 1.5f },
+            "The menu, Discord, the tutorial hints, the frame limit or the interface's scale is set otherwise.");
 
         File.WriteAllText(file, "{}");
         EngineChecks.Require(!FirstSettings.WriteIfMissing(file) && File.ReadAllText(file) == "{}", "The player's settings were replaced.");

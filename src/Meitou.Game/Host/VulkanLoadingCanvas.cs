@@ -17,7 +17,11 @@ sealed class VulkanLoadingCanvas(VulkanDisplay display, IWindow window, DebugOve
     public bool IsClosing => window.IsClosing;
 
     /// <inheritdoc/>
-    public void HandleEvents() => window.DoEvents();
+    public void HandleEvents()
+    {
+        if (display.MacWindow is { } mac) mac.HandleEvents("the loading");
+        else window.DoEvents();
+    }
 
     /// <inheritdoc/>
     public bool BeginLoadingFrame(int width, int height)

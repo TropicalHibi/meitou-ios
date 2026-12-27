@@ -13,7 +13,8 @@ sealed class MultiplayerNameTags
     /// A visible tag before placement. The head includes the normal gap above the character.
     /// </summary>
     internal readonly record struct Tag(CharacterSnapshot Character, Vector2 Head, int Number, int Priority, bool Own,
-        string Caption, UiNameTagOverride? Override, float CarrierHeight, List<(string Text, string Colour, float? SpeakingLevel)> Lines);
+        string Caption, UiNameTagOverride? Override, float CarrierHeight, List<(string Text, string Colour, float? SpeakingLevel)> Lines,
+        float Alpha = 1f);
 
     /// <summary>
     /// Measured rectangles accepted so far this frame.

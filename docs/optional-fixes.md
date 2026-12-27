@@ -134,7 +134,7 @@ original's behaviour), or is to get one.
 
 - **Original** (**Verified** by the TaskData tables, [animals in beds](game/ai-tasks.md#animals-in-beds)): no row of the animal repertoire provides
   not-in-bed, so an animal laid in a bed knocked out lies on once it wakes, fights nobody and is hit freely (the "gorillo boxing" exploit).
-- **Fix** (Fixes setting "Animals get out of bed to fight", `World.AnimalBedFix`, on by default): player-faction animals can leave a bed freely (on orders, jobs, or when healed, #3724), while NPC animals leave when their danger score is above 0 (the bed danger that gets a person up through goal 208: attacked, an enemy sensed, an alarm of its town near, a stranger in its home) and otherwise stay in bed (`Repertoire.CanLeaveBed`, `Repertoire.ProvidersOf`).
+- **Fix** (Fixes setting "Animals get out of bed to fight", `World.AnimalBedFix`, on by default): an NPC's animal leaves a bed when its danger score is above 0 (the bed danger that gets a person up through goal 208: attacked, an enemy sensed, an alarm of its town near, a stranger in its home). A player's animal leaves it when somebody attacks it, on an order, and for its jobs or by itself once every part of its body that can heal is above 0.9 of its maximum (#3724; **engine choice**, as is that an enemy it only senses does not get a wounded one up); a wounded one laid in a bed stays there although it has a job such as Follow or Bodyguard (#3844). Damaged robotic parts count only in a Skeleton repair bed that has power, the one bed that repairs them; a crushed limb never counts. A code mod can keep a healed one lying (`IBedRestFilter`, [modding](modding.md)). Else it lies on as in the original (`Repertoire.CanLeaveBed`, `Repertoire.ProvidersOf`).
 
 ## Squads stand by their relaxing leader (#2203)
 
@@ -308,3 +308,13 @@ original's behaviour), or is to get one.
   navmesh counts it shut) stops the line of fire, the closing ray and bolts as a building does, an upright rectangle at its closed place
   (`GateLeaves`, `CombatSystem.ShotHit`): a crossbowman walks closer instead, a turret holds, a bolt lands on the leaf. Other doors and sight are
   unchanged. The server's value rules in multiplayer. Off keeps the original's shots.
+
+## Prosthetic unarmed damage bonus does nothing
+
+- **Original** (**Verified** in `docs/game/character-stats.md` "Limb replacements and robots" and `docs/game/combat.md` "Weapons and damage"): a
+  LIMB_REPLACEMENT's `unarmed damage bonus` (and `unarmed damage bonus 1`) is read into the limb item and shown on its tooltip as
+  `-Unarmed damage bonus`, but no unarmed combat formula reads it.
+- **Fix** (Fixes setting "Prosthetic unarmed damage bonus", `World.LimbUnarmedDamageFix`, on by default): `MedicalState.UnarmedDamageBonus` sums the
+  truncated int bonus across all fitted arm and leg prosthetics, and `DamageFormulas.Unarmed` adds it to the fist blow's total before clamping to 1,
+  splitting cut and blunt, and applying multipliers (used by combat hits, executions, door bashes and the HUD damage figure). Off leaves the bonus
+  unused, as in the game.

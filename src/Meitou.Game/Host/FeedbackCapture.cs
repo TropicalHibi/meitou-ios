@@ -97,11 +97,13 @@ sealed class FeedbackCapture(GameHost host)
     string _feedbackSentTitle = "";
 
     /// <summary>
-    /// A feedback button's action: open takes the screenshot first (unless the navmesh one is under way), send asks for the send.
+    /// A feedback button's action: open takes the screenshot first (unless the navmesh one is under way) or opens the platform's own page, send asks for
+    /// the send.
     /// </summary>
     internal void FeedbackAction(MyGuiEvent e)
     {
-        if (e.Action == "feedback-open" && _feedbackNavStage == FeedbackNavStage.None) FeedbackShotRequested = true;
+        if (e.Action == "feedback-open" && GamePlatform.Current.FeedbackPage is { } page) BrowserLink.Open(page().AbsoluteUri);
+        else if (e.Action == "feedback-open" && _feedbackNavStage == FeedbackNavStage.None) FeedbackShotRequested = true;
         else if (e.Action == "feedback-send") _feedbackSendRequested = true;
     }
 

@@ -4,6 +4,7 @@
   <Import Project="RuntimeMemory.props" />
   <Import Project="GameFiles.targets" />
   <Import Project="FreeType.targets" />
+  <Import Project="MemoryRequest.targets" />
   <PropertyGroup>
     <TargetFramework>net11.0-ios27.2</TargetFramework>
     <RuntimeIdentifier>ios-arm64</RuntimeIdentifier>
@@ -14,7 +15,10 @@
     <ApplicationTitle>Meitou</ApplicationTitle>
     <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
-    <!-- The .ipa is unsigned: the sideloading tool signs it. -->
+    <!-- The .NET SDK adds the commit, which Directory.Build.props turns off elsewhere; Start/ProblemReport reads both. -->
+    <EnableSourceControlManagerQueries>true</EnableSourceControlManagerQueries>
+    <InformationalVersion>$(ApplicationDisplayVersion)</InformationalVersion>
+    <!-- The sideloading tool signs the .ipa. MemoryRequest.targets only writes the request for more memory into the executable. -->
     <EnableCodeSigning>false</EnableCodeSigning>
     <!-- Trimming turns this off by default in .NET, and the silenced JSON warnings would hide that. -->
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
@@ -49,6 +53,10 @@
   <ItemGroup>
     <LicenceFile Include="../../LICENSE;../../LICENSE-EXCEPTION.md;../../THIRD_PARTY_NOTICES.md" />
     <BundleResource Include="@(LicenceFile)" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+  <!-- The app's icon, Meitou's own (docs/ios-port.md). Info.plist names the files, so no asset catalog is needed. -->
+  <ItemGroup>
+    <BundleResource Include="AppIcon/AppIcon60x60@2x.png;AppIcon/AppIcon60x60@3x.png" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <TrimmerRootDescriptor Include="Trimming/KeptTypes.xml" />

@@ -13,7 +13,8 @@ namespace Meitou.Game.Ui.Hud;
 /// and a rail at the right opens the dock's parts one at a time, larger: the menus (<c>INV</c> .. <c>WIKI</c>), the orders (stances, run speed, jobs,
 /// rescue, medic, prospect) and, in a town of the player's, the <see cref="OutpostDock"/> card; then Build, and zoom in and out (the camera's wheel).
 /// The parts are the docks' own, drawn as they are: only where and how large changes. A panel closes with its cross, its rail button again, or Esc.
-/// Everything stays in the part of the screen that nothing covers (<see cref="PhoneScreen.Room"/>). After KenshiDroid's fork of Meitou by udarmolota
+/// Everything stays in the part of the screen that nothing covers (<see cref="PhoneScreen.Room"/>). The arrow at a rail's
+/// bottom folds the rail to a slim tab in the arrow's place, and opens it again. After KenshiDroid's fork of Meitou by udarmolota
 /// (GPL-3.0, https://github.com/udarmolota/MeitouClient), whose sizes are fixed parts of the screen; here they are the device's
 /// (<see cref="LeastScale"/>).
 /// </summary>
@@ -82,6 +83,16 @@ internal sealed class MobileHud
     /// The space between rail buttons and around them, in logical units.
     /// </summary>
     internal const float RailGap = 5f;
+
+    /// <summary>
+    /// The width of a folded rail's tab and of its button, in logical units.
+    /// </summary>
+    const float TabWidth = 38f, TabButton = 30f;
+
+    /// <summary>
+    /// The buttons on the right rail, its arrow with them.
+    /// </summary>
+    const int RailButtons = 7;
 
     /// <summary>
     /// The extra space above the zoom buttons, which set them apart from the panels and Build, in logical units.
@@ -211,6 +222,31 @@ internal sealed class MobileHud
     }
 
     /// <summary>
+    /// Draws the arrow at the bottom of the rail <paramref name="railR"/>, whose buttons are <paramref name="buttonH"/> pixels high: it folds the rail
+    /// at the <paramref name="left"/> or right. Folded, only a slim tab at the screen's side is drawn, with the arrow at the same height; whether it is
+    /// <paramref name="folded"/> after this frame.
+    /// </summary>
+    internal static bool DrawFold(KitCanvas canvas, UiRect railR, float buttonH, bool left, bool folded, float s)
+    {
+        float button = (folded ? TabButton : RailButton) * s, gap = RailGap * s;
+        var barR = railR;
+        if (folded)
+        {
+            float width = TabWidth * s, height = buttonH + gap * 2f;
+            barR = new UiRect(left ? railR.X : railR.X + railR.Width - width, railR.Y + railR.Height - height, width, height);
+            canvas.Plate(barR);
+            canvas.Input.RegisterHitArea(barR);
+        }
+
+        var r = new UiRect(barR.X + (barR.Width - button) * 0.5f, railR.Y + railR.Height - gap - buttonH, button, buttonH);
+        string? tip = canvas.Input.Hovers(r) ? TooltipRuntime.TitleTag + (folded ? Loc.Tr("Show") : Loc.Tr("Hide")) : null;
+        var (clicked, _, _, inner, ink) = canvas.ForgedButtonFrame(KitMotion.Id(0x3F7u, (left ? 0 : 2) + (folded ? 1 : 0)), r, tooltip: tip);
+        MobileIcons.Draw(canvas, inner, left == folded ? MobileIcons.Icon.ArrowRight : MobileIcons.Icon.ArrowLeft, ink, s);
+
+        return clicked ? !folded : folded;
+    }
+
+    /// <summary>
     /// The right side of the screen as far in as the rail reaches, over the screen's whole height: what the portraits keep clear of.
     /// </summary>
     internal static UiRect RailColumn(PlayerInterface player, float baseScale)
@@ -250,6 +286,11 @@ internal sealed class MobileHud
     /// Whether a panel is open.
     /// </summary>
     public bool PanelOpen => _open != Panel.None;
+
+    /// <summary>
+    /// Whether the rail is folded to its tab.
+    /// </summary>
+    public bool Folded { get; set; }
 
     /// <summary>
     /// The scale of build mode's window: <see cref="Enlarge"/> times the HUD's, less where its plates would take more than
@@ -295,8 +336,10 @@ internal sealed class MobileHud
         CommandDock.DrawMobileFloor(canvas, player, room.X + (Margin + RailWidth) * s, room.Y, stripS);
         canvas.Scale = s;
 
-        var (railR, buttonH) = RailLayout(right - RailWidth * s, UnderStrip(player, s), room.Y + room.Height, 6, ZoomGap, s);
-        DrawRail(canvas, player, railR, buttonH, s);
+        var (railR, buttonH) = RailLayout(right - RailWidth * s, UnderStrip(player, s), room.Y + room.Height, RailButtons, ZoomGap, s);
+        if (!Folded) DrawRail(canvas, player, railR, buttonH, s);
+        Folded = DrawFold(canvas, railR, buttonH, left: false, Folded, s);
+        if (Folded) _open = Panel.None;
         PanelBounds = default;
 
         // The outpost card, which says whether the pointer is on it (the town's border shows then), is not drawn.
@@ -313,7 +356,7 @@ internal sealed class MobileHud
 
     /// <summary>
     /// Draws the rail's plate and its buttons, top down: Menus, Orders and Ownership each open their panel, or close it when it is open;
-    /// Build is the dock's; zoom in and out, set apart below.
+    /// Build is the dock's; zoom in and out, set apart below. The place for the arrow (<see cref="DrawFold"/>) under them stays free.
     /// </summary>
     void DrawRail(KitCanvas canvas, PlayerInterface player, UiRect railR, float buttonH, float s)
     {
