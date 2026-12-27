@@ -490,4 +490,4 @@ crash in, work in three fresh starts. The build window's storage line was not se
 | Frame limit at 120, Potato | 8.33 to 8.35 ms a frame for 30 seconds, heat Nominal; also smooth at 5x speed |
 | Play at 5x speed on the way into Squin, heat Serious | 26.5 ms a frame, with stops of up to 1.3 s; none noticed at 2x in Squin |
 | Meitou's benchmark at Shark, Potato, cool phone | 61.5 frames a second over the whole run, 58.9 in the flight; battery 30.7 to 38.8 °C; 4777 MB at most, no iOS warning |
-| The same after five other steps | 39.5 frames a second over the whole run, 31.4 in the flight; battery 38.0 to 44.2 °C; 5038 MB at most, 13 iOS warnings |
+| The same after five other steps, and with the town's walking maps still to build ([why it matters](#the-benchmark)) | 39.5 frames a second over the whole run, 31.4 in the flight; battery 38.0 to 44.2 °C; 5038 MB at most, 13 iOS warnings |

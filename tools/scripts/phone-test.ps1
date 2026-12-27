@@ -17,6 +17,7 @@
 # "benchmark", "benchlow" and "benchmedium" are the runs of the app's own Benchmark button, but the phone is on the cable, which warms it.
 # Every benchmark runs twice, as <step>-1 and <step>-2. Before the first one comes a run that does not count, <step>-first: after some updates the game
 # builds the town's walking maps in it. A benchmark fails when it can't be compared: it started too warm, in Low Power Mode, before the maps were there ...
+# "benchmark,benchlow,benchmedium" are seven runs of three minutes, with up to 20 minutes of cooling before six of them.
 # "defaults" opens the main menu as a first install would, with settings of its own that it throws away, and checks that Restore defaults brings the same
 # settings back. Your settings and saves are not touched.
 # "water" and "grass" take a picture of the swamp round Shark and of Okran's Pride, without people or interface, with any build that has the main menu.
@@ -82,6 +83,9 @@ $runBefore = ""
 # How many runs of each benchmark there were, and whether the one that does not count is over.
 $benchRuns = @{}
 $benchReady = $false
+# Whether a needed call to the phone failed, and whether its launch-options.txt has a step's options now: no step may follow either.
+$phoneFailed = $false
+$optionsOut = $false
 # What ran: the name in the results and the app's step.
 $ran = [Collections.Generic.List[object]]::new()
 # The battery's temperatures: the step, the time and degrees Celsius of each reading.
@@ -97,7 +101,8 @@ function Invoke-Phone([string[]] $Arguments) {
 function Assert-Phone([string] $What, [object[]] $Lines) {
     if ($LASTEXITCODE -eq 0) { return }
     $Lines | Select-Object -Last 15 | ForEach-Object { Write-Host "  $_" }
-    throw "$What failed"
+    $script:phoneFailed = $true
+    throw "$What failed. Is the phone connected and unlocked?"
 }
 
 # Keeps Windows from going to sleep, which would end a step.
@@ -115,7 +120,7 @@ function Set-Awake([bool] $Awake) {
 # The app's name on this phone, to which the sideloading tool adds a team's ID. The list of other apps is not kept.
 function Find-App {
     $list = Invoke-Phone @("apps", "list", "--type", "User")
-    Assert-Phone "Reading the list of apps" @("Is the iPhone connected and unlocked, and is this PC trusted?")
+    Assert-Phone "Reading the list of apps" @("Does the iPhone trust this PC?")
     $found = $list | Select-String ([Regex]::Escape($appId) + "[\w.]*") | Select-Object -First 1
     if ($null -eq $found) { Write-Host "Meitou is not on this phone: install it first."; exit 1 }
     $found.Matches[0].Value
@@ -319,6 +324,7 @@ function Test-Benchmark([string] $Kind) {
     }
 
     $rates = @()
+    $comparable = $true
     foreach ($round in 1, 2) {
         $benchRuns[$Kind] = 1 + $benchRuns[$Kind]
         $name = "$Kind-$($benchRuns[$Kind])"
@@ -328,7 +334,9 @@ function Test-Benchmark([string] $Kind) {
         $run = Read-BenchmarkRun $name
         if ($null -eq $run -or $null -eq $run.result) { return "     ${Kind}: nothing to compare, since $name has no result" }
         $rates += [double] $run.result.fps
+        if (@(Get-BenchmarkDoubts $name).Count -gt 0) { $comparable = $false }
     }
+    if (-not $comparable) { return "     ${Kind}: the two runs can't be compared, see FAIL above" }
 
     $culture = [Globalization.CultureInfo]::InvariantCulture
     $apart = 100 * [Math]::Abs($rates[0] - $rates[1]) / [Math]::Max($rates[0], $rates[1])
@@ -434,12 +442,14 @@ function Test-WithOptions([string] $Name, [string] $Options, [string] $Expected,
     $kept = Join-Path $folder "launch-options-before.txt"
     Save-Options $kept
 
+    $script:optionsOut = $true
     try {
         Send-Options "$Options`n"
         Test-Step "menu" $Name $Expected $Proof
     }
     finally {
         Send-Options ([IO.File]::ReadAllText($kept)) "The phone's own launch-options.txt is not back: it is in $kept. Copy it to On My iPhone > Meitou."
+        $script:optionsOut = $false
     }
 }
 
@@ -460,7 +470,8 @@ function Save-Options([string] $File) {
         return
     }
     $lines | Select-Object -Last 15 | ForEach-Object { Write-Host "  $_" }
-    throw "Reading launch-options.txt failed, so nothing was changed"
+    $script:phoneFailed = $true
+    throw "Reading launch-options.txt failed, so nothing was changed. Is the phone connected and unlocked?"
 }
 
 # Replaces the text of the phone's launch-options.txt; "$Advice" is said when that fails.
@@ -1054,20 +1065,25 @@ function Export-Numbers {
     $lines | Set-Content (Join-Path $folder "numbers.txt")
 }
 
-# Runs the steps, with their lines in the summary as they come. Whether all of them could be started: after one that could not, the rest is left out.
+# Runs the steps, with their lines in the summary as they come. Whether none broke off. After a failed call to the phone the rest is left out.
 function Invoke-Steps {
+    $whole = $true
     for ($number = 0; $number -lt $Steps.Count; $number++) {
         $step = $Steps[$number]
         try {
             Invoke-Step $step | ForEach-Object { $summary.Add($_) }
         }
         catch {
+            $whole = $false
+            $summary.Add("FAIL ${step}: $($_.Exception.Message)")
+            if (-not $phoneFailed -and -not $optionsOut) { continue }
+
             $rest = @($Steps | Select-Object -Skip ($number + 1))
-            $summary.Add("FAIL ${step}: $($_.Exception.Message). Is the phone connected and unlocked?$(if ($rest) { " Left out: $($rest -join ', ')" })")
-            return $false
+            if ($rest) { $summary.Add("     left out: $($rest -join ', ')") }
+            break
         }
     }
-    $true
+    $whole
 }
 
 New-Item -ItemType Directory -Force $folder, $scratch | Out-Null
@@ -1084,7 +1100,10 @@ try {
     Assert-Phone "Mounting Apple's developer image" $mount
 
     $summary = [Collections.Generic.List[string]]::new()
+    Write-Host "Set Auto-Lock to Never on the phone (Settings > Display & Brightness): a locked phone can't start Meitou."
     $whole = Invoke-Steps
+    # Now, in case something below fails, and again with the crash reports.
+    $summary | Set-Content (Join-Path $folder "summary.txt")
     foreach ($log in "meitou-ios.log", "kenshi-files.log") { Copy-FromPhone $log $log | Out-Null }
     $summary.Add((Copy-CrashReports))
     Export-Numbers

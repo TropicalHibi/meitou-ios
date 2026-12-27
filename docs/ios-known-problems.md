@@ -25,7 +25,7 @@ To add yours, tap Benchmark on the app's start screen, then Share result. The be
 
 ## Seen on the iPhone
 
-- **It slows down when the phone gets hot.** If the phone gets hot, lower Settings > Display > Frame limit, or take a break.
+- **It can slow down when the phone gets hot.** If the phone gets hot, lower Settings > Display > Frame limit, or take a break.
 - **Short stops at the fastest game speed.** On a hot phone, 5x speed near a town caused stops of up to 1.3 seconds. We don't know the cause yet. At 2x in that town there were none.
 - **The graphics are basic.** The app starts on Potato, the lowest preset. That is the only one tested.
 - **It uses a lot of memory.** Play has used up to 5 of the 6 GB that iOS allows. iOS can close an app that goes over the limit, so save often.
