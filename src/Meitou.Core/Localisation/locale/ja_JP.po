@@ -15857,3 +15857,12 @@ msgstr "最新版のiloaderでMeitouをもう一度インストールしてく�
 
 msgid "Which iPhones work"
 msgstr "対応するiPhone"
+
+msgid "Checking the app..."
+msgstr "アプリを確認しています..."
+
+msgid "All checks passed"
+msgstr "すべての確認に合格しました"
+
+msgid "A check of the app failed. The details are in meitou-ios.log."
+msgstr "アプリの確認で問題が見つかりました。詳細はmeitou-ios.logにあります。"

@@ -5,9 +5,9 @@ that Core, Data, Simulation and the game's assembly work, without game files (`C
 [platform's parts](#the-platforms-parts) in the game's place, under a panel about [the player's Kenshi files](#the-kenshi-files). The panel's buttons then
 [start the game](#starting-the-game).
 
-- The screen pulses: blue while the checks run, then green (all passed) or red (one failed). A tap or a key makes it flash white, and a soft tone
-  sounds every two seconds. Orange: Metal or the test screen failed; the reason is in the logs.
-- `Logs/log.txt` in the same folder as the log below is the game's own log: the folders, frame times, input, sound and interruptions of the test screen.
+- The start screen is dark, with the planets of Meitou's icon (`assets/branding/meitou-icon-2048.png`) until the game starts. The panel's first line says
+  whether the checks run or all passed; a red bar means that one failed. Orange: Metal or the test screen failed; the reason is in the logs.
+- `Logs/log.txt` in the same folder as the log below is the game's own log: the folders, frame times, input and interruptions of the test screen.
 - The log is `meitou-ios.log` in the Files app, On My iPhone > Meitou; the launch before is in `meitou-ios-previous.log`. Each line is on disk before
   the next step, so after a crash the last `START` line names the check that was running.
 - It is not in `MeitouClient.slnx`, so desktop builds do not need the iOS workload.
@@ -114,6 +114,9 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
   the battery of every minute, `stress-notes.txt` what went wrong.
 - The frame times are for coming down over the hour, not for comparing with the benchmark: the channel costs a little all the time, listing all characters
   once a minute costs a frame some, and the cable charges the phone, which may warm it. The run says nothing about touch.
+- **Observed** in one run on an iPhone 18 Pro, iOS 27.3.1, commit 595b03246 (Meitou v0.52.0), Potato, on the cable: no crash; 59.2, 57.8, 50.0, 42.4, 40.4
+  and 39.1 frames a second in the six parts of ten minutes; 5095 to 5358 MB at most; battery 38.1 to 49.2 °C, heat Serious from minute 7. The large squads
+  came from minute 20, so heat and fights are not told apart. The only stops of over 0.5 s, 0.5 and 3.8 s, came with a phone call that was declined.
 
 ### The benchmark
 
@@ -146,6 +149,10 @@ reads the heat level and the memory use once a second and shows the result when 
   while the game still runs, and asks iOS for time until the save is written. `GamePlatform.AskForSave` carries the request; `GameSaves` takes it between
   two ticks. All games share the slot, so a new game's save takes the place of the one before.
   Nothing is saved under a loading screen or in the benchmark, and the desktop never asks.
+- **Leaving the app also pauses the game** as the player's own pause does, so the player resumes it (`GamePlatform.PausesWhenLeft`, `MetalGameLoop`'s
+  loss of the focus). Whatever takes the focus does it: the lock, the home screen, the app switcher, Control Center, a call. Not at the title, under a
+  loading screen, in the benchmark or on another player's server. The log then has `paused: it lost the focus`: `phone-test.ps1` counts these lines, fails
+  a step that they left paused, and lets the long run go on within about 10 seconds, whose paused frames are in its table too.
 - **A save cut off while it was written:** `SaveWriter` moves the old save to `<name>.old` before the new one takes its name. When only the `.old` one is
   there, the app gives it its name back before the game starts (`Start/SaveFolders`). It deletes nothing.
 - The game's `--continue` also takes a cut-off save's `_current<N>` or `.old` folder, so the app picks the save itself and uses `--load`.
@@ -165,6 +172,8 @@ The game needs more memory than iOS gives an app by default, so the app asks for
 - SideStore does not turn the limit on for a free Apple account (**Verified** in SideSign 752d1ef, `Feature.freeFeatures`).
 - **Observed** on an iPhone 18 Pro, iOS 27.3.1: 8192 MB with the build of c9be08d87, 6144 MB with every build before it on the same iOS. That build is the
   first with the request above and with `LSSupportsGameMode` and a games `LSApplicationCategoryType` in `Info.plist`; which of them did it was not tested apart.
+- **Observed** with 595b03246 on the same phone: while a phone call covered the app the limit was 6144 MB (5020.7 used, 1123.3 left) and iOS warned of low
+  memory; afterwards it was 8192 MB again.
 - `Logs/log.txt` has the limit in the line `phone     starting ...`. Under 5 GB the start screen warns the player (`Start/MemoryWarning`), but starts the
   game all the same.
 

@@ -15865,3 +15865,12 @@ msgstr "Vuelve a instalar Meitou con la versión más reciente de iloader. No bo
 
 msgid "Which iPhones work"
 msgstr "Qué iPhone sirven"
+
+msgid "Checking the app..."
+msgstr "Comprobando la app..."
+
+msgid "All checks passed"
+msgstr "Todas las comprobaciones superadas"
+
+msgid "A check of the app failed. The details are in meitou-ios.log."
+msgstr "Ha fallado una comprobación de la app. Los detalles están en meitou-ios.log."

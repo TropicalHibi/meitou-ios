@@ -8,36 +8,57 @@ internal abstract class Panel : UIView
     /// <summary>
     /// The space round the panel's contents and between them, in points.
     /// </summary>
-    private const float Space = 12;
+    protected const float Space = 12;
 
     /// <summary>
-    /// The panel's largest width, in points, so that lines stay short enough to read.
+    /// The panel's width where its buttons fit, in points, so that lines stay short enough to read, and its largest width.
     /// </summary>
-    private const float LargestWidth = 560;
+    private const float UsualWidth = 500, LargestWidth = 560;
+
+    /// <summary>
+    /// How strongly the panel keeps to its usual width: more than its texts, which wrap, and less than its buttons.
+    /// </summary>
+    private const float WidthPriority = 500;
+
+    /// <summary>
+    /// The sand colour of the panel's buttons.
+    /// </summary>
+    private static readonly UIColor Sand = UIColor.FromRGB(224, 185, 112);
 
     /// <summary>
     /// Builds an empty panel.
     /// </summary>
     protected Panel()
     {
-        BackgroundColor = UIColor.Black.ColorWithAlpha(0.65f);
+        BackgroundColor = UIColor.FromRGBA(28, 26, 28, 219);
+        TintColor = Sand;
         Layer.CornerRadius = Space;
+        Layer.BorderWidth = 1;
+        Layer.BorderColor = UIColor.FromRGB(58, 53, 46).CGColor;
     }
 
     /// <summary>
-    /// Puts the panel at the top of <paramref name="view"/>, clear of the Dynamic Island and the round corners.
+    /// Whether the panel may always take its largest width, for a long text. Set before <see cref="Place"/>.
+    /// </summary>
+    protected bool Wide { get; set; }
+
+    /// <summary>
+    /// Puts the panel at the top left of <paramref name="view"/>, clear of the Dynamic Island and the round corners.
     /// </summary>
     public void Place(UIView view)
     {
         TranslatesAutoresizingMaskIntoConstraints = false;
         view.AddSubview(this);
         UILayoutGuide safe = view.SafeAreaLayoutGuide;
+        NSLayoutConstraint usualWidth = WidthAnchor.ConstraintLessThanOrEqualTo(Wide ? LargestWidth : UsualWidth);
+        usualWidth.Priority = WidthPriority;
 
         NSLayoutConstraint.ActivateConstraints(
         [
             TopAnchor.ConstraintEqualTo(safe.TopAnchor, Space),
-            CenterXAnchor.ConstraintEqualTo(safe.CenterXAnchor),
-            WidthAnchor.ConstraintLessThanOrEqualTo(safe.WidthAnchor, 1, -2 * Space),
+            LeadingAnchor.ConstraintEqualTo(safe.LeadingAnchor),
+            TrailingAnchor.ConstraintLessThanOrEqualTo(safe.TrailingAnchor),
+            usualWidth,
             WidthAnchor.ConstraintLessThanOrEqualTo(LargestWidth),
             BottomAnchor.ConstraintLessThanOrEqualTo(safe.BottomAnchor, -Space),
         ]);
@@ -73,12 +94,18 @@ internal abstract class Panel : UIView
     /// <summary>
     /// White text over as many lines as it takes.
     /// </summary>
-    protected static UILabel NewLabel() => new()
+    protected static UILabel NewLabel()
     {
-        Lines = 0,
-        TextColor = UIColor.White,
-        Font = UIFont.PreferredBody!,
-    };
+        UILabel label = new()
+        {
+            Lines = 0,
+            TextColor = UIColor.White,
+            Font = UIFont.PreferredBody!,
+        };
+        label.SetContentCompressionResistancePriority((float)UILayoutPriority.DefaultLow, UILayoutConstraintAxis.Horizontal);
+
+        return label;
+    }
 
     /// <summary>
     /// Lets <paramref name="label"/> be cut before the panel's buttons and other texts are, such as with a large text size in iOS's settings.

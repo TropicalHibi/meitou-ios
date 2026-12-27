@@ -15865,3 +15865,12 @@ msgstr "Réinstallez Meitou avec la dernière version d'iloader. Ne supprimez pa
 
 msgid "Which iPhones work"
 msgstr "Quels iPhone conviennent"
+
+msgid "Checking the app..."
+msgstr "Vérification de l'app..."
+
+msgid "All checks passed"
+msgstr "Toutes les vérifications ont réussi"
+
+msgid "A check of the app failed. The details are in meitou-ios.log."
+msgstr "Une vérification de l'app a échoué. Les détails sont dans meitou-ios.log."

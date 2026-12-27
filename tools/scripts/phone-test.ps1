@@ -300,10 +300,18 @@ function Test-Step([string] $Step, [string] $Kind = $Step, [string] $Expected = 
     if ($good -and $Expected -eq "ended") { $good = Test-LastRun $Name $Step "the game ended with code 0" }
     $doubts = @(if ($Proof -and -not (Test-LastRun $Name $Step $Proof)) { "the log lacks '$Proof'" }
         if ($Kind -eq "shaders") { Get-ShaderDoubt }
+        # "paused" is meant to be paused.
+        if ($Kind -ne "paused") { Get-PauseDoubt $Name $Step }
         if ($Kind -like "bench*" -and -not $Uncounted) { Get-BenchmarkDoubts $Name })
     $but = if ($doubts.Count -gt 0) { ", but $($doubts -join ' and ')" } else { "" }
     $what = if ($Uncounted) { "$result, a first run that does not count" } else { $result }
     Format-Result $Name ($good -and $doubts.Count -eq 0) "$what$but$(Get-FrameText $Name $Step)$(Get-BenchmarkText $Name)"
+}
+
+# Says that the game paused itself because the app was left or something covered it, or nothing. "stress" lets it go on, other steps stay paused.
+function Get-PauseDoubt([string] $Name, [string] $Step) {
+    $times = @(Get-LastRun $Name $Step | Select-String -SimpleMatch "game      paused: it lost the focus").Count
+    if ($times -gt 0) { "times the game paused itself, since the app was left or something such as a call or Control Center covered it: $times" }
 }
 
 # Why the shader check did not pass, or nothing: the app says "done" however it went.
@@ -576,6 +584,8 @@ function Test-Stress {
 
     $problem = Get-StressProblem $result
     $squads = if ($line.Large -ge 0) { "large enemy squads from minute $($line.Large)" } else { "without the large enemy squads" }
+    $paused = Get-PauseDoubt "stress" "newgame"
+    if ($paused) { $squads += ", $paused" }
     Format-Result "stress" (-not $problem) "$(if ($problem) { $problem } else { $result }) after $($stressRows.Count) of $StressMinutes minutes, $squads"
     if (-not $stopped) { "     Meitou may still run on the phone: close it in the app switcher, and don't play on in this game" }
     Get-StressTable

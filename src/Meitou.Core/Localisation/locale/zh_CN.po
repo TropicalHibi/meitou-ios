@@ -16655,3 +16655,12 @@ msgstr "请用最新版 iloader 重新安装 Meitou。不要先删除应用，�
 
 msgid "Which iPhones work"
 msgstr "哪些 iPhone 可用"
+
+msgid "Checking the app..."
+msgstr "正在检查应用..."
+
+msgid "All checks passed"
+msgstr "所有检查均已通过"
+
+msgid "A check of the app failed. The details are in meitou-ios.log."
+msgstr "应用的一项检查失败。详情见 meitou-ios.log。"
