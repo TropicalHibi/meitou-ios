@@ -1285,6 +1285,12 @@ sealed partial class PlayerInterface
             || Warning.IsOpen || RulesPrompt.IsOpen);
 
     /// <summary>
+    /// A window is open over the world or the title screen. Build mode's plates are none.
+    /// </summary>
+    internal bool WindowOpen => Exchange.ActiveExchange is not null || ShopSignPicker.IsOpen
+        || FaithfulScreens.OpenScreens.Any(screen => screen is not ("build" or "title"));
+
+    /// <summary>
     /// What a base was arranged from: when it changes, the base is arranged again.
     /// </summary>
     readonly record struct UiBaseKey(WorldSnapshot Snapshot, Vector2 Mouse, int Width, int Height, UiMode Mode, GameLanguage Language,
@@ -1531,8 +1537,7 @@ sealed partial class PlayerInterface
         PointerPanel.AddPointerRefill(controls);
         ContextMenuWindow.AddContextMenu(controls);
         if (!NativeMeitouHud) ChatPanel.AddPopup(controls);
-        // On a phone a dialog fills the screen, and the button would cover its close button.
-        if (PhoneScreen is null || !NativeFrontendDialogActive) FeedbackPanel.AddFeedbackButton(controls);
+        FeedbackPanel.AddFeedbackButton(controls);
         MemoryWarning.AddMemoryWarning(controls);
     }
 

@@ -168,7 +168,7 @@ rule for every device. Without the option nothing changes.
 - `InterfaceNeeds` tells the host each frame whether a menu is open and where the text field being edited is, for a phone's keyboard.
 - **Verified** by drawing them on Linux (llvmpipe) as on an iPhone mini, an iPhone 18 Pro and an iPad: these windows inside the free part of the screen.
   The check "Menu sizes" repeats the arithmetic.
-- The Feedback button is away while a dialog is open: it would cover the close button.
+- The Feedback button is away while a dialog or a window is open: it would cover the close button.
 
 ### The phone layout
 
@@ -178,6 +178,8 @@ With `--phone-screen` and Meitou's own HUD (`PlayerInterface.MobileHud`) two rai
 - **Left** (`MobileInspector`): Esc, Shift, Save, Alt, Ctrl and X, held while a finger is on them (`MobileKeys`); Body and Stats open a panel over the
   small card at the bottom. In build mode the last two turn the building.
 - **Right** (`MobileHud`): Menus, Orders and Ownership open a panel; Build; zoom. The floor stepper, speeds and clock are along the top.
+- The arrow at a rail's bottom folds it to a tab in the arrow's place and opens it again (`MobileHud.DrawFold`). The choice is kept in `HudLayout` of
+  `meitou.user.json` and saved at once. Build mode's rail does not fold.
 - One panel is open at a time, and Esc closes it. Everything keeps to `PhoneScreen.Room`. Tutorial notes stand right of the left rail.
 - With a building held, a tap elsewhere brings it there and a tap on it builds it (`BuildMode`).
 - **Verified** by drawing it on Linux with stand-in textures as on the three devices above; a PC's HUD drew the same picture as before.
