@@ -5,8 +5,8 @@ that Core, Data, Simulation and the game's assembly work, without game files (`C
 [platform's parts](#the-platforms-parts) in the game's place, under a panel about [the player's Kenshi files](#the-kenshi-files). The panel's buttons then
 [start the game](#starting-the-game).
 
-- The screen pulses: blue while the checks run, then green (all passed) or red (one failed). A tap or a key makes it flash white, and a soft tone
-  sounds every two seconds. Orange: Metal or the test screen failed; the reason is in the logs.
+- The screen pulses: blue while the checks run, then green (all passed) or red (one failed). A soft tone sounds every two seconds. Orange: Metal or
+  the test screen failed; the reason is in the logs.
 - `Logs/log.txt` in the same folder as the log below is the game's own log: the folders, frame times, input, sound and interruptions of the test screen.
 - The log is `meitou-ios.log` in the Files app, On My iPhone > Meitou; the launch before is in `meitou-ios-previous.log`. Each line is on disk before
   the next step, so after a crash the last `START` line names the check that was running.

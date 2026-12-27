@@ -14,7 +14,7 @@ namespace Meitou.Ios.Trial;
 
 /// <summary>
 /// Stands in for the game until the player starts it: uses the phone's display, input, sound and folders the way the game does, on the game's own
-/// thread. The screen pulses, blue while the checks run and then green or red; a tap or a key makes it flash. What happens goes to the game's log.
+/// thread. The screen pulses, blue while the checks run and then green or red. What happens, taps and keys too, goes to the game's log.
 /// </summary>
 internal sealed class TestScreen(PhoneDisplay display)
 {
@@ -24,19 +24,14 @@ internal sealed class TestScreen(PhoneDisplay display)
     private const int SampleRate = 44100;
 
     /// <summary>
-    /// Seconds from one brightest moment to the next, and seconds a flash takes to fade.
+    /// Seconds from one brightest moment to the next.
     /// </summary>
-    private const double PulseSeconds = 4, FlashSeconds = 0.4;
+    private const double PulseSeconds = 4;
 
     /// <summary>
     /// How the checks ended: 0 while they run, 1 passed, -1 failed. Written by their thread.
     /// </summary>
     private volatile int _result;
-
-    /// <summary>
-    /// When a tap or key last came (Stopwatch ticks); 0 before the first.
-    /// </summary>
-    private long _flashStamp;
 
     /// <summary>
     /// The game takes over.
@@ -99,26 +94,17 @@ internal sealed class TestScreen(PhoneDisplay display)
     }
 
     /// <summary>
-    /// Logs every event; a key or a click also flashes the screen. Typed text is counted, not logged.
+    /// Logs every event. Typed text is counted, not logged.
     /// </summary>
     private void HookInput(IGameInput input)
     {
-        input.KeyDown += key => Flash($"key {key} down");
+        input.KeyDown += key => Console.WriteLine($"trial     key {key} down");
         input.KeyUp += key => Console.WriteLine($"trial     key {key} up");
         input.Typed += _ => Console.WriteLine("trial     a character typed");
         input.PointerPlaced += at => Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"trial     pointer at {at.X:0}, {at.Y:0}"));
-        input.ButtonDown += button => Flash($"button {button} down");
+        input.ButtonDown += button => Console.WriteLine($"trial     button {button} down");
         input.ButtonUp += button => Console.WriteLine($"trial     button {button} up");
         input.FocusChanged += focused => Console.WriteLine($"trial     {(focused ? "in front" : "no longer in front")}");
-    }
-
-    /// <summary>
-    /// Logs an event and starts a flash.
-    /// </summary>
-    private void Flash(string what)
-    {
-        _flashStamp = Stopwatch.GetTimestamp();
-        Console.WriteLine($"trial     {what}");
     }
 
     /// <summary>
@@ -154,14 +140,12 @@ internal sealed class TestScreen(PhoneDisplay display)
     }
 
     /// <summary>
-    /// The pulsing colour of the checks' result, towards white while a flash fades.
+    /// The pulsing colour of the checks' result.
     /// </summary>
     private ClearColour ColourNow()
     {
         double time = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
         float pulse = (float)(0.7 + (0.3 * Math.Cos(time * Math.Tau / PulseSeconds)));
-        double since = _flashStamp == 0 ? FlashSeconds : Stopwatch.GetElapsedTime(_flashStamp).TotalSeconds;
-        float flash = (float)Math.Max(0, 1 - (since / FlashSeconds));
 
         (float red, float green, float blue) = _result switch
         {
@@ -170,8 +154,6 @@ internal sealed class TestScreen(PhoneDisplay display)
             _ => (0.8f, 0f, 0f),
         };
 
-        return new ClearColour(Lit(red), Lit(green), Lit(blue), 1);
-
-        float Lit(float value) => float.Lerp(value * pulse, 1, flash);
+        return new ClearColour(red * pulse, green * pulse, blue * pulse, 1);
     }
 }
