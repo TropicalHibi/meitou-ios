@@ -115,7 +115,7 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
 - The frame times are for coming down over the hour, not for comparing with the benchmark: the channel costs a little all the time, listing all characters
   once a minute costs a frame some, and the cable charges the phone, which may warm it. The run says nothing about touch.
 - **Observed** in one run on an iPhone 18 Pro, iOS 27.3.1, commit 595b03246 (Meitou v0.52.0), Potato, on the cable: no crash; 59.2, 57.8, 50.0, 42.4, 40.4
-  and 39.1 frames a second in the six parts of ten minutes; 5095 to 5358 MB at most; battery 38.1 to 49.2 °C, heat Serious from minute 7. The large squads
+  and 39.1 frames a second in the six parts of ten minutes; up to 5358 MB; battery 38.1 to 49.2 °C, heat Serious from minute 7. The large squads
   came from minute 20, so heat and fights are not told apart. The only stops of over 0.5 s, 0.5 and 3.8 s, came with a phone call that was declined.
 
 ### The benchmark
@@ -502,3 +502,8 @@ crash in, work in three fresh starts. The build window's storage line was not se
 | Play at 5x speed on the way into Squin, heat Serious | 26.5 ms a frame, with stops of up to 1.3 s; none noticed at 2x in Squin |
 | Meitou's benchmark at Shark, Potato, cool phone | 61.5 frames a second over the whole run, 58.9 in the flight; battery 30.7 to 38.8 °C; 4777 MB at most, no iOS warning |
 | The same after five other steps, and with the town's walking maps still to build ([why it matters](#the-benchmark)) | 39.5 frames a second over the whole run, 31.4 in the flight; battery 38.0 to 44.2 °C; 5038 MB at most, 13 iOS warnings |
+
+**Verified** by hand on the same phone (PR #32, commit a3d5688d, on Meitou v0.52.0): the start screen is dark with the planets in light and dark mode, without
+a flash or a beep, and its buttons work with the phone held either way round. Leaving the app, locking the phone and Control Center pause a game, which goes on
+at its speed from before; a game that was paused stays paused. The touch buttons work, every window's X can be tapped, and the side bars fold and stay folded.
+The settings are right. `phone-test.ps1`, the benchmark and the test of [the memory request](#the-memory-limit) with a new iloader were not run on this build.
