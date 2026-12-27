@@ -15862,3 +15862,12 @@ msgstr "Установіть Meitou ще раз за допомогою найн
 
 msgid "Which iPhones work"
 msgstr "Які iPhone підходять"
+
+msgid "Checking the app..."
+msgstr "Перевірка застосунку..."
+
+msgid "All checks passed"
+msgstr "Усі перевірки пройдено"
+
+msgid "A check of the app failed. The details are in meitou-ios.log."
+msgstr "Одну з перевірок застосунку не пройдено. Подробиці в meitou-ios.log."

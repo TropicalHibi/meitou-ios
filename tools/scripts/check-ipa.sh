@@ -79,6 +79,11 @@ check_icon() {
   done
 }
 
+# Without its picture the start screen is only dark and says nothing.
+check_start_picture() {
+  [ -s StartPicture.png ] || problem "StartPicture.png is missing."
+}
+
 check_licences() {
   local file
   for file in LICENSE LICENSE-EXCEPTION.md THIRD_PARTY_NOTICES.md; do
@@ -107,6 +112,7 @@ check_unsigned
 check_memory_request
 check_game_files
 check_icon
+check_start_picture
 check_licences
 check_platforms
 otool -L "$executable"

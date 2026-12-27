@@ -44,6 +44,9 @@
   <true/>
   <key>UILaunchScreen</key>
   <dict/>
+  <!-- Without this the launch screen is white on a phone in light mode, right before the dark start screen. -->
+  <key>UIUserInterfaceStyle</key>
+  <string>Dark</string>
   <key>UIApplicationSceneManifest</key>
   <dict>
     <key>UIApplicationSupportsMultipleScenes</key>

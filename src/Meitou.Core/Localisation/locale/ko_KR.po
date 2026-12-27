@@ -15857,3 +15857,12 @@ msgstr "최신 버전의 iloader로 Meitou를 다시 설치하세요. 먼저 앱
 
 msgid "Which iPhones work"
 msgstr "작동하는 iPhone"
+
+msgid "Checking the app..."
+msgstr "앱을 확인하는 중..."
+
+msgid "All checks passed"
+msgstr "모든 확인 통과"
+
+msgid "A check of the app failed. The details are in meitou-ios.log."
+msgstr "앱 확인 중 하나가 실패했습니다. 자세한 내용은 meitou-ios.log에 있습니다."

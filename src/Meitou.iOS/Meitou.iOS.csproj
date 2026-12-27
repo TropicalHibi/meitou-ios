@@ -58,6 +58,10 @@
   <ItemGroup>
     <BundleResource Include="AppIcon/AppIcon60x60@2x.png;AppIcon/AppIcon60x60@3x.png" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
+  <!-- The start screen's picture (Display/StartPicture.cs), Meitou's own. -->
+  <ItemGroup>
+    <BundleResource Include="../../assets/branding/meitou-icon-2048.png" LogicalName="StartPicture.png" />
+  </ItemGroup>
   <ItemGroup>
     <TrimmerRootDescriptor Include="Trimming/KeptTypes.xml" />
   </ItemGroup>

@@ -56,14 +56,32 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
         Window.MakeKeyAndVisible();
         _view.BecomeFirstResponder();
 
+        StartPicture picture = new();
+        if (_view.Screen is not null) picture.Place(_touch.View!);
         _files = new FilesPanel(_view.Input);
         _files.Place(_touch.View!);
         BenchmarkPanel benchmark = new();
         benchmark.Place(_touch.View!);
 
         _launcher = Start(_view, _files, benchmark);
-        _launcher.GameStarted = _touch.ShowControls;
-        _launcher.GameEnded = _touch.HideControls;
+        ConnectGame(_launcher, _touch, picture);
+    }
+
+    /// <summary>
+    /// The touch controls come and go with the game; the start screen's picture makes room for it, or for a failure, and does not come back.
+    /// </summary>
+    private static void ConnectGame(GameLauncher launcher, PlayController touch, StartPicture picture)
+    {
+        launcher.GameStarted = kenshi =>
+        {
+            picture.Drop();
+            touch.ShowControls(kenshi);
+        };
+        launcher.GameEnded = () =>
+        {
+            picture.Drop();
+            touch.HideControls();
+        };
     }
 
     /// <summary>
@@ -126,11 +144,11 @@ public sealed class SceneDelegate : UIResponder, IUIWindowSceneDelegate
         thread?.Start(
             error => view.BeginInvokeOnMainThread(() => launcher.Failed(error)),
             (code, error) => view.BeginInvokeOnMainThread(() => launcher.Ended(code, error)));
-        CheckRun.Start(view.MetalDescription, passed =>
+        CheckRun.Start(view.MetalDescription, passed => view.BeginInvokeOnMainThread(() =>
         {
-            screen?.ShowResult(passed);
-            view.BeginInvokeOnMainThread(launcher.ChecksEnded);
-        });
+            files.ShowChecks(passed);
+            launcher.ChecksEnded();
+        }));
 
         return launcher;
     }

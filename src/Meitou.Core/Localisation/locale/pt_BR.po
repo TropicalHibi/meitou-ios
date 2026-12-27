@@ -16272,3 +16272,12 @@ msgstr "Instale o Meitou de novo com a versão mais recente do iloader. Não apa
 
 msgid "Which iPhones work"
 msgstr "Quais iPhones funcionam"
+
+msgid "Checking the app..."
+msgstr "Verificando o app..."
+
+msgid "All checks passed"
+msgstr "Todas as verificações passaram"
+
+msgid "A check of the app failed. The details are in meitou-ios.log."
+msgstr "Uma verificação do app falhou. Os detalhes estão em meitou-ios.log."

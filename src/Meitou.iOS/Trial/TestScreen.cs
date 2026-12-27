@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using Meitou.Content;
 using Meitou.Game.Audio;
@@ -14,7 +13,7 @@ namespace Meitou.Ios.Trial;
 
 /// <summary>
 /// Stands in for the game until the player starts it: uses the phone's display, input, sound and folders the way the game does, on the game's own
-/// thread. The screen pulses, blue while the checks run and then green or red. What happens, taps and keys too, goes to the game's log.
+/// thread. The screen is dark, for the start screen's picture and panels. What happens, taps and keys too, goes to the game's log.
 /// </summary>
 internal sealed class TestScreen(PhoneDisplay display)
 {
@@ -24,14 +23,9 @@ internal sealed class TestScreen(PhoneDisplay display)
     private const int SampleRate = 44100;
 
     /// <summary>
-    /// Seconds from one brightest moment to the next.
+    /// The dark round the planets on the app's icon.
     /// </summary>
-    private const double PulseSeconds = 4;
-
-    /// <summary>
-    /// How the checks ended: 0 while they run, 1 passed, -1 failed. Written by their thread.
-    /// </summary>
-    private volatile int _result;
+    private static readonly ClearColour Dark = new(14 / 255f, 13 / 255f, 16 / 255f, 1);
 
     /// <summary>
     /// The game takes over.
@@ -42,11 +36,6 @@ internal sealed class TestScreen(PhoneDisplay display)
     /// The frames' times, for the log.
     /// </summary>
     private readonly FrameTimes _times = new("trial");
-
-    /// <summary>
-    /// Shows how the checks ended.
-    /// </summary>
-    public void ShowResult(bool passed) => _result = passed ? 1 : -1;
 
     /// <summary>
     /// Ends <see cref="Run"/> after the running frame.
@@ -120,7 +109,7 @@ internal sealed class TestScreen(PhoneDisplay display)
     }
 
     /// <summary>
-    /// Clears the screen to the moment's colour through the game's own Metal context.
+    /// Clears the screen through the game's own Metal context.
     /// </summary>
     private void DrawFrame(MetalContext context)
     {
@@ -131,29 +120,11 @@ internal sealed class TestScreen(PhoneDisplay display)
         }
 
         GpuTexture target = context.Backbuffer;
-        RenderTarget colour = new(target.Attachment(), LoadOp.Clear, ColourNow());
+        RenderTarget colour = new(target.Attachment(), LoadOp.Clear, Dark);
         context.Frame.Commands.BeginRendering(new RenderingDesc(colour, default, target.Desc.Width, target.Desc.Height));
         context.Frame.Commands.EndRendering();
         context.EndFrame();
 
         _times.Add(context.LastGpuMilliseconds);
-    }
-
-    /// <summary>
-    /// The pulsing colour of the checks' result.
-    /// </summary>
-    private ClearColour ColourNow()
-    {
-        double time = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
-        float pulse = (float)(0.7 + (0.3 * Math.Cos(time * Math.Tau / PulseSeconds)));
-
-        (float red, float green, float blue) = _result switch
-        {
-            0 => (0.05f, 0.3f, 0.95f),
-            > 0 => (0f, 0.6f, 0.2f),
-            _ => (0.8f, 0f, 0f),
-        };
-
-        return new ClearColour(red * pulse, green * pulse, blue * pulse, 1);
     }
 }

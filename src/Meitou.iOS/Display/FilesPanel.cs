@@ -8,11 +8,31 @@ using Meitou.Localisation;
 namespace Meitou.Ios.Display;
 
 /// <summary>
-/// The panel over the test screen: a warning when there is too little memory, what the app found of the player's Kenshi files, a button to check
+/// The panel over the test screen: how the app's checks ended, a warning when there is too little memory, what the app found of the player's Kenshi files, a button to check
 /// again, a try of copy and paste, and the buttons that start the game.
 /// </summary>
 internal sealed class FilesPanel : Panel
 {
+    /// <summary>
+    /// The space round the text in the red bar, in points.
+    /// </summary>
+    private const float BarSpace = 8;
+
+    /// <summary>
+    /// The red of a failed check.
+    /// </summary>
+    private static readonly UIColor Red = UIColor.FromRGB(163, 42, 32);
+
+    /// <summary>
+    /// How the app's checks ended.
+    /// </summary>
+    private readonly UILabel _checks = NewLabel();
+
+    /// <summary>
+    /// The bar round it, which is red after a failure.
+    /// </summary>
+    private readonly UIStackView _checksBar;
+
     /// <summary>
     /// The text about the Kenshi files.
     /// </summary>
@@ -45,6 +65,10 @@ internal sealed class FilesPanel : Panel
     {
         _check = new KenshiCheck(text => Show(_files, text), folder => BeginInvokeOnMainThread(() => KenshiReady?.Invoke(folder)));
         ClipboardTrial clipboard = new(input, ShowNote);
+        _checks.Text = Loc.Tr("Checking the app...");
+        _checks.TextColor = UIColor.LightGray;
+        _checks.Font = UIFont.PreferredFootnote!;
+        _checksBar = Stack(UILayoutConstraintAxis.Vertical, _checks);
 
         string? warning = MemoryWarning.For(MemoryUse.Limit());
         UIButton phones = Button(Loc.Tr("Which iPhones work"), () => WebPage.Open(MemoryWarning.PhonesPage));
@@ -69,7 +93,7 @@ internal sealed class FilesPanel : Panel
         _starts = [.. play, .. tests];
         AllowStart(false, hasSave: false);
         CutFirst(_files);
-        Fill(Stack(UILayoutConstraintAxis.Vertical, WarningLabel(warning), _files, buttons, Stack(UILayoutConstraintAxis.Horizontal, play),
+        Fill(Stack(UILayoutConstraintAxis.Vertical, _checksBar, WarningLabel(warning), _files, buttons, Stack(UILayoutConstraintAxis.Horizontal, play),
             Stack(UILayoutConstraintAxis.Horizontal, tests), _note));
     }
 
@@ -89,6 +113,25 @@ internal sealed class FilesPanel : Panel
     public void AllowStart(bool allowed, bool hasSave)
     {
         foreach (UIButton start in _starts) start.Enabled = allowed && (start != _continue || hasSave);
+    }
+
+    /// <summary>
+    /// Shows how the app's checks ended: a quiet line when all passed, a red bar when one failed. Main thread.
+    /// </summary>
+    public void ShowChecks(bool passed)
+    {
+        if (passed)
+        {
+            _checks.Text = "\u2713 " + Loc.Tr("All checks passed");
+            return;
+        }
+
+        _checks.Text = Loc.Tr("A check of the app failed. The details are in meitou-ios.log.");
+        _checks.TextColor = UIColor.White;
+        _checksBar.BackgroundColor = Red;
+        _checksBar.Layer.CornerRadius = BarSpace;
+        _checksBar.LayoutMarginsRelativeArrangement = true;
+        _checksBar.LayoutMargins = new UIEdgeInsets(BarSpace, BarSpace, BarSpace, BarSpace);
     }
 
     /// <summary>
