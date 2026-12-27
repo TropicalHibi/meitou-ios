@@ -103,6 +103,7 @@ numbers filled in. If the app closes during the run, open it again: it offers to
 
 ## 5. Keep your saves safe
 
+- Leaving the app, locking the phone or opening Control Center pauses your game. Unpause it yourself when you are back.
 - Leaving the app saves your game into the slot `autosave-left`. The game's own autosaves and your named saves are not touched.
 - **All your games share that slot.** Before you start a new game, save the old one under a name, or leaving the new one writes over it.
 - To copy your saves out, open the Files app, go to On My iPhone > Meitou > Meitou, hold the `save` folder and copy it, for example into iCloud Drive.

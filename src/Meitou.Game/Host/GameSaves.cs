@@ -195,8 +195,7 @@ sealed class GameSaves(GameHost host)
     {
         if (SaveWrite is { IsCompleted: false } || GamePlatform.Current.TakeSaveAsked() is not { } finished) return;
 
-        bool playing = host.GameOptions.Benchmark is null && !host.Transitions.Covered && !host.Player.TitleOpen;
-        bool possible = playing && SavesAvailable(out _) && host.LocalSession.World.Player.Exists;
+        bool possible = host.Transitions.InPlay && SavesAvailable(out _) && host.LocalSession.World.Player.Exists;
         if (!possible || QuickSaveNow(GamePlatform.LeaveFolder()) is not { } write)
         {
             finished(false);
