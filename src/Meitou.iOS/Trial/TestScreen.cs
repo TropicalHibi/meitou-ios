@@ -1,6 +1,5 @@
 using System.Globalization;
 using Meitou.Content;
-using Meitou.Game.Audio;
 using Meitou.Game.Host;
 using Meitou.Game.Host.Input;
 using Meitou.Game.Rendering.Gpu;
@@ -12,16 +11,11 @@ using Meitou.Ios.Files;
 namespace Meitou.Ios.Trial;
 
 /// <summary>
-/// Stands in for the game until the player starts it: uses the phone's display, input, sound and folders the way the game does, on the game's own
+/// Stands in for the game until the player starts it: uses the phone's display, input and folders the way the game does, on the game's own
 /// thread. The screen is dark, for the start screen's picture and panels. What happens, taps and keys too, goes to the game's log.
 /// </summary>
 internal sealed class TestScreen(PhoneDisplay display)
 {
-    /// <summary>
-    /// The sound's sample rate in Hz, the game's.
-    /// </summary>
-    private const int SampleRate = 44100;
-
     /// <summary>
     /// The dark round the planets on the app's icon.
     /// </summary>
@@ -53,7 +47,6 @@ internal sealed class TestScreen(PhoneDisplay display)
         TryFolders();
         using IGameInput input = display.OpenInput();
         HookInput(input);
-        using IAudioOutput? sound = OpenSound();
         Console.WriteLine($"trial     a Metal call takes {MetalCalls.AverageTime(display)}");
         using MetalContext context = new(display);
 
@@ -94,18 +87,6 @@ internal sealed class TestScreen(PhoneDisplay display)
         input.ButtonDown += button => Console.WriteLine($"trial     button {button} down");
         input.ButtonUp += button => Console.WriteLine($"trial     button {button} up");
         input.FocusChanged += focused => Console.WriteLine($"trial     {(focused ? "in front" : "no longer in front")}");
-    }
-
-    /// <summary>
-    /// Plays the test tone until it is disposed; null, with the reason in the log, when there is no sound.
-    /// </summary>
-    private static IAudioOutput? OpenSound()
-    {
-        TestTone tone = new(SampleRate);
-        IAudioOutput? sound = GamePlatform.Current.OpenAudio(SampleRate, tone.Fill, null, out string? error);
-        if (sound is null) Console.Error.WriteLine($"audio     none: {error}");
-
-        return sound;
     }
 
     /// <summary>

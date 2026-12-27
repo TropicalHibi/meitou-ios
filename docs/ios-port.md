@@ -6,9 +6,8 @@ that Core, Data, Simulation and the game's assembly work, without game files (`C
 [start the game](#starting-the-game).
 
 - The start screen is dark, with the planets of Meitou's icon (`assets/branding/meitou-icon-2048.png`) until something starts. The panel's first line says
-  whether the checks run or all passed; a red bar means that one failed. A soft tone sounds every two seconds. Orange: Metal or the test screen
-  failed; the reason is in the logs.
-- `Logs/log.txt` in the same folder as the log below is the game's own log: the folders, frame times, input, sound and interruptions of the test screen.
+  whether the checks run or all passed; a red bar means that one failed. Orange: Metal or the test screen failed; the reason is in the logs.
+- `Logs/log.txt` in the same folder as the log below is the game's own log: the folders, frame times, input and interruptions of the test screen.
 - The log is `meitou-ios.log` in the Files app, On My iPhone > Meitou; the launch before is in `meitou-ios-previous.log`. Each line is on disk before
   the next step, so after a crash the last `START` line names the check that was running.
 - It is not in `MeitouClient.slnx`, so desktop builds do not need the iOS workload.
