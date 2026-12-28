@@ -1,7 +1,8 @@
 # Meitou on an iPhone: install guide
 
 **This is an early version.** Singleplayer runs with touch controls, saves and the lowest graphics preset. In busy towns the game can stop for a moment
-now and then, and the phone gets warm. What works so far is on the [progress page](https://github.com/TropicalHibi/meitou-ios/issues/18).
+now and then, and the phone gets hot. Read the [known problems](ios-known-problems.md) first. What works so far is on the
+[progress page](https://github.com/TropicalHibi/meitou-ios/issues/18).
 
 ## What you need
 
@@ -11,19 +12,30 @@ now and then, and the phone gets warm. What works so far is on the [progress pag
 - A Windows PC with [iTunes](https://apps.microsoft.com/detail/9pb2mz1zmb1s), which iloader needs to reach the iPhone, and a cable.
   The PC needs about 14 GB free for a clean copy of Kenshi.
 - Your own copy of Kenshi. The app brings no game files.
-- An unsigned `.ipa` of the app. There is no release yet; [developers can build one](ios-port.md).
+- The app: on the PC, open the [releases page](https://github.com/TropicalHibi/meitou-ios/releases) and download the file ending in `.ipa` under Assets.
+- [iloader](https://github.com/nab138/iloader/releases), the free program that puts the app on the iPhone. Take version 2.4.8, which was tested, or a
+  newer one. Get it only from that GitHub page: its maker [warns](https://github.com/nab138/iloader) against other download sites.
+- An Apple account; a free one is enough.
 
 ## 1. Install the app
 
-1. Connect the iPhone and open [iloader](https://github.com/nab138/iloader) on the PC.
-2. Sign in with your Apple account, select the iPhone, choose Import IPA and pick the file.
-3. If the sign-in fails with error -29004: in iloader's settings, set the anisette server to "SideStore (.io)", choose Reset Anisette State, sign in again.
-4. Turn on Developer Mode on the iPhone, or the app does not open: Settings > Privacy & Security > Developer Mode, Restart, then after the
+1. On the PC, install iTunes and open it once. Then install iloader: under Assets on its page, take the Windows installer (`.exe`).
+2. Connect the iPhone to the PC, unlock it and tap Trust if it asks. Open iloader.
+3. Sign in with your Apple account, select the iPhone, choose Import IPA and pick the `.ipa` file.
+4. If the sign-in fails, for example with error -29004: iloader signs in through a so-called anisette server, and these are down at times. In iloader's
+   settings, choose another anisette server from the list, then Reset Anisette State, and sign in again. "SideStore (.io)" worked for us, but was down on
+   December 28, 2026. Others are "iloader", "StikStore" and "Jkcoxson (Mac)"; the names can differ between versions. If none works, try again later.
+   Error -20970 is [fixed](https://github.com/nab138/iloader/releases/tag/v2.4.8) in iloader 2.4.8.
+5. Turn on Developer Mode on the iPhone, or the app does not open: Settings > Privacy & Security > Developer Mode, Restart, then after the
    restart Enable and your passcode ([Apple](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)). The switch is there only once a computer has
    connected to the phone for this.
+6. Open Meitou. If iOS says that the developer is not trusted, see [below](#if-something-goes-wrong). You should see a dark screen with planets, and
+   "Kenshi's files are not here yet". If yellow text says that iOS gives too little memory, solve that first ([below](#if-something-goes-wrong)).
 
 **With a free Apple account the app stops opening after 7 days** ([Apple](https://developer.apple.com/support/compare-memberships/)). Install the same
-file again with the same account: your Kenshi files and saves stay ([section 4](#4-update-without-losing-files)).
+file again over it with the same account. Your Kenshi files and saves should stay: they did whenever the app was installed again before the 7 days were over,
+afterwards it was not tried yet. Do it a day early, and [copy out your saves](#5-keep-your-saves-safe) now and then. A free account also allows only 3 such
+apps on a phone at a time.
 
 ## 2. Copy Kenshi to the phone
 
@@ -64,6 +76,8 @@ folder into On My iPhone > Meitou with the Files app.
 the game itself has run, the bytes can differ: it may change `settings.cfg` in the phone's copy.
 
 ## 3. Play with touch
+
+On the start screen, tap New game, or Main menu for everything else. Loading takes about a minute. Later, Continue loads your newest save.
 
 To turn the camera, slide two fingers together over the world.
 
@@ -118,8 +132,8 @@ What is known not to work yet is in [known problems](ios-known-problems.md).
 | "not here yet" or "wrong place" | The folder must be On My iPhone > Meitou > Kenshi, with `data` in it |
 | "not complete" or "damaged" | Copy again; the panel names the files |
 | iOS says the developer is not trusted | Settings > General > VPN & Device Management: tap your Apple account, then Trust or Allow & Restart ([Apple](https://support.apple.com/118254)) |
-| The app does not open any more, a week after you installed it | Install it again (section 1); your files stay |
-| The start screen says iOS gives too little memory | Install it again with the newest iloader (section 1), over the old one and with the same Apple account. If the text stays, see [which iPhones work](ios-known-problems.md#which-iphones-work) |
+| The app does not open any more, a week after you installed it | Install it again over the old one (section 1); don't delete it |
+| The start screen says iOS gives too little memory | Install it again over the old one, with the same Apple account and the newest iloader. If the text stays, see [which iPhones work](ios-known-problems.md#which-iphones-work) |
 | The game stopped, or the app closed by itself | Close the app, open it again and send the logs |
 
 **To report a problem,** tap Feedback in the game. It opens a [form on GitHub](https://github.com/TropicalHibi/meitou-ios/issues/new?template=bug.yml) with

@@ -19,7 +19,7 @@ that Core, Data, Simulation and the game's assembly work, without game files (`C
 - A sideloading tool signs the `.ipa`, the frameworks in `Frameworks` included. No certificate or profile belongs in the repo or in the workflow.
   The build only gives the executable a signature without a certificate, which carries [the request for more memory](#the-memory-limit).
 - **Observed**: [iloader](https://github.com/nab138/iloader) installs it. When its sign-in failed with error -29004, "Reset Anisette State" and the
-  anisette server "SideStore (.io)" in its settings helped.
+  anisette server "SideStore (.io)" in its settings helped. On 2026-12-28 that server was down: the settings list others.
 - `.github/workflows/pr-tests.yml` runs the desktop's quick tests on every pull request, on Linux. It repeats the `quick` job of upstream's `tests.yml`:
   compare the two after an upstream sync. It leaves out the tests marked `[Slow]` (those that need Kenshi's files or a GPU are among them) and `[Bench]`
   (they assert a timing), and `tests.yml`'s replay checks on Windows and macOS. It does not build or check the iPhone app: `ios.yml` and
@@ -28,6 +28,14 @@ that Core, Data, Simulation and the game's assembly work, without game files (`C
   Xcode in both build files together.
 - On a Mac: `dotnet workload install ios --version 11.0.101.1`, every `tools/scripts/build-*-ios.sh` (needs CMake), then
   `dotnet publish src/Meitou.iOS -c Release`.
+
+### Releases
+
+- A release is the `.ipa` of a green run of `ios.yml` that passed the phone test, not a new build, renamed to `<tag>.ipa`. No app code may
+  differ between that run's commit and the tag.
+- Its tag and title are `meitou-<Meitou's version>-iOS-<app's version>`, such as `meitou-0.52.0-iOS-0.1`: the Meitou release it is based on, then
+  `ApplicationDisplayVersion`. Meitou's own releases use `v<version>`. The notes name the commit it was built from.
+- `ApplicationDisplayVersion` goes up before the first build after a release: bug reports name it.
 
 ## The game's assembly
 
@@ -115,8 +123,10 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
 - The frame times are for coming down over the hour, not for comparing with the benchmark: the channel costs a little all the time, listing all characters
   once a minute costs a frame some, and the cable charges the phone, which may warm it. The run says nothing about touch.
 - **Observed** in one run on an iPhone 18 Pro, iOS 27.3.1, commit 595b03246 (Meitou v0.52.0), Potato, on the cable: no crash; 59.2, 57.8, 50.0, 42.4, 40.4
-  and 39.1 frames a second in the six parts of ten minutes; 5095 to 5358 MB at most; battery 38.1 to 49.2 °C, heat Serious from minute 7. The large squads
-  came from minute 20, so heat and fights are not told apart. The only stops of over 0.5 s, 0.5 and 3.8 s, came with a phone call that was declined.
+  and 39.1 frames a second in the six parts of ten minutes; up to 5358 MB; battery 38.1 to 49.2 °C, heat Serious from minute 7. The large squads
+  came from minute 20. In minutes 40 to 60 it drew 41 frames a second between fights and 37 during them (stretches of 600 frames without and with a
+  `fight` line), with 33 to 49 bodies on the ground; in minutes 10 to 20, 58 and 55 with 8 to 13. Heat and what lies on the ground are not told apart.
+  The only stops of over 0.5 s, 0.5 and 3.8 s, came with a phone call that was declined.
 
 ### The benchmark
 
@@ -174,6 +184,8 @@ The game needs more memory than iOS gives an app by default, so the app asks for
   first with the request above and with `LSSupportsGameMode` and a games `LSApplicationCategoryType` in `Info.plist`; which of them did it was not tested apart.
 - **Observed** with 595b03246 on the same phone: while a phone call covered the app the limit was 6144 MB (5020.7 used, 1123.3 left) and iOS warned of low
   memory; afterwards it was 8192 MB again.
+- **Verified** on the same phone with iloader 2.4.8 (the app of a3d5688d under an ID of its own, so that no earlier grant counts): 8192 MB, all 25 checks
+  passed, no warning. The game was not played from that installation; every other result here comes from iloader 2.4.5 or older.
 - `Logs/log.txt` has the limit in the line `phone     starting ...`. Under 5 GB the start screen warns the player (`Start/MemoryWarning`), but starts the
   game all the same.
 
@@ -502,3 +514,10 @@ crash in, work in three fresh starts. The build window's storage line was not se
 | Play at 5x speed on the way into Squin, heat Serious | 26.5 ms a frame, with stops of up to 1.3 s; none noticed at 2x in Squin |
 | Meitou's benchmark at Shark, Potato, cool phone | 61.5 frames a second over the whole run, 58.9 in the flight; battery 30.7 to 38.8 °C; 4777 MB at most, no iOS warning |
 | The same after five other steps, and with the town's walking maps still to build ([why it matters](#the-benchmark)) | 39.5 frames a second over the whole run, 31.4 in the flight; battery 38.0 to 44.2 °C; 5038 MB at most, 13 iOS warnings |
+
+**Verified** by hand on the same phone (PR #32, commit a3d5688d, on Meitou v0.52.0): the start screen is dark with the planets in light and dark mode, without
+a flash or a beep, and its buttons work with the phone held either way round. Leaving the app, locking the phone and Control Center pause a game, which goes on
+at its speed from before; a game that was paused stays paused. The touch buttons work, every window's X can be tapped, and the side bars fold and stay folded.
+Loading a save, saving under a new name and loading that work. The settings are right, Feedback opens the filled-in form, Host only says that the
+server could not be started, and the message after the game ends is readable. `phone-test.ps1` and the
+benchmark were not run on this build.
