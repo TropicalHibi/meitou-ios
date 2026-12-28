@@ -20,13 +20,15 @@ If you try another iPhone, please [tell us how it runs](https://github.com/Tropi
 | iPhone | iOS | App | What worked | Preset | Benchmark |
 | --- | --- | --- | --- | --- | --- |
 | 18 Pro | 27.3.1 | Test build of December 26, 2026, on Meitou v0.50.0 | New game, touch controls, saving, loading, frame limit up to 120 | Potato | 59 frames a second on average, longest stop 0.20 s, up to 4.7 of 6 GB |
-| 18 Pro | 27.3.1 | Test build of December 27, 2026, on Meitou v0.52.0 | The same, folding side bars, pause when you leave the app | Potato | Not measured yet |
+| 18 Pro | 27.3.1 | Test build of December 27, 2026, on Meitou v0.52.0 | An hour of play by itself, with large fights, without a crash | Potato | Not measured |
+| 18 Pro | 27.3.1 | v0.1, on Meitou v0.52.0 | Touch controls, saving, loading, folding side bars, pause when you leave the app | Potato | Not measured yet |
 
 To add yours, tap Benchmark on the app's start screen, then Share result. The benchmark always draws 1920x1080 pixels, so your own game can run faster or slower.
 
 ## Seen on the iPhone
 
-- **It slows down when the phone gets hot.** In a test that played by itself for an hour in a busy town, on the charger, it went from 59 to 39 frames a second, probably from the heat and the growing fights. If the phone gets hot, lower Settings > Display > Frame limit, or take a break.
+- **It can slow down in a long session with many fights.** In a test that played by itself for an hour in a busy town, on the charger, it ran at 58 to 59 frames a second for 20 minutes. Then large enemy squads kept coming, and it fell to 39. Most of the slowdown stayed between the fights. By then many bodies and much blood lay on the ground and the phone was hot; which of these slowed it is not known.
+- **The phone gets hot.** In that test the battery reached 49 °C. Lower Settings > Display > Frame limit, or take a break.
 - **Short stops at the fastest game speed.** On a hot phone, 5x speed near a town caused stops of up to 1.3 seconds. We don't know the cause yet. At 2x in that town there were none.
 - **The graphics are basic.** The app starts on Potato, the lowest preset. That is the only one tested.
 - **It uses a lot of memory.** Play has used up to 5.2 GB. iOS allowed 8 GB, but only 6 GB while a phone call covered the game. iOS can close an app that goes over the limit, so save often.

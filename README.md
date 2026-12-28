@@ -6,7 +6,8 @@
 > Not affiliated with Lo-Fi Games or the MeitouClient team. Please don't
 > report iOS problems to them.
 >
-> **For players:** [Status](https://github.com/TropicalHibi/meitou-ios/issues/18) ·
+> **For players:** [Download](https://github.com/TropicalHibi/meitou-ios/releases) ·
+> [Status](https://github.com/TropicalHibi/meitou-ios/issues/18) ·
 > [Install guide](docs/ios-install.md) ·
 > [Supported devices](docs/ios-known-problems.md#which-iphones-work) ·
 > [Known problems](docs/ios-known-problems.md)

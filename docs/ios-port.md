@@ -29,6 +29,14 @@ that Core, Data, Simulation and the game's assembly work, without game files (`C
 - On a Mac: `dotnet workload install ios --version 11.0.101.1`, every `tools/scripts/build-*-ios.sh` (needs CMake), then
   `dotnet publish src/Meitou.iOS -c Release`.
 
+### Releases
+
+- A release is the `.ipa` of a green run of `ios.yml` that passed the phone test, not a new build, renamed to `Meitou-iOS-v<version>.ipa`. No app code may
+  differ between that run's commit and the tag.
+- Its tag is `ios-v<version>`, with the version of `ApplicationDisplayVersion`; Meitou's own releases use `v<version>`. The notes name the Meitou release it
+  is based on and the commit it was built from.
+- `ApplicationDisplayVersion` goes up before the first build after a release: bug reports name it.
+
 ## The game's assembly
 
 `Meitou.iOS.csproj` references `Meitou.Game.csproj` as it is, and the check "Game" calls its entry point with `--settings-schema`. The reference's
@@ -116,7 +124,9 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
   once a minute costs a frame some, and the cable charges the phone, which may warm it. The run says nothing about touch.
 - **Observed** in one run on an iPhone 18 Pro, iOS 27.3.1, commit 595b03246 (Meitou v0.52.0), Potato, on the cable: no crash; 59.2, 57.8, 50.0, 42.4, 40.4
   and 39.1 frames a second in the six parts of ten minutes; up to 5358 MB; battery 38.1 to 49.2 °C, heat Serious from minute 7. The large squads
-  came from minute 20, so heat and fights are not told apart. The only stops of over 0.5 s, 0.5 and 3.8 s, came with a phone call that was declined.
+  came from minute 20. In minutes 40 to 60 it drew 42 frames a second between fights and 37 during them, with 33 to 49 bodies on the ground; in minutes 10
+  to 20, 59 and 57 with 8 to 13. Heat and what lies on the ground are not told apart. The only stops of over 0.5 s, 0.5
+  and 3.8 s, came with a phone call that was declined.
 
 ### The benchmark
 
