@@ -19,7 +19,7 @@ that Core, Data, Simulation and the game's assembly work, without game files (`C
 - A sideloading tool signs the `.ipa`, the frameworks in `Frameworks` included. No certificate or profile belongs in the repo or in the workflow.
   The build only gives the executable a signature without a certificate, which carries [the request for more memory](#the-memory-limit).
 - **Observed**: [iloader](https://github.com/nab138/iloader) installs it. When its sign-in failed with error -29004, "Reset Anisette State" and the
-  anisette server "SideStore (.io)" in its settings helped.
+  anisette server "SideStore (.io)" in its settings helped. On 2026-12-28 that server was down: the settings list others.
 - `.github/workflows/pr-tests.yml` runs the desktop's quick tests on every pull request, on Linux. It repeats the `quick` job of upstream's `tests.yml`:
   compare the two after an upstream sync. It leaves out the tests marked `[Slow]` (those that need Kenshi's files or a GPU are among them) and `[Bench]`
   (they assert a timing), and `tests.yml`'s replay checks on Windows and macOS. It does not build or check the iPhone app: `ios.yml` and

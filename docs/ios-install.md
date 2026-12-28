@@ -23,7 +23,9 @@ now and then, and the phone gets hot. Read the [known problems](ios-known-proble
 1. On the PC, install iTunes and open it once. Then install iloader: under Assets on its page, take the Windows installer (`.exe`).
 2. Connect the iPhone to the PC, unlock it and tap Trust if it asks. Open iloader.
 3. Sign in with your Apple account, select the iPhone, choose Import IPA and pick the `.ipa` file.
-4. If the sign-in fails with error -29004: in iloader's settings, set the anisette server to "SideStore (.io)", choose Reset Anisette State, sign in again.
+4. If the sign-in fails, for example with error -29004: iloader signs in through a so-called anisette server, and these are down at times. In iloader's
+   settings, choose another anisette server from the list, then Reset Anisette State, and sign in again. "SideStore (.io)" worked for us, but was down on
+   December 28, 2026. Others are "iloader", "StikStore" and "Jkcoxson (Mac)"; the names can differ between versions. If none works, try again later.
    With error -20970, use iloader 2.4.8 or later, which [fixes it](https://github.com/nab138/iloader/releases/tag/v2.4.8).
 5. Turn on Developer Mode on the iPhone, or the app does not open: Settings > Privacy & Security > Developer Mode, Restart, then after the
    restart Enable and your passcode ([Apple](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)). The switch is there only once a computer has
