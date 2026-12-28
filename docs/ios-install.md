@@ -20,7 +20,7 @@ now and then, and the phone gets hot. Read the [known problems](ios-known-proble
 
 ## 1. Install the app
 
-1. On the PC, install iTunes and open it once. Then install iloader: under Assets on its page, take the file ending in `windows-x64.exe`.
+1. On the PC, install iTunes and open it once. Then install iloader: under Assets on its page, take the Windows installer (`.exe`).
 2. Connect the iPhone to the PC, unlock it and tap Trust if it asks. Open iloader.
 3. Sign in with your Apple account, select the iPhone, choose Import IPA and pick the `.ipa` file.
 4. If the sign-in fails with error -29004: in iloader's settings, set the anisette server to "SideStore (.io)", choose Reset Anisette State, sign in again.
