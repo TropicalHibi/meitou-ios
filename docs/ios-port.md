@@ -31,10 +31,10 @@ that Core, Data, Simulation and the game's assembly work, without game files (`C
 
 ### Releases
 
-- A release is the `.ipa` of a green run of `ios.yml` that passed the phone test, not a new build, renamed to `Meitou-iOS-v<version>.ipa`. No app code may
+- A release is the `.ipa` of a green run of `ios.yml` that passed the phone test, not a new build, renamed to `<tag>.ipa`. No app code may
   differ between that run's commit and the tag.
-- Its tag is `ios-v<version>`, with the version of `ApplicationDisplayVersion`; Meitou's own releases use `v<version>`. The notes name the Meitou release it
-  is based on and the commit it was built from.
+- Its tag and title are `meitou-<Meitou's version>-iOS-<app's version>`, such as `meitou-0.52.0-iOS-0.1`: the Meitou release it is based on, then
+  `ApplicationDisplayVersion`. Meitou's own releases use `v<version>`. The notes name the commit it was built from.
 - `ApplicationDisplayVersion` goes up before the first build after a release: bug reports name it.
 
 ## The game's assembly

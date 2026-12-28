@@ -21,7 +21,7 @@ If you try another iPhone, please [tell us how it runs](https://github.com/Tropi
 | --- | --- | --- | --- | --- | --- |
 | 18 Pro | 27.3.1 | Test build of December 26, 2026, on Meitou v0.50.0 | New game, touch controls, saving, loading, frame limit up to 120 | Potato | 59 frames a second on average, longest stop 0.20 s, up to 4.7 of 6 GB |
 | 18 Pro | 27.3.1 | Test build of December 27, 2026, on Meitou v0.52.0 | An hour of play by itself, with large fights, without a crash | Potato | Not measured |
-| 18 Pro | 27.3.1 | v0.1, on Meitou v0.52.0 | Touch controls, saving, loading, folding side bars, pause when you leave the app | Potato | Not measured yet |
+| 18 Pro | 27.3.1 | First release, meitou-0.52.0-iOS-0.1 | Touch controls, saving, loading, folding side bars, pause when you leave the app | Potato | Not measured yet |
 
 To add yours, tap Benchmark on the app's start screen, then Share result. The benchmark always draws 1920x1080 pixels, so your own game can run faster or slower.
 
