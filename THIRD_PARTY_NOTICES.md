@@ -174,6 +174,9 @@ Used as packages (not copied into this repository); each is distributed under it
 | LiteNetLib 2.1.5 | `src/Meitou.Simulation/Replication/Transport` (the UDP replication transport: reliable-ordered channels, fragmentation, MTU discovery, keep-alive over UDP) | MIT. Copyright (c) 2025 Ruslan Pyrch |
 | BepuPhysics, BepuUtilities 2.4.0 | `src/Meitou.Simulation` (ragdoll physics); also in the code-mod reference package `Meitou.References`, with the licence text in its `licenses/Apache-2.0.txt` | Apache-2.0 |
 | Microsoft.Extensions.DependencyModel 9.0.9, Microsoft.DotNet.PlatformAbstractions 3.1.6 | `src/Meitou.Game`, via Silk.NET.Core | MIT |
+| Microsoft.Data.Sqlite 11.0.0 with SQLitePCLRaw 3.0.5 and SQLite | `src/Meitou.Game` | MIT. Copyright (c) Microsoft Corporation (Microsoft.Data.Sqlite); Apache-2.0. Copyright 2014-2025 SourceGear, LLC (SQLitePCLRaw); public domain (SQLite) |
+| SharpMetal 1.1.0 | `src/Meitou.Game/Rendering/Metal` (Metal bindings) | MIT, by Isaac Marovitz |
+| .NET runtime and libraries, .NET for iOS | shipped inside the self-contained game and the iPhone app | MIT. Copyright (c) .NET Foundation and Contributors |
 | BepInEx.AssemblyPublicizer 0.4.3 (with AsmResolver, AsmResolver.DotNet, .PE, .PE.File 5.5.1) | `tools/Meitou.ReferencePack` (makes the publicized set of the code-mod reference package `Meitou.References` for each release; not shipped) | MIT |
 
 The DDS reader and decoder (`src/Meitou.Data/Textures/`) are written from Microsoft's public DDS and

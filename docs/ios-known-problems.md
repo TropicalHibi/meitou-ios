@@ -57,7 +57,7 @@ These may work or not. If you try one, tell us how it went.
 
 - **Deleting the app deletes your saves and the Kenshi files.** Always install a new version over the old one, with the same Apple account.
 - **All your games share one slot for the save made when you leave the app.** Before you start a new game, save the old one under a name.
-- **With a free Apple account, the app stops opening after 7 days.** This is Apple's rule. Don't delete the app: install it again over itself.
+- **With a free Apple account, the app stops opening after 7 days.** This is Apple's rule. Don't delete the app: install it again over itself, best a day early. Doing it after the 7 days was not tried yet.
 
 ## Report a problem
 
