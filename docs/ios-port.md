@@ -184,6 +184,8 @@ The game needs more memory than iOS gives an app by default, so the app asks for
   first with the request above and with `LSSupportsGameMode` and a games `LSApplicationCategoryType` in `Info.plist`; which of them did it was not tested apart.
 - **Observed** with 595b03246 on the same phone: while a phone call covered the app the limit was 6144 MB (5020.7 used, 1123.3 left) and iOS warned of low
   memory; afterwards it was 8192 MB again.
+- **Verified** on the same phone with iloader 2.4.8 (the app of a3d5688d under an ID of its own, so that no earlier grant counts): 8192 MB, all 25 checks
+  passed, no warning. The game was not played from that installation; every other result here comes from iloader 2.4.5 or older.
 - `Logs/log.txt` has the limit in the line `phone     starting ...`. Under 5 GB the start screen warns the player (`Start/MemoryWarning`), but starts the
   game all the same.
 
@@ -517,5 +519,5 @@ crash in, work in three fresh starts. The build window's storage line was not se
 a flash or a beep, and its buttons work with the phone held either way round. Leaving the app, locking the phone and Control Center pause a game, which goes on
 at its speed from before; a game that was paused stays paused. The touch buttons work, every window's X can be tapped, and the side bars fold and stay folded.
 Loading a save, saving under a new name and loading that work. The settings are right, Feedback opens the filled-in form, Host only says that the
-server could not be started, and the message after the game ends is readable. `phone-test.ps1`, the benchmark and the test of [the memory
-request](#the-memory-limit) with a new iloader were not run on this build.
+server could not be started, and the message after the game ends is readable. `phone-test.ps1` and the
+benchmark were not run on this build.

@@ -13,9 +13,8 @@ now and then, and the phone gets hot. Read the [known problems](ios-known-proble
   The PC needs about 14 GB free for a clean copy of Kenshi.
 - Your own copy of Kenshi. The app brings no game files.
 - The app: on the PC, open the [releases page](https://github.com/TropicalHibi/meitou-ios/releases) and download the file ending in `.ipa` under Assets.
-- [iloader 2.4.5](https://github.com/nab138/iloader/releases/tag/v2.4.5), the free program that puts the app on the iPhone. The app was tested with this
-  version. Newer ones should work too, but whether they give the app enough memory is not tested yet. Get iloader only from that GitHub page: its maker
-  [warns](https://github.com/nab138/iloader) against other download sites.
+- [iloader](https://github.com/nab138/iloader/releases), the free program that puts the app on the iPhone. Take version 2.4.8, which was tested, or a
+  newer one. Get it only from that GitHub page: its maker [warns](https://github.com/nab138/iloader) against other download sites.
 - An Apple account; a free one is enough.
 
 ## 1. Install the app
@@ -26,7 +25,7 @@ now and then, and the phone gets hot. Read the [known problems](ios-known-proble
 4. If the sign-in fails, for example with error -29004: iloader signs in through a so-called anisette server, and these are down at times. In iloader's
    settings, choose another anisette server from the list, then Reset Anisette State, and sign in again. "SideStore (.io)" worked for us, but was down on
    December 28, 2026. Others are "iloader", "StikStore" and "Jkcoxson (Mac)"; the names can differ between versions. If none works, try again later.
-   With error -20970, use iloader 2.4.8 or later, which [fixes it](https://github.com/nab138/iloader/releases/tag/v2.4.8).
+   Error -20970 is [fixed](https://github.com/nab138/iloader/releases/tag/v2.4.8) in iloader 2.4.8.
 5. Turn on Developer Mode on the iPhone, or the app does not open: Settings > Privacy & Security > Developer Mode, Restart, then after the
    restart Enable and your passcode ([Apple](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)). The switch is there only once a computer has
    connected to the phone for this.
@@ -134,7 +133,7 @@ What is known not to work yet is in [known problems](ios-known-problems.md).
 | "not complete" or "damaged" | Copy again; the panel names the files |
 | iOS says the developer is not trusted | Settings > General > VPN & Device Management: tap your Apple account, then Trust or Allow & Restart ([Apple](https://support.apple.com/118254)) |
 | The app does not open any more, a week after you installed it | Install it again over the old one (section 1); don't delete it |
-| The start screen says iOS gives too little memory | Install it again over the old one, with the same Apple account and iloader 2.4.5. If you used 2.4.5 already, try the newest one. If the text stays, see [which iPhones work](ios-known-problems.md#which-iphones-work) |
+| The start screen says iOS gives too little memory | Install it again over the old one, with the same Apple account and the newest iloader. If the text stays, see [which iPhones work](ios-known-problems.md#which-iphones-work) |
 | The game stopped, or the app closed by itself | Close the app, open it again and send the logs |
 
 **To report a problem,** tap Feedback in the game. It opens a [form on GitHub](https://github.com/TropicalHibi/meitou-ios/issues/new?template=bug.yml) with
