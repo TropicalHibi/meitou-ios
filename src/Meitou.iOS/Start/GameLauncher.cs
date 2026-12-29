@@ -111,7 +111,7 @@ internal sealed class GameLauncher
     public void ChecksEnded()
     {
         SaveFolders.Recover(QuickSave.DefaultRoot);
-        SaveFolders.ForgetContinue(UserConfig.DefaultPath);
+        FirstSettings.Update(UserConfig.DefaultPath);
         _checked = true;
         if (_options.Start is null) _benchmark.ShowCutOff();
         Update();

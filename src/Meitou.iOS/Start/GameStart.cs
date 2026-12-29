@@ -37,7 +37,6 @@ internal static class GameStart
         FirstSettings.Room = room;
         if (step == StartStep.Defaults) DefaultsTest.UseFreshFolder(PhoneFolders.Caches);
         if (FirstSettings.WriteIfMissing(UserConfig.DefaultPath)) Console.WriteLine($"phone     wrote the first settings to {UserConfig.DefaultPath}");
-        if (ReplaySettings.TurnOffOnce(UserConfig.DefaultPath)) Console.WriteLine("phone     turned Instant replay off");
         if (TouchSettings.WriteOnce(UserConfig.DefaultPath, room)) Console.WriteLine($"phone     made the interface larger for {room}");
         if (FrameSettings.Correct(UserConfig.DefaultPath)) Console.WriteLine($"phone     set the frame limit to {FrameTicks.Default}");
         if (step == StartStep.Defaults) DefaultsTest.TakeFirst(UserConfig.DefaultPath);

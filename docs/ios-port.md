@@ -84,10 +84,10 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
 - A first start writes the settings file with the Potato preset, the frame limit 60, the larger interface and without Discord, tutorial hints
   or Instant replay (`Start/FirstSettings`); without a file the game takes High. Restore defaults brings these back too
   (`GamePlatform.FirstSettings`), besides what it resets on a PC; it leaves Instant replay as it is, on a PC too.
-- Instant replay, on by default on a PC, records every tick into up to 256 MB ([replay](replay.md#capture)). `ReplaySettings` also turns it off once in
-  settings from before v0.54.0, which don't have it.
   The harness's check "Restore defaults" compares the two over stand-ins for the graphics settings, also after a restart; the step `defaults` does so
   with the real ones.
+- Instant replay, on by default on a PC, records every tick into up to 256 MB ([replay](replay.md#capture)). `ReplaySettings` also turns it off once in
+  settings from before v0.54.0, which don't have it, before anything else saves them (`FirstSettings.Update`).
 - `--fps-limit <n>` in that file is the [frame limit](#the-platforms-parts) at the start, 0 for none; the game saves it like one chosen
   in its settings. The benchmark always runs without one.
 - `--metal-gpu-budget` is a third of the memory iOS lets the app use, at least 1024 MB: the game's default is made for Macs.

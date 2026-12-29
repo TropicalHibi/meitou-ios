@@ -206,14 +206,16 @@ internal static class StartChecks
     {
         string file = Path.Combine(folder, "older", UserConfig.FileName);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.WriteAllText(file, """{"fpsLimit": 40}""");
-        EngineChecks.Require(ReplaySettings.TurnOffOnce(file), "Instant replay was not turned off in older settings.");
+        File.WriteAllText(file, """{"fpsLimit": 40, "continueSave": "older"}""");
+        FirstSettings.Update(file);
 
         UserConfig settings = UserConfig.Load(file);
-        EngineChecks.Require(settings is { InstantReplay: false, FpsLimit: 40 }, "Instant replay is on, or the frame limit was lost.");
+        EngineChecks.Require(settings is { InstantReplay: false, FpsLimit: 40, ContinueSave: null },
+            "In older settings, Instant replay or the save to continue stayed, or the frame limit was lost.");
 
         settings.InstantReplay = true;
         settings.Save();
-        EngineChecks.Require(!ReplaySettings.TurnOffOnce(file) && UserConfig.Load(file).InstantReplay, "The player's Instant replay was turned off.");
+        FirstSettings.Update(file);
+        EngineChecks.Require(UserConfig.Load(file).InstantReplay, "The player's Instant replay was turned off.");
     }
 }

@@ -42,4 +42,14 @@ internal static class FirstSettings
 
         return true;
     }
+
+    /// <summary>
+    /// Brings the settings that an earlier run left in <paramref name="file"/> up to date, before anything else saves them. Instant replay comes first: every
+    /// save of the settings writes its name, and it is only turned off where the name is missing.
+    /// </summary>
+    public static void Update(string file)
+    {
+        if (ReplaySettings.TurnOffOnce(file)) Console.WriteLine("phone     turned Instant replay off");
+        SaveFolders.ForgetContinue(file);
+    }
 }

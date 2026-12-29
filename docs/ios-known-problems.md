@@ -49,7 +49,7 @@ These may work or not. If you try one, tell us how it went.
 
 - **Mods.** Ordinary Kenshi mods should work, but mods that contain their own code probably won't. Start without mods.
 - **Other iPhones and iPads.** See [Which iPhones work](#which-iphones-work).
-- **Replays.** The new Replays window is made for a PC, so its text and buttons are small on the phone. Its Open folder button does nothing here.
+- **Replays.** The new Replays window is made for a PC, so its text and buttons are small on the phone. Its Open folder button only shows a message, because the app can't open a folder.
 - **Languages other than English.** The game uses the language set in the copy of Kenshi you put on the phone.
 - **Long sessions by hand, and large bases.** An hour of play by itself had no crash. How long the battery lasts has not been measured.
 - **Saves from your PC.**
