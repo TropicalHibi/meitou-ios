@@ -248,6 +248,12 @@ public sealed class ReplicationSend
     /// </summary>
     public IReadOnlyCollection<int> SeatIds => _seats.Keys;
 
+    /// <summary>
+    /// Whether this send has both private streams for the same membership. A seat can switch between two factions present in both sends.
+    /// </summary>
+    internal bool Holds(int seat, int faction) =>
+        _seats.TryGetValue(seat, out var state) && state.SeatFaction == faction && _factions.ContainsKey(faction);
+
     #endregion
 
     #region Deltas from an older send
@@ -330,6 +336,11 @@ public sealed class ReplicationSend
     #region Encoding
 
     /// <summary>
+    /// Maximum streams encoded per parallel work item so worker scheduling stays coarse without stalling on tail batches.
+    /// </summary>
+    const int StreamBatch = 16;
+
+    /// <summary>
     /// Encodes the world's last publish (<see cref="World.PublishedParts"/>) as a change from <paramref name="previous"/> (null: nothing before, so
     /// every stream is a keyframe), with overlays for every seat but the host's. Serial, after the publish, on the thread that ticks the world.
     /// </summary>
@@ -352,7 +363,7 @@ public sealed class ReplicationSend
     {
         var parts = capture.Parts;
         var worldRef = capture.WorldRef;
-        bool continues = !newEpoch && Continues(previous, capture);
+        bool continues = !newEpoch && Continues(previous, capture, worldRef);
         var before = continues ? previous : null;
         var tables = before?._tables ?? new WireTables();
 
@@ -371,10 +382,10 @@ public sealed class ReplicationSend
     /// <summary>
     /// A later tick in the same world continues the stream. While paused, only a newer publish at the same tick can do so.
     /// </summary>
-    static bool Continues(ReplicationSend? previous, ReplicationCapture capture)
+    static bool Continues(ReplicationSend? previous, ReplicationCapture capture, WeakReference<World> worldRef)
     {
         if (previous is null || !previous._world.TryGetTarget(out var was)) return false;
-        if (!capture.WorldRef.TryGetTarget(out var now) || !ReferenceEquals(was, now)) return false;
+        if (!worldRef.TryGetTarget(out var now) || !ReferenceEquals(was, now)) return false;
 
         return previous.Tick < capture.Tick || (previous.Tick == capture.Tick && previous._publishSerial < capture.PublishSerial);
     }
@@ -400,19 +411,30 @@ public sealed class ReplicationSend
         bool consecutive = IsConsecutive(before, parts);
         var zoneKeys = keys.ToArray();
         var zoneStreams = new ZoneStream[zoneKeys.Length];
-        var factionKeys = capture.Factions.Keys.ToArray();
-        var seatKeys = capture.Seats.Keys.ToArray();
+        var factionKeys = new int[capture.Factions.Length];
+        var seatKeys = new int[capture.Seats.Length];
         var factionStates = new StreamState[factionKeys.Length];
         var seatStates = new StreamState[seatKeys.Length];
         var ownZones = new int[factionKeys.Length][];
+        var singledOut = new SharedCharSets(OverlayUnits.Faction, tables);
+        var sharedMachines = new ConcurrentDictionary<object, byte[]>(ReferenceEqualityComparer.Instance);
 
         int zoneCount = zoneKeys.Length;
         int factionEnd = zoneCount + factionKeys.Length;
         int total = factionEnd + seatKeys.Length;
+        int batch = Math.Clamp(total / 128, 1, StreamBatch);
+        int jobs = (total + batch - 1) / batch;
 
-        parallelFor(total, EncodeOne);
+        parallelFor(jobs, EncodeBatch);
 
         return (ByKey(zoneKeys, zoneStreams), ByKey(factionKeys, factionStates), ByKey(seatKeys, seatStates), ByKey(factionKeys, ownZones));
+
+        void EncodeBatch(int job)
+        {
+            int first = job * batch;
+            int end = Math.Min(total, first + batch);
+            for (int i = first; i < end; i++) EncodeOne(i);
+        }
 
         void EncodeOne(int i)
         {
@@ -426,17 +448,18 @@ public sealed class ReplicationSend
             else if (i < factionEnd)
             {
                 int index = i - zoneCount;
-                int faction = factionKeys[index];
+                var (faction, part) = capture.Factions[index];
+                factionKeys[index] = faction;
                 var held = before?._factions.GetValueOrDefault(faction);
-                var part = capture.Factions[faction];
                 ownZones[index] = capture.ZonesAround(part);
-                factionStates[index] = StreamEncoders.Faction(capture, faction, tables, held);
+                factionStates[index] = StreamEncoders.Faction(capture, faction, part, tables, held, singledOut, sharedMachines);
             }
             else
             {
                 int index = i - factionEnd;
-                int seat = seatKeys[index];
-                seatStates[index] = StreamEncoders.Seat(capture.Seats[seat], capture, tables, before?._seats.GetValueOrDefault(seat));
+                var (seat, part) = capture.Seats[index];
+                seatKeys[index] = seat;
+                seatStates[index] = StreamEncoders.Seat(part, capture, tables, before?._seats.GetValueOrDefault(seat));
             }
         }
     }

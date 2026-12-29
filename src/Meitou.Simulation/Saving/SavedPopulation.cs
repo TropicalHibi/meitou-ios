@@ -109,16 +109,28 @@ public sealed class SavedPlatoon
     /// Set on platoons Meitou writes with the town they belong to now as <c>basetown</c> (replacement-aware, as the original's).
     /// </summary>
     public const string BaseTownKey = "meitou basetown";
+
+    /// <summary>
+    /// Stable key of a civic building created at runtime, which has no original level handle.
+    /// </summary>
+    internal const string ProjectHomeKey = "meitou project home";
+
     /// <summary>
     /// Set on a platoon a code mod moved to its town as a guest (<see cref="Platoon.Guest"/>); its <c>basetown</c> and <c>hometown</c> name the host
     /// town, so the game reads it as one of that town's.
     /// </summary>
     public const string GuestKey = "meitou guest";
     /// <summary>
-    /// On an unloaded guest (<see cref="GuestKey"/>): the platoon place, x and z, its members' saved places belong to (their old town); read back as
-    /// <see cref="Anchor"/>, so they come to the host with the platoon.
+    /// On an unloaded guest (<see cref="GuestKey"/>), and on a squad a code mod drafted (<see cref="Platoon.ModDrafted"/>) while it is out of the
+    /// world: the platoon place, x and z, its members' saved places belong to (a guest's old town, where a drafted one was last seen); read back
+    /// as <see cref="Anchor"/>, so they come along with the platoon.
     /// </summary>
     public const string GuestAnchorKey = "meitou guest anchor";
+    /// <summary>
+    /// Set on a platoon that was split off another (<see cref="PopulationSystem.SplitOff"/>), beside its <c>separated</c> hand, which is null once
+    /// the platoon it was split from is gone.
+    /// </summary>
+    public const string SplitOffKey = "meitou split off";
     /// <summary>
     /// A platoon of an older Meitou save: its <c>basetown</c> is the placement's own id even in a replaced town, so it is taken to fit (the
     /// original's test is not applied).
@@ -137,9 +149,10 @@ public sealed class SavedPlatoon
     /// </summary>
     internal Hand Separated => (_separated ??= new StrongBox<Hand>(Hand.Read(Source.Record, "separated"))).Value;
     /// <summary>
-    /// Whether <see cref="Source"/>'s record holds a non-null <c>separated</c> hand.
+    /// Whether <see cref="Source"/>'s record says it was split off another platoon: a non-null <c>separated</c> hand, or our own mark
+    /// (<see cref="SplitOffKey"/>).
     /// </summary>
-    internal bool SplitOff => !Separated.IsNull;
+    internal bool SplitOff => !Separated.IsNull || Source.Record.Bools.GetValueOrDefault(SplitOffKey);
     /// <summary>
     /// <see cref="OwnPersistent"/> as first read (null: not yet), boxed so that threads reading at once see it whole.
     /// </summary>
@@ -911,6 +924,9 @@ internal static class SavedCharacters
     public static Meitou.Data.World.TownBuilding? SavedHome(World world, SavedPlatoon sp, TownSite site)
     {
         if (world.Saved is not { } context || site.Buildings.Count == 0) return null;
+
+        if (sp.Source.Record.Strings.TryGetValue(SavedPlatoon.ProjectHomeKey, out var key))
+            return site.Buildings.FirstOrDefault(b => b.Key == key && Progression.HubDistrict.IsPublic(b));
 
         var h = Hand.Read(sp.Source.Record, "homebuilding");
         if (h.IsNull || h.Type != (int)FcsRecordType.Building) return null;

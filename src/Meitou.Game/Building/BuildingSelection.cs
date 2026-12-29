@@ -192,23 +192,24 @@ sealed class BuildingSelection(PlayerInterface player)
     /// </summary>
     internal Vector3? SelectHouse(string instance, Vector3 position)
     {
-        if (player.Session.CurrentSnapshot.Buildings.FirstOrDefault(s => s.Id == instance) is { } site)
-        {
-            var selected = SiteBuilding(site);
-            SetBuilding(selected);
-            return selected.Position;
-        }
+        if (HouseAt(instance, position) is not { } selected) return null;
 
-        if (player.Build.Services is { } host
+        SetBuilding(selected);
+        return selected.Position;
+    }
+
+    /// <summary>
+    /// The player site or level-data house <paramref name="instance"/> standing near <paramref name="position"/>; null when neither is there.
+    /// </summary>
+    SelectedBuilding? HouseAt(string instance, Vector3 position)
+    {
+        if (player.Session.CurrentSnapshot.Buildings.FirstOrDefault(s => s.Id == instance) is { } site) return SiteBuilding(site);
+
+        return player.Build.Services is { } host
             && host.Placement.StaticPlacementsAround(new Vector2(position.X, position.Z), HouseReach)
-                .FirstOrDefault(p => p.Key == instance) is { } placement)
-        {
-            var selected = LevelBuilding(host, placement);
-            SetBuilding(selected);
-            return selected.Position;
-        }
-
-        return null;
+                .FirstOrDefault(p => p.Key == instance) is { } placement
+            ? LevelBuilding(host, placement)
+            : null;
     }
 
     #endregion
@@ -222,7 +223,8 @@ sealed class BuildingSelection(PlayerInterface player)
     const float HouseReach = 400;
 
     /// <summary>
-    /// The nearest building under the pixel, a site of the player's or a level-data one, when the ray meets it before the ground.
+    /// The nearest building under the pixel, a site of the player's or a level-data one, when the ray meets it before the ground. A door's leaf
+    /// met before any of them ends the look, as in the original (docs/game/ui-input.md "Building picking and selection"); Meitou takes its house.
     /// </summary>
     internal SelectedBuilding? PickBuilding(Vector2 pixel) => PickBuildingAt(pixel)?.Building;
 
@@ -232,7 +234,10 @@ sealed class BuildingSelection(PlayerInterface player)
     internal (SelectedBuilding Building, float T)? PickBuildingAt(Vector2 pixel)
     {
         if (player.Ray(pixel) is not { } ray) return null;
-        if (PickFurnitureAt(pixel) is { } furniture) return furniture;
+
+        var door = player.Furniture.PickDoorAt(pixel);
+        float leaf = door?.T ?? float.MaxValue;
+        if (PickFurnitureAt(pixel) is { } furniture && furniture.T <= leaf) return furniture;
 
         var (limit, terrain) = player.Picking.PickReach(ray.Origin, ray.Direction);
         float bestT = limit;
@@ -257,7 +262,7 @@ sealed class BuildingSelection(PlayerInterface player)
                 float? hit = candidate.Plot
                     ? WorldPicking.PlotT(ray, hull, terrain)
                     : player.Picking.BuildingRayT(ray, hull, candidate.Footprint.YMin, candidate.Footprint.YMax,
-                        b.BuildingId, b.Position, y, b.Rotation);
+                        b.BuildingId, b.Position, y, b.Rotation, host.Placement.LevelDestroyed(b));
                 if (hit is not { } t || t >= bestT) continue;
 
                 bestT = t;
@@ -277,6 +282,9 @@ sealed class BuildingSelection(PlayerInterface player)
 
         if (player.Furniture.PickRockAt(pixel) is { } rock && rock.T < bestT)
             (best, bestT) = (player.Furniture.RockBuilding(rock.Rock), rock.T);
+
+        if (leaf < bestT && door is { } shut && HouseAt(shut.Pick.Door.Building, shut.Pick.Door.Origin) is { } house)
+            (best, bestT) = (house, leaf);
 
         return best is { } found ? (found, bestT) : null;
     }
@@ -592,7 +600,7 @@ sealed class BuildingSelection(PlayerInterface player)
         // Opens the counter's management/trade menu (in singleplayer for townsfolk sales and custom prices, and in multiplayer for player trading).
         if (site is not null && player.Build.IsPlayerShopCounter(site))
             stats.Add(new("", Loc.Tr("Trade"), Action: "meitou:building-shop", ButtonWidth: 0.5f));
-        if (playerSite && ShopSignPicker.SpotOf(snapshot, focus.Instance) is not null)
+        if (playerSite && ShopSignPicker.SpotOf(player, focus.Instance) is not null)
             stats.Add(new("", Loc.Tr("Shop sign"), Tooltip: SignTip, Action: "meitou:building-sign", ButtonWidth: 0.5f));
         if (playerSite && site is { Complete: true } && player.UiMode == Data.Ui.UiMode.Meitou) AddPriorityLines(focus, stats);
         var header = HeaderLine(site, detail, rock, mine, inspected, worldInfo.Name, worldInfo.Owner);
@@ -737,14 +745,23 @@ sealed class BuildingSelection(PlayerInterface player)
             && (site?.Record ?? focus.Record) is { } record && DataOf(record) is { HasInterior: true }))
         {
             // The player's building with an interior in a town (the original's +0x1f0): a Kenshi_Button2 toggle of width 0.3, Public in Good,
-            // Private in BadBright (slots 82 / 83).
+            // Private in BadBright (slots 82 / 83). Four-tier dropdown only in Clans mode.
             var entryAccess = EntryAccessOf(focus, site, detail);
-            stats.Add(new("Open to public:", AccessTierLabel(entryAccess), PlayerInterface.MainColour,
-                AccessTierColour(entryAccess), EntryAccessTip, Action: "meitou:building-public", ButtonWidth: 0.36f)
+            if (ClansAccess())
             {
-                DropdownOptions = AccessTierOptions(),
-                DropdownSelected = (int)entryAccess,
-            });
+                stats.Add(new("Open to public:", AccessTierLabel(entryAccess), PlayerInterface.MainColour,
+                    AccessTierColour(entryAccess), EntryAccessTip, Action: "meitou:building-public", ButtonWidth: 0.36f)
+                {
+                    DropdownOptions = AccessTierOptions(),
+                    DropdownSelected = (int)entryAccess,
+                });
+            }
+            else
+            {
+                bool isPublic = entryAccess == Data.Gameplay.AccessTier.Public;
+                stats.Add(new("Open to public:", isPublic ? Loc.Tr("Public") : Loc.Tr("Private"), PlayerInterface.MainColour,
+                    isPublic ? PlayerInterface.GoodColour : PlayerInterface.BadBrightColour, Action: "meitou:building-public", ButtonWidth: 0.3f));
+            }
         }
         else if (!mine && !IsTurret(focus) && (PublicDayOf(focus, detail) || HasInterior(focus)))
         {
@@ -770,6 +787,8 @@ sealed class BuildingSelection(PlayerInterface player)
     /// </summary>
     void AddAccessLine(Simulation.Construction.BuildingSnapshot? site, bool playerSite, List<PlayerInterface.HudLine> stats)
     {
+        if (!ClansAccess()) return;
+
         var machine = site is { Complete: true } ? player.Production.Machine(site.Id) : null;
         bool isBed = site is { Complete: true } && Useable.IsBed(site.Record);
         if (site is null || !isBed && !IsWorkplace(machine)) return;
@@ -1556,7 +1575,7 @@ sealed class BuildingSelection(PlayerInterface player)
         {
             player.InterfaceSounds.Sound("General_Click");
             var current = EntryAccessOf(focus, null, detail);
-            var next = ParseOrCycleTier(argument, current);
+            var next = NextEntryTier(argument, current);
             player.Say(new Simulation.Construction.SetSiteAccessTier(focus.Instance, Simulation.Construction.AccessTarget.Entry, next)
             {
                 Tick = player.Session.CommandTick,
@@ -1583,7 +1602,7 @@ sealed class BuildingSelection(PlayerInterface player)
         else if (action == "building-public" && site is not null)
         {
             player.InterfaceSounds.Sound("General_Click");
-            var next = ParseOrCycleTier(argument, site.EntryAccess);
+            var next = NextEntryTier(argument, site.EntryAccess);
             player.Say(new Simulation.Construction.SetSiteAccessTier(id, Simulation.Construction.AccessTarget.Entry, next)
             {
                 Tick = player.Session.CommandTick,
@@ -1659,6 +1678,23 @@ sealed class BuildingSelection(PlayerInterface player)
 
         SetPriority(id, storage, action == "building-put-priority", down: true);
         return true;
+    }
+
+    /// <summary>
+    /// Whether four-tier Clans access controls apply (connected Clans server).
+    /// </summary>
+    bool ClansAccess() => Ui.PlotsTab.ClansMode(player, player.Session.CurrentSnapshot);
+
+    /// <summary>
+    /// Next entry access tier for a building's Open to public control: four-tier dropdown/cycle in Clans mode, two-state Public/Private toggle in
+    /// single player and Co-op.
+    /// </summary>
+    Data.Gameplay.AccessTier NextEntryTier(string argument, Data.Gameplay.AccessTier current)
+    {
+        if (ClansAccess())
+            return ParseOrCycleTier(argument, current);
+
+        return current == Data.Gameplay.AccessTier.Public ? Data.Gameplay.AccessTier.Private : Data.Gameplay.AccessTier.Public;
     }
 
     /// <summary>

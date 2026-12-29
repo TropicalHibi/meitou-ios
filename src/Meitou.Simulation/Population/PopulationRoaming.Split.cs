@@ -189,12 +189,50 @@ public sealed partial class PopulationSystem
     /// </summary>
     bool LeftBehind(Platoon p) =>
         p is { Saved: null, Origin: < 0, SlaveCreated: false, Captive: false, Campaign: null } && SplitOff(p)
-            && p.Package != SlaveOnlyPackage && !RunsCaptured(p);
+            && !RunsHeld(p);
 
     /// <summary>
     /// Whether <paramref name="p"/> runs the captured NPC package, by its name as a split gives it or by its id as an unload notes it.
     /// </summary>
     bool RunsCaptured(Platoon p) => p.Package is { } package && (package == CapturedPackage || package == PackageNamed(CapturedPackage));
+
+    /// <summary>
+    /// Whether <paramref name="p"/> was split off as a captive or a slave and still runs the package it got then: the captured NPC one, or the
+    /// slave-only one a slave got.
+    /// </summary>
+    bool RunsHeld(Platoon p) => RunsCaptured(p) || p.Package == SlaveOnlyPackage && SplitOff(p);
+
+    /// <summary>
+    /// Whether <paramref name="squad"/> has the captured NPC package or the slave-only one as its current package. The platoon of a loaded save
+    /// notes one of its template's until it unloads.
+    /// </summary>
+    bool RunsHeldNow(Squad squad) =>
+        squad.Ai?.Current is { } running && (running.Id == SlaveOnlyPackage || running.Id == PackageNamed(CapturedPackage));
+
+    /// <summary>
+    /// Whether <paramref name="cold"/> is away from its squad: still in the one a captive or slave was split off into (<see cref="RunsHeld"/>), held
+    /// or not, or with most of its living squad mates in the world farther off than <see cref="RejoinDistanceSquared"/> (two taken together are
+    /// both away), or without any, or in a squad split off another, and outside its home town (engine choice). The server's rules that refit NPCs
+    /// wait until it is back.
+    /// </summary>
+    internal bool AwayFromSquad(World world, CharacterCold cold)
+    {
+        var table = world.Characters;
+        if (world.Squads.Find(cold.SquadId) is not { } squad || !table.TryResolveNext(cold.Id, out int slot)) return false;
+        var platoon = world.Platoons.Find(squad.PlatoonId);
+        if (platoon is not null && SplitOff(platoon))
+            return RunsHeld(platoon) || RunsHeldNow(squad) || !Crime.CrimeSystem.StandsInHomeTown(world, cold);
+
+        int near = 0, far = 0;
+        foreach (var id in squad.Members)
+        {
+            if (id == cold.Id || !table.TryResolveNext(id, out int mate) || table.Cold(mate) is not { Medical.Dead: false }) continue;
+            if (Vector3.DistanceSquared(table.Next[slot].Position, table.Next[mate].Position) < RejoinDistanceSquared) near++;
+            else far++;
+        }
+
+        return near + far > 0 ? far > near : !Crime.CrimeSystem.StandsInHomeTown(world, cold);
+    }
 
     /// <summary>
     /// Takes member <paramref name="id"/> off the squad it is split from, which gets a new leader when it was the leader.
@@ -257,14 +295,15 @@ public sealed partial class PopulationSystem
     }
 
     /// <summary>
-    /// Whether <paramref name="squad"/>, leaving the world, is a split-off captive's that nobody holds any more and that has no squad to go back to:
-    /// it runs the captured NPC package, the platoon it was split from is gone, and its members are free (<see cref="Free"/>). It would stand where
-    /// it is for ever, and the original despawns it as it leaves (it keeps no such platoon), so the Meitou switches do not keep it either (#3652:
-    /// saves hold members of homeless squads that were left behind knocked out). A persistent platoon and one a code mod holds stay.
+    /// Whether <paramref name="squad"/>, leaving the world, is a split-off captive's or slave's that nobody holds any more and that has no squad to
+    /// go back to: it runs the package of the split (<see cref="RunsHeld"/>), the platoon it was split from is gone, and its members are free
+    /// (<see cref="Free"/>). It would stand where it is for ever, and the original despawns it as it leaves (it keeps no such platoon), so the
+    /// Meitou switches do not keep it either (#3652: saves hold members of homeless squads that were left behind knocked out; #3911: slaves that
+    /// escaped). A persistent platoon and one a code mod holds stay.
     /// </summary>
     bool Stranded(World world, Platoon p, Squad squad)
     {
-        if (!RunsCaptured(p) || p.ModSpawned || OriginalKeeps(p) || DespawnVetoed(world, p)) return false;
+        if (!RunsHeld(p) || p.ModSpawned || OriginalKeeps(p) || DespawnVetoed(world, p)) return false;
         if (p.SeparatedFromSquad >= 0 && world.Squads.Find(p.SeparatedFromSquad) is not null) return false;
         if (world.Platoons.Find(SeparatedPlatoon(world, p)) is not null) return false;
 

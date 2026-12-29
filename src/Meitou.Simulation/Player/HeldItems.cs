@@ -246,6 +246,7 @@ sealed class HeldItems(PopulationData? data)
     {
         var t = lift.Item;
         if (CharacterWindow(world, seat, lift.From.Character, lift.Actor, out var cold) is not { } root) return;
+        if (Factions.ClanShield.KeepsGoods(world, lift.Actor, lift.From)) return;
         var item = Find(root.All(), t);
         if (item is null || !(InventoryCommands.IsMovableSection(item.Section) || InventoryCommands.IsLimbSection(item.Section))
                 || HolderOf(root, item) is not { } holder)
@@ -293,14 +294,15 @@ sealed class HeldItems(PopulationData? data)
     {
         var t = lift.Item;
         string site = lift.From.Site;
+        bool shielded = Factions.ClanShield.KeepsGoods(world, lift.Actor, lift.From);
         if (ContainerSections.Find(world, site, t.Section) is { } spot)
         {
-            LiftFromSection(world, seat, lift, spot);
+            if (!shielded) LiftFromSection(world, seat, lift, spot);
             return;
         }
         if (ContainerAccess.ContainerFor(world, site, lift.Actor, out var opener) is { } container)
         {
-            if (opener is null || seat.OpenContainer != site) return;
+            if (opener is null || shielded || seat.OpenContainer != site) return;
             var grid = container.Contents!;
             var item = Find(grid.Items, t, section: false);
             if (item is null || ContainerSections.Find(world, site, item.Section) is not null) return;
@@ -318,11 +320,11 @@ sealed class HeldItems(PopulationData? data)
         }
 
         if (world.SystemOf<Production.ProductionSystem>() is not { } production) return;
-        if (production.Reach(world, lift.Actor, site, fromSite: true, out _, quiet: true) is { } near)
+        if (!shielded && production.Reach(world, lift.Actor, site, fromSite: true, out _, quiet: true) is { } near)
             LiftFromMachine(world, seat, lift, near, forTrade: false);
         else if (world.SystemOf<Trading.TradeSystem>()?.TradesAt(world, seat, site, quiet: true) is { } trading)
             LiftFromMachine(world, seat, lift, trading, forTrade: true);
-        else production.Reach(world, lift.Actor, site, fromSite: true, out _);   // says why
+        else if (!shielded) production.Reach(world, lift.Actor, site, fromSite: true, out _);   // says why
     }
 
     /// <summary>
@@ -669,11 +671,12 @@ sealed class HeldItems(PopulationData? data)
         into.Holder == ItemHolder.Site && target.Section == ContainerSections.MainGrid ? target.Container : null;
 
     /// <summary>
-    /// Why <paramref name="kept"/>, the item under a placement that a swap would take out, stays in: its mod container's rule for its section
-    /// or its main grid; null when it may come out.
+    /// Why <paramref name="kept"/>, the item under a placement that a swap would take out, stays in: the rules between human factions
+    /// (<see cref="Factions.ClanShield.KeepsGoods"/>), or its mod container's rule for its section or its main grid; null when it may come out.
     /// </summary>
     static string? SwapRefusal(World world, HeldItem held, Target target, ItemOwner into, ItemInstance kept)
     {
+        if (!held.ForTrade && Factions.ClanShield.KeepsGoods(world, held.Actor, into)) return "";
         if (target.Mod is { } spot) return ContainerSections.TakeRefusal(world, spot, kept, held.Actor);
 
         return ModGrid(target, into) is { } box ? ContainerSections.GridRefusal(world, into.Site, box, kept, held.Actor, StorageUse.Take) : null;
@@ -698,6 +701,8 @@ sealed class HeldItems(PopulationData? data)
         if (refusal is null && target.Section == "main"
                 && InventoryCommands.MainClosed(target.Owner)) refusal = "";   // a live animal's grid (the original leaves it out of the window)
         if (refusal is null && target.Machine is { Data.IsStorage: true } storage && !storage.Data.TakesByHand(item.Record, item.Type))
+            refusal = "Invalid container type.";
+        if (refusal is null && target.Container is { } container && !ContainerAccess.Takes(world, data?.Db, into.Site, container, item))
             refusal = "Invalid container type.";
         if (refusal is null && InventoryCommands.LimbSlotOf(target.Section) is >= 0 and var limbSlot)
             refusal = LimbRefusal(target, item, limbSlot);
@@ -989,7 +994,9 @@ sealed class HeldItems(PopulationData? data)
         if (seat.Held is not { } held) return;
         var table = world.Characters;
         if (held.From.Holder == ItemHolder.Stock || held.From == ItemOwner.Of(give.Target) || !table.TryResolveNext(give.Target, out int s)
-                || table.Cold(s) is not { Inventory: { } into } taker || !MayLeave(world, held) || !Reaches(world, seat, held, s))
+                || table.Cold(s) is not { Inventory: { } into } taker
+                || (held.From.Holder != ItemHolder.Nowhere && (!taker.IsPlayer || !seat.Faction.Includes(taker)))
+                || !MayLeave(world, held) || !Reaches(world, seat, held, s))
         {
             ReturnHeldItem(world, seat);
             return;
@@ -1006,13 +1013,9 @@ sealed class HeldItems(PopulationData? data)
         (item.Death, item.Mark) = (false, HeldItemTheft.MarkFor(world, seat, held, taker, overwrite: true));
         // A whole stack that fits goes in as the item itself, its quantity unchanged: only the result tells it apart from nothing fitting. A live
         // animal's shut grid takes nothing (InventoryCommands.MainClosed), only its worn bag does: food given to a bagless dog is "No room for that
-        // item." in the original.
-        bool all = into.Add(item, mainShut: InventoryCommands.MainClosed(taker));
-
-        // Engine choice, as a pick-up: what no grid takes goes into a free slot that takes it (a polearm fits no grid, only the back slot).
-        bool worn = !all && item.Quantity == before
-                && (InventoryCommands.TryEquip(into, item, taker) || InventoryCommands.TryWearBag(into, item, taker));
-        all |= worn;
+        // item." in the original. Engine choice, as a pick-up: what no grid takes goes into a free slot that takes it (a polearm fits no grid, only
+        // the back slot).
+        bool all = InventoryCommands.AddOrEquip(into, item, taker, out bool worn);
         if (!all && item.Quantity == before)
         {
             (item.Death, item.Mark) = (death, mark);
@@ -1072,7 +1075,7 @@ sealed class HeldItems(PopulationData? data)
         }
 
         seat.Held = null;
-        Ground(world, held.Item, at, slot, discarded: true);
+        Ground(world, held.Item, at, slot);
     }
 
     /// <summary>
@@ -1092,7 +1095,7 @@ sealed class HeldItems(PopulationData? data)
         int units = item.Quantity;
         (item.Death, item.Mark) = (false, HeldItemTheft.MarkForDrop(world, held));
         seat.Held = null;
-        Ground(world, item, at, slot, discarded: true);
+        Ground(world, item, at, slot);
 
         HeldItemTheft.LeftLoot(world, seat, held, death);
         HeldItemTheft.ReportTake(world, seat, held, units, caught: false);
@@ -1177,11 +1180,11 @@ sealed class HeldItems(PopulationData? data)
     /// <summary>
     /// An item on the ground, turned at random (the original's physics tumbles it) by a roll of the character and the tick.
     /// </summary>
-    static void Ground(World world, ItemInstance item, Vector3 at, int slot, bool discarded = false)
+    static void Ground(World world, ItemInstance item, Vector3 at, int slot)
     {
         item.Section = "main";
         float yaw = Rng.Float(Rng.Hash(world.Seed, (ulong)slot, RngPurpose.Loot, (ulong)world.Tick)) * MathF.Tau;
-        world.GroundItems.Drop(item, at, yaw, null, discarded);
+        world.GroundItems.Drop(item, at, yaw);
     }
 
     #endregion

@@ -89,7 +89,8 @@ internal sealed class BossRespawn(PopulationSystem population, PopulationData da
     /// </summary>
     double Delay(World world, string record, UniqueEntry entry)
     {
-        if (entry.State != UniqueState.Dead || world.Settings.Server is not { PoliceRespawnHours: > 0 } server)
+        float policeHours = world.Settings.Server?.PoliceRespawnFor(world.Players.Mode) ?? 0;
+        if (entry.State != UniqueState.Dead || policeHours <= 0)
             return world.BossRespawnHours;
 
         if (!_police.TryGetValue(record, out bool police))
@@ -98,7 +99,7 @@ internal sealed class BossRespawn(PopulationSystem population, PopulationData da
             _police[record] = police;
         }
 
-        return police ? server.PoliceRespawnHours : world.BossRespawnHours;
+        return police ? policeHours : world.BossRespawnHours;
     }
 
     /// <summary>
@@ -111,7 +112,7 @@ internal sealed class BossRespawn(PopulationSystem population, PopulationData da
         _heldByPlayer.Clear();
         _due.Clear();
         _holdingKnown = false;
-        if (world.BossRespawnHours <= 0 && world.Settings.Server is not { PoliceRespawnHours: > 0 }) return;
+        if (world.BossRespawnHours <= 0 && (world.Settings.Server?.PoliceRespawnFor(world.Players.Mode) ?? 0) <= 0) return;
 
         List<string>? due = null;
         foreach (var (recordId, e) in world.Uniques.All)
@@ -241,7 +242,7 @@ internal sealed class BossRespawn(PopulationSystem population, PopulationData da
     /// </summary>
     internal bool LostUnique(World world, Squad squad)
     {
-        if (world.BossRespawnHours <= 0 && world.Settings.Server is not { PoliceRespawnHours: > 0 }) return false;
+        if (world.BossRespawnHours <= 0 && (world.Settings.Server?.PoliceRespawnFor(world.Players.Mode) ?? 0) <= 0) return false;
 
         var posts = PostsOf(squad.TemplateId);
         if (posts.Count == 0) return false;
@@ -490,20 +491,17 @@ internal sealed class BossRespawn(PopulationSystem population, PopulationData da
     /// <summary>
     /// Despawns and respawns the placed loot (<see cref="Items.ItemSlots.ResetBuilding"/>) and stock containers
     /// (<see cref="Trading.TradeSystem.ResetBossHome"/>) of a respawned boss's home building, skipping player-owned, ruined, emptied or active
-    /// shop buildings and buildings a player is inside or has a container open in.
+    /// shop buildings and buildings with an open container.
     /// </summary>
     internal void ResetLoot(World world, int site, TownBuilding? home)
     {
         if (site < 0 || site >= data.Sites.Count || home is null) return;
         if (world.Fixtures.IsEmptied(home.Key) || world.Fixtures.IsDestroyed(home)) return;
         if (world.Fixtures.PropertyOwner(home.Key) is { } owner && data.IsPlayerFaction(world, owner)) return;
-        if (world.Squads.All.Any(s => s.Shop?.Building == home.Key)) return;
-
-        var trade = world.SystemOf<Trading.TradeSystem>();
-        if (trade?.PlayerAt(world, home.Key) == true) return;
+        if (Trading.TradeSystem.StockInUse(world, home.Key)) return;
 
         world.ItemSlots.ResetBuilding(world, data, home);
-        trade?.ResetBossHome(world, site, home);
+        world.SystemOf<Trading.TradeSystem>()?.ResetBossHome(world, site, home);
     }
 
     /// <summary>

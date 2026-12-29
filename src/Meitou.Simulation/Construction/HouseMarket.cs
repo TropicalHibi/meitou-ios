@@ -165,7 +165,15 @@ public sealed class HouseMarket
     /// </summary>
     void List(World world, PopulationData data, PlayerSeat seat, SimCommand cmd, string building, long price, bool rent)
     {
-        if (string.IsNullOrEmpty(building)) return;
+        if (string.IsNullOrEmpty(building) || world.Players.Mode != PlayerMode.FreeClans) return;
+        if (price > MaxPrice || seat.Faction is not { Exists: true, Dissolved: false } seller) return;
+
+        string refusal = rent ? Loc.Tr("Your faction cannot rent out that house.") : Loc.Tr("Your faction cannot list that house for sale.");
+        if (!Leadership.Leads(seat))
+        {
+            world.Post(cmd, refusal);
+            return;
+        }
 
         if (price <= 0)
         {
@@ -173,13 +181,11 @@ public sealed class HouseMarket
             return;
         }
 
-        if (price > MaxPrice || seat.Faction is not { Exists: true, Dissolved: false } seller) return;
-
         string key = PropertyScope.SaleRefOf(world, building, seller.Index)?.Building ?? building;
-        bool refused = world.Players.Locked(key) || (rent ? !world.Landlords : !Leadership.Leads(seat));
+        bool refused = world.Players.Locked(key) || (rent && !world.Landlords);
         if (refused || TryCreateEntry(world, data, seller, key, price, rent) is not { } entry)
         {
-            world.Post(cmd, rent ? Loc.Tr("Your faction cannot rent out that house.") : Loc.Tr("Your faction cannot list that house for sale."));
+            world.Post(cmd, refusal);
             return;
         }
 
@@ -217,6 +223,7 @@ public sealed class HouseMarket
     /// </summary>
     void Buy(World world, PopulationData data, PlayerSeat seat, BuyListedHouseCommand cmd)
     {
+        if (world.Players.Mode != PlayerMode.FreeClans) return;
         var taken = Take(world, data, seat, cmd, cmd.Building, cmd.ExpectedPrice, rent: false);
         if (taken is not (var entry, var scope, var seller, var buyer)) return;
 
@@ -331,6 +338,8 @@ public sealed class HouseMarket
     /// </summary>
     internal IReadOnlyList<HouseMarketListing> Published(World world, PopulationData? data)
     {
+        if (world.Players.Mode != PlayerMode.FreeClans) return [];
+
         long relations = data?.Relations.Changes ?? 0;
         if (_publishedRevision == Revision && _publishedRelations == relations) return _published;
 

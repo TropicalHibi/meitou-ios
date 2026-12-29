@@ -118,8 +118,9 @@ public sealed partial class PopulationSystem
             if (site.Kind != WildKind.Sector || _wildStates[i].Status != SiteStatus.Loaded) continue;
             foreach (int id in _wildStates[i].Squads)
             {
-                if (world.Squads.Find(id) is not { } squad || !TryPatrolLeader(world, table, squad, out int slot))
-                    continue;
+                if (world.Squads.Find(id) is not { } squad) continue;
+                if (!_homelessHomes.ContainsKey(id)) _ = HomeSite(world, squad, site.Zone);
+                if (!TryPatrolLeader(world, table, squad, out int slot)) continue;
 
                 _sectorSeen.Add(id);
                 var zone = StandingZone(world, slot);
@@ -276,7 +277,11 @@ public sealed partial class PopulationSystem
     /// </summary>
     void KeepSectorSquads(World world, int site, SiteState state)
     {
-        state.Squads.RemoveAll(id => world.Squads.Find(id) is null);
+        for (int i = state.Squads.Count - 1; i >= 0; i--)
+        {
+            if (world.Squads.Find(state.Squads[i]) is null) state.Squads.RemoveAt(i);
+        }
+
         foreach (int id in state.Squads.ToArray())
         {
             // A slave squad whose master is filed here goes with him, in his turn.
@@ -753,8 +758,7 @@ public sealed partial class PopulationSystem
     Vector2? PatrolSpot(World world, int x, int z, ulong key)
     {
         var (minX, minZ, maxX, maxZ) = WeatherAreas.CellRect(x, z);
-        return PlaceInSector(minX, minZ, maxX, maxZ, -1, world.Seed, key, world.Walkability, RegionsOf(world), [], SideOf(world).Towns,
-            spawn: false);
+        return PlaceInSector(minX, minZ, maxX, maxZ, -1, world.Seed, key, world.Walkability, RegionsOf(world), null, SideOf(world).Towns);
     }
 
     /// <summary>
@@ -932,8 +936,8 @@ public sealed partial class PopulationSystem
 
     /// <summary>
     /// A homeless squad's home, worked out once and kept (<see cref="_homelessHomes"/>): none for a save's homeless platoon, else
-    /// <see cref="HomeOf"/> from <paramref name="zone"/> and <paramref name="at"/>. Engine choice: decided when first asked (its first patrol, or a
-    /// campaign's draft) rather than as it is made, so saved and kept squads get one too.
+    /// <see cref="HomeOf"/> from <paramref name="zone"/> and <paramref name="at"/>. Engine choice: decided in the first patrol pass that finds it in
+    /// its sector (<see cref="PatrolHomeless"/>) rather than as it is made, so saved and kept squads get one too. A squad a campaign drafts keeps it.
     /// </summary>
     HomelessHome HomeFor(World world, Squad squad, ZoneCoordinate zone, Vector2 at)
     {
@@ -948,7 +952,20 @@ public sealed partial class PopulationSystem
     }
 
     /// <summary>
-    /// The site of a homeless squad's home town for a campaign's draft (<see cref="HomeFor"/> from its leader's place): -1 for none, -2 for a nest.
+    /// The home town of a squad with no town of its own, as already known (it works nothing out, so a window may ask): the nest it was made for,
+    /// else its home as first worked out (<see cref="HomeFor"/>); null when that home is a nest, none without one or before the squad first
+    /// asked for it.
+    /// </summary>
+    internal CampaignTown? KeptHomeTown(int squad)
+    {
+        if (NestSiteOf(squad) is >= 0 and var nest) return CampaignTown.OfNest(nest);
+        if (!_homelessHomes.TryGetValue(squad, out var home) || home.Site == -1) return CampaignTown.None;
+
+        return home.Site >= 0 ? CampaignTown.OfSite(home.Site) : null;
+    }
+
+    /// <summary>
+    /// The site of a homeless squad's home town (<see cref="HomeFor"/> from its leader's place): -1 for none, -2 for a nest.
     /// </summary>
     int HomeSite(World world, Squad squad, ZoneCoordinate zone) =>
         HomeFor(world, squad, zone, PlatoonPosition(world, squad, new Vector2(squad.Position.X, squad.Position.Z))).Site;
@@ -1259,7 +1276,7 @@ public sealed partial class PopulationSystem
         ulong seed = world.Seed;
         var walk = world.Walkability;
         var regions = RegionsOf(world);
-        var players = PlayerSpots(world);
+        var clearance = ClearanceOf(world);
         var side = SideOf(world);
         var worldShare = WorldShareOf(world);
         var customizers = CustomizersOf(world);
@@ -1274,7 +1291,7 @@ public sealed partial class PopulationSystem
             {
                 var b = made
                     ? new BuiltWild(t.Site.Index, t.LoadId, default, [], TopUp: true)
-                    : BuildSector(t.Site, t.LoadId, seed, walk, regions, players, side, t.Hold, worldShare, t.Number,
+                    : BuildSector(t.Site, t.LoadId, seed, walk, regions, clearance, side, t.Hold, worldShare, t.Number,
                         customizers: customizers, tick: tick);
                 made |= b.Squads.Count > 0;
                 results.Add(b);

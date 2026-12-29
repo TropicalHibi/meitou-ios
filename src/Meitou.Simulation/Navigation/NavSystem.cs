@@ -84,9 +84,19 @@ public sealed class NavSystem : IDisposable
     }
 
     /// <summary>
+    /// Optional work allowed by the dedicated loop's last measurement.
+    /// </summary>
+    internal NavBackgroundBudget BackgroundBudget => _service.BackgroundBudget;
+
+    /// <summary>
     /// The walkability to hand to the simulation: the loaded zones' navmesh, the open-ground stand-in elsewhere and the long-range grid.
     /// </summary>
     public NavmeshWalkability Walkability { get; }
+
+    /// <summary>
+    /// Enables a dedicated server's gradual rebuilds before its first zone request.
+    /// </summary>
+    internal void EnableBackgroundRebuild() => _service.EnableBackgroundRebuild();
 
     /// <summary>
     /// How many zones keep their tiles for the next rebuild (<see cref="NavMeshService.TileReuseZones"/>; 0: none, the default): a server turns it on
@@ -132,9 +142,14 @@ public sealed class NavSystem : IDisposable
     internal NavBuildStep BuildStep(ZoneCoordinate zone) => _service.StepOf(zone);
 
     /// <summary>
-    /// Ranks missing meshes under player characters in <paramref name="world"/> first, then zones along their paths, then the rest by
-    /// distance (<see cref="NavBuildQueue"/>). Call between ticks, with
-    /// <see cref="NavmeshWalkability.GameSpeed"/> set.
+    /// Whether players are waiting for missing meshes under them or at the edges of their paths.
+    /// </summary>
+    internal bool PlayersWaiting => _service.PlayersWaiting;
+
+    /// <summary>
+    /// Ranks missing meshes under player characters in <paramref name="world"/> first, then rebuilds of live meshes under them, then zones along
+    /// their paths, then the rest by distance (<see cref="NavBuildQueue"/>). Call between ticks, with <see cref="NavmeshWalkability.GameSpeed"/>
+    /// set.
     /// </summary>
     public void Favour(World world) => _service.Favour(world, Walkability.GameSpeed);
 
@@ -697,7 +712,8 @@ public sealed class NavSystem : IDisposable
     void LogSlowLabelling(NavGateRegions regions, double seconds)
     {
         Console.WriteLine($"navmesh   gate labelling took {seconds:0.0} s: {regions.Gates.Count} gate(s), {_connections.Searched} of " +
-            $"{_connections.Asked} connection tests searched");
+            $"{_connections.Asked} connection tests searched with A* ({_connections.Capped} hit the limit), " +
+            $"{_connections.PocketAnswers} answered by pockets");
     }
 
     #endregion

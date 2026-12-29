@@ -207,6 +207,11 @@ public sealed record WorldRules
     public bool HungerFloorFix { get; init; }
 
     /// <summary>
+    /// <see cref="World.TownProtectsShopsFix"/>.
+    /// </summary>
+    public bool TownProtectsShopsFix { get; init; }
+
+    /// <summary>
     /// <see cref="World.CounterTalk"/>.
     /// </summary>
     public bool CounterTalk { get; init; }
@@ -323,12 +328,12 @@ public sealed record WorldRules
     public int CoopMaxFactionSize { get; init; }
 
     /// <summary>
-    /// Server squad member limit in Co-op mode (<see cref="ServerScaling.CoopMaxSquadSize"/>); 0 when not on a server.
+    /// Server squad member limit in both Clans and Co-op modes (<see cref="ServerScaling.CoopMaxSquadSize"/>); 0 when not on a server.
     /// </summary>
     public int CoopMaxSquadSize { get; init; }
 
     /// <summary>
-    /// Server squad count limit in Co-op mode (<see cref="ServerScaling.CoopMaxSquads"/>); 0 when not on a server.
+    /// Server squad count limit in both Clans and Co-op modes (<see cref="ServerScaling.CoopMaxSquads"/>); 0 when not on a server.
     /// </summary>
     public int CoopMaxSquads { get; init; }
 
@@ -344,7 +349,7 @@ public sealed record WorldRules
     internal static WorldRules Of(World world, BodyOptions? body) => new()
     {
         Seed = world.Seed,
-        ForceCameraLeash = world.Settings.Server?.ForceCameraLeash == true,
+        ForceCameraLeash = world.Settings.Server?.ForceCameraLeashFor(world.Players.Mode) == true,
         AdminPauseKey = world.Settings.Server?.AdminPauseKey != false,
         LimitBuildingMoves = world.Settings.Server?.LimitBuildingMoves == true,
         NoRoadBuilding = world.Settings.Server?.NoRoadBuilding == true,
@@ -380,6 +385,7 @@ public sealed record WorldRules
         TalkOverStarterFix = world.TalkOverStarterFix,
         FreedThanksFix = world.FreedThanksFix,
         HungerFloorFix = world.HungerFloorFix,
+        TownProtectsShopsFix = world.TownProtectsShopsFix,
         CounterTalk = world.CounterTalk,
         AnimalsEatLimbs = world.AnimalsEatLimbs,
         FullHaulLoads = world.FullHaulLoads,
@@ -397,9 +403,9 @@ public sealed record WorldRules
         LearnInPlace = world.LearnInPlace,
         GroundItemLimit = world.GroundItems.Limit,
         Landlords = world.Landlords,
-        TownPropertyUpkeepPercent = world.Settings.Server?.TownPropertyUpkeepPercent ?? 0,
+        TownPropertyUpkeepPercent = world.Settings.Server?.TownPropertyUpkeepFor(world.Players.Mode) ?? 0,
         OutpostUpkeep = OutpostPrices.For(world),
-        TownHouseBuybackPercent = world.Settings.Server?.TownHouseBuybackPercent ?? 0,
+        TownHouseBuybackPercent = world.Settings.Server?.TownHouseBuybackFor(world.Players.Mode) ?? 0,
         RaidScaling = Population.RaidStrength.Rule(world),
         LogoutSeconds = world.Settings.Server?.LogoutSeconds ?? 0,
         CharactersPerPlayer = world.Settings.Server?.CharactersPerPlayer ?? 0,

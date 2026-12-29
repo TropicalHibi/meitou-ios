@@ -47,6 +47,8 @@ sealed class RconCommands(GameHost host, ServerHostActions hostActions, ServerCl
             "ban a player by identity and IP for N minutes (0: permanent)"),
         ("unban", "unban <player|identity|ip>", "lift an active ban"),
         ("warn", "warn <player|identity> <reason...>", "warn a player: shown now or at their next join until they type 'I understand'"),
+        ("granttitle", "granttitle <inquisitor|noble|unbroken|veteran|distinguished-veteran> <player|identity>", "award a permanent chat badge"),
+        ("revoketitle", "revoketitle <inquisitor|noble|unbroken|veteran|distinguished-veteran> <player|identity>", "remove a permanent chat badge"),
         ("mute", "mute <player|identity>", "mute a player in chat"),
         ("unmute", "unmute <player|identity>", "unmute a player in chat"),
         ("unstuck", "unstuck <player|identity> [character|--all] [--release]",
@@ -72,7 +74,7 @@ sealed class RconCommands(GameHost host, ServerHostActions hostActions, ServerCl
         word => host.DevConsoleHost.ForceSimWeather(word));
 
     /// <summary>
-    /// The allowlist and the clans' members.
+    /// The clans' members and coalitions.
     /// </summary>
     readonly RconMembers _members = new(() => host.ServerHub?.Hub, () => Scope(host));
 
@@ -84,7 +86,7 @@ sealed class RconCommands(GameHost host, ServerHostActions hostActions, ServerCl
     /// <summary>
     /// The read-only commands of those groups, which <see cref="Audit"/> does not record.
     /// </summary>
-    static readonly string[] Queries = ["characters", "npcs", "towns", "buildings", "clans", "coalitions", "allowlist", "looks"];
+    static readonly string[] Queries = ["characters", "npcs", "towns", "buildings", "clans", "coalitions", "looks", "raids", "raidcatalog"];
 
     /// <summary>
     /// Records a cheat or world edit that was carried out (the web console's history, docs/dedicated-server.md "History"); null: none.
@@ -147,7 +149,8 @@ sealed class RconCommands(GameHost host, ServerHostActions hostActions, ServerCl
         if (TryCheat(cmd, args, out string cheated))
         {
             bool failed = cheated.StartsWith("error", StringComparison.Ordinal) || cheated.StartsWith("usage", StringComparison.Ordinal);
-            if (!failed && !Queries.Contains(cmd) && host.LocalWorld is { } world) Audit?.Invoke(world, trimmed);
+            bool preview = cmd == "raidcleanup" && args.Contains("--dry-run");
+            if (!failed && !preview && !Queries.Contains(cmd) && host.LocalWorld is { } world) Audit?.Invoke(world, trimmed);
             reply(cheated);
             return;
         }
@@ -162,6 +165,8 @@ sealed class RconCommands(GameHost host, ServerHostActions hostActions, ServerCl
             "saves" => Saves(args),
             "import" => Import(args),
             "kick" => ModerateTarget(args, HostRequestKind.Kick, "kick <player|identity>"),
+            "granttitle" => Award(args, HostRequestKind.GrantTitle),
+            "revoketitle" => Award(args, HostRequestKind.RevokeTitle),
             "mute" => ModerateTarget(args, HostRequestKind.Mute, "mute <player|identity>"),
             "unmute" => ModerateTarget(args, HostRequestKind.Unmute, "unmute <player|identity>"),
             "ban" => Ban(args),
@@ -497,6 +502,17 @@ sealed class RconCommands(GameHost host, ServerHostActions hostActions, ServerCl
     #endregion
 
     #region Moderation
+
+    /// <summary>
+    /// The hub checks the title and resolves a player name or identity for every administration path.
+    /// </summary>
+    string Award(List<string> args, HostRequestKind kind)
+    {
+        if (Hub() is not { } hub) return "error: server hub is not running";
+
+        var result = hub.Moderate(kind, string.Join(' ', args));
+        return result == HostResult.Ok ? "done" : $"error: {result}";
+    }
 
     /// <summary>
     /// Runs a single-target moderation command (<c>kick</c>, <c>mute</c>, <c>unmute</c>) resolving player name or identity.

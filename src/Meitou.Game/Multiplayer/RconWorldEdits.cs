@@ -32,6 +32,11 @@ sealed class RconWorldEdits(Func<(World World, PopulationData Data)?> scope, Fun
     /// </summary>
     public static readonly (string Name, string Usage, string Summary)[] HelpEntries =
     [
+        ("raids", "raids", "list active, withdrawing and queued raids with ids and server capacity"),
+        ("raidcatalog", "raidcatalog [filter]", "list hostile campaigns and their issuing factions for raidqueue"),
+        ("raidqueue", "raidqueue <faction-id> <campaign-id> <town-number> [hours]", "schedule a raid on an outpost from towns"),
+        ("raidcancel", "raidcancel <id|all>", "recall active raids or remove waiting requests"),
+        ("raidcleanup", "raidcleanup [--dry-run]", "remove safe released raid reinforcements or preview the counts"),
         ("spawn", "spawn \"<record>\" <place> [--count <n>] [--faction <id|name|hostile> | --player <p>]",
             "spawn a character, animal or squad template: in the record's own faction by default, hostile ones attack, --player's join that player"),
         ("drop", "drop \"<item>\" <place> [--qty <n>] [--quality <n>]", "lay items on the ground (quantity 1-1000, quality 0-100)"),
@@ -53,7 +58,7 @@ sealed class RconWorldEdits(Func<(World World, PopulationData Data)?> scope, Fun
             + "(also finishes pending town reclaims); --list only lists them"),
         ("ruin", "ruin <house id>", "make a town house no player holds a ruin again (reclaim it first)"),
         ("respawnvendor", "respawnvendor <town>|--all [--squads]",
-            "town shops without their vendor get the new one now instead of after a day (vendorRespawn); a wiped shop at the town's next load; "
+            "town shops without their vendor get the new one now instead of waiting (vendorRespawn); a wiped shop at the town's next load; "
             + "--all: every town; --squads: also rebuild missing NPC shop squads"),
         ("build", "build \"<building>\" <x> <z> --player <p> [--yaw <deg>]", "place a finished building owned by a player's faction"),
         ("dismantle", "dismantle <building id> | --all [--player <player|clan>] | <place> --radius <m> [--player <player|clan>]",
@@ -85,6 +90,7 @@ sealed class RconWorldEdits(Func<(World World, PopulationData Data)?> scope, Fun
     /// </summary>
     string Run(World world, PopulationData data, string cmd, List<string> args) => cmd switch
     {
+        "raids" or "raidcatalog" or "raidqueue" or "raidcancel" or "raidcleanup" => RconRaids.Run(world, cmd, args),
         "spawn" => Spawn(world, data, args),
         "drop" => Drop(world, data, args),
         "containers" => Containers(world, data, args),
@@ -593,7 +599,7 @@ sealed class RconWorldEdits(Func<(World World, PopulationData Data)?> scope, Fun
         if (query.Owner is not null && site.Owner != query.Owner.Index) return false;
         if (!query.Children && (site.Container is not null || site.WallParent is not null)) return false;
 
-        if (query.Town is { Outpost: { } outpost } && site.Town != outpost.Number) return false;
+        if (query.Town is { Outpost: { } outpost } && TownLookup.MemberKey(world.Buildings, site) != outpost.Number) return false;
         if (query.Town is { Placed: { } placed })
         {
             bool inPlaced = site.TownSiteIndex == placed.Index
@@ -646,7 +652,7 @@ sealed class RconWorldEdits(Func<(World World, PopulationData Data)?> scope, Fun
     /// </summary>
     static string SiteTownName(World world, PopulationData data, BuildSite site)
     {
-        if (site.Town != 0 && world.Buildings.FindTown(site.Town) is { } outpost) return outpost.Name;
+        if (TownLookup.MemberTown(world, site) is { } outpost) return outpost.Name;
         if (site.LevelTown is { } levelTown) return levelTown.Name;
         if (site.TownSiteIndex >= 0 && site.TownSiteIndex < data.Sites.Count) return data.Sites[site.TownSiteIndex].Town.Name;
         if (world.Fixtures.TownSiteOf(world, site.Id) is { } idx && idx >= 0 && idx < data.Sites.Count) return data.Sites[idx].Town.Name;
@@ -954,7 +960,7 @@ sealed class RconWorldEdits(Func<(World World, PopulationData Data)?> scope, Fun
     /// The name of faction <paramref name="index"/>: a human faction's label (<see cref="Simulation.Factions.ClanMembership.FactionLabel"/>), else
     /// the data's faction name; "nobody" for none.
     /// </summary>
-    static string FactionName(World world, PopulationData data, int index)
+    internal static string FactionName(World world, PopulationData data, int index)
     {
         if (world.Players.Of(index) is { } faction) return Simulation.Factions.ClanMembership.FactionLabel(data, faction);
         return index >= 0 && index < data.Relations.Total ? data.Relations.Record(index).Name : "nobody";

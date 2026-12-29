@@ -70,21 +70,31 @@ public sealed partial class ProductionSystem
     readonly ConcurrentDictionary<string, RockBounds> _naturalBounds = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Held while a rock is resolved, restored or listed: workers may ask for the same rock at once and must all get one site, which carries its
+    /// Held while a rock is resolved or restored: workers may ask for the same rock at once and must all get one site, which carries its
     /// owner and town.
     /// </summary>
     readonly Lock _rocksGate = new();
 
     /// <summary>
-    /// Cached <see cref="CanonicalSiteId"/> lookups for natural rock ids, cleared whenever <see cref="BuildingRegistry.Revision"/> changes so
-    /// steady-state per-tick checks are O(1) and zero-allocation.
+    /// Rock lookups for one registry revision. Only the previous dictionary survives a local change, never a chain of old generations.
     /// </summary>
-    readonly Dictionary<string, string> _canonicalSites = new(StringComparer.Ordinal);
+    sealed record CanonicalSites(BuildingRegistry Registry, long Revision, ConcurrentDictionary<string, string>? Previous)
+    {
+        /// <summary>
+        /// The site id by rock id, including those a worker has already verified against the latest edits.
+        /// </summary>
+        public readonly ConcurrentDictionary<string, string> Ids = new(StringComparer.Ordinal);
+    }
 
     /// <summary>
-    /// The <see cref="BuildingRegistry.Revision"/> <see cref="_canonicalSites"/> was filled at (-1: never).
+    /// The cached lookups, shared by all workers at one registry revision.
     /// </summary>
-    long _canonicalRevision = -1;
+    volatile CanonicalSites? _canonicalSites;
+
+    /// <summary>
+    /// The changes since the previous cache. One reader advances the cursor under <see cref="_rocksGate"/> before publishing a new cache.
+    /// </summary>
+    readonly SiteChanges _rockChanges = new();
 
     /// <summary>
     /// Whether <paramref name="siteRecord"/> at <paramref name="sitePosition"/> is a zone-saved building duplicating the natural rock of
@@ -105,10 +115,17 @@ public sealed partial class ProductionSystem
     /// The complete, non-destroyed <see cref="BuildSite"/> in <paramref name="world"/> that already stands at the same spot as the natural rock
     /// of <paramref name="record"/> at <paramref name="position"/>; null when none does.
     /// </summary>
-    public static BuildSite? BuildingAtRock(World world, ReadOnlySpan<char> record, Vector3 position)
+    public static BuildSite? BuildingAtRock(World world, ReadOnlySpan<char> record, Vector3 position) =>
+        FirstAtRock(world.Buildings.All, record, position);
+
+    /// <summary>
+    /// The first match in registry order, over all sites or just the ones that changed.
+    /// </summary>
+    static BuildSite? FirstAtRock(IReadOnlyList<BuildSite> sites, ReadOnlySpan<char> record, Vector3 position)
     {
-        foreach (var site in world.Buildings.All)
+        for (int i = 0; i < sites.Count; i++)
         {
+            var site = sites[i];
             if (site.Complete && !site.Destroyed && MatchesRock(record, position, site.Record, site.Position))
                 return site;
         }
@@ -151,19 +168,47 @@ public sealed partial class ProductionSystem
     {
         if (!IsNatural(id)) return id;
 
-        long rev = world.Buildings.Revision;
-        if (_canonicalRevision != rev)
-        {
-            _canonicalSites.Clear();
-            _canonicalRevision = rev;
-        }
-        if (_canonicalSites.TryGetValue(id, out var cached)) return cached;
+        var registry = world.Buildings;
+        var known = _canonicalSites;
+        if (known is null || known.Registry != registry || known.Revision != registry.Revision)
+            known = RefreshCanonicalSites(registry);
 
-        string resolved = TryParseNaturalCoords(id, out var record, out var pos)
-            ? BuildingAtRock(world, record, pos)?.Id ?? id
-            : id;
-        _canonicalSites[id] = resolved;
+        if (known.Ids.TryGetValue(id, out var cached)) return cached;
+
+        string resolved = ResolveCanonicalSite(world, known, id);
+        known.Ids[id] = resolved;
         return resolved;
+    }
+
+    /// <summary>
+    /// One worker advances the cache and journal when a lookup first observes a new revision. Sites stand still during parallel reads.
+    /// </summary>
+    CanonicalSites RefreshCanonicalSites(BuildingRegistry registry)
+    {
+        lock (_rocksGate)
+        {
+            var known = _canonicalSites;
+            if (known is not null && known.Registry == registry && known.Revision == registry.Revision) return known;
+
+            var previous = _rockChanges.Read(registry) ? known?.Ids : null;
+            _canonicalSites = new CanonicalSites(registry, registry.Revision, previous);
+            return _canonicalSites;
+        }
+    }
+
+    /// <summary>
+    /// An unchanged match (or no match) survives unless a changed building now stands at the rock. If a candidate changed, check the full
+    /// order, including sites that were hidden behind the former first match.
+    /// </summary>
+    string ResolveCanonicalSite(World world, CanonicalSites known, string id)
+    {
+        if (!TryParseNaturalCoords(id, out var record, out var position)) return id;
+
+        if (known.Previous is { } previous && previous.TryGetValue(id, out string? cached)
+            && !_rockChanges.Ids.Contains(cached) && FirstAtRock(_rockChanges.Sites, record, position) is null)
+            return cached;
+
+        return BuildingAtRock(world, record, position)?.Id ?? id;
     }
 
     /// <summary>
@@ -198,10 +243,21 @@ public sealed partial class ProductionSystem
     BuildSite? OwnSite(World world, string id) => Seat(world, id) ?? Natural(id) ?? TownDummy(world, id) ?? TownWorkSite(id);
 
     /// <summary>
-    /// A machine's site as <see cref="Site(World, Machine)"/> resolved it, with the <see cref="SiteStamp"/> it was resolved at and whether it is
-    /// the registry's (<see cref="BuildingRegistry.Find"/> gave it).
+    /// A machine's resolved site and the revision of the sources that can replace it.
     /// </summary>
-    internal sealed record ResolvedSite(long Stamp, BuildSite Site, bool Registered);
+    internal sealed record ResolvedSite(long Stamp, BuildSite Site, BuildingRegistry? Registry)
+    {
+        /// <summary>
+        /// A registered building takes precedence over fixtures and natural sites.
+        /// </summary>
+        internal bool Registered => Registry is not null;
+
+        /// <summary>
+        /// A registered site survives unrelated revisions while it is still the exact object the registry holds.
+        /// </summary>
+        internal bool Current(long buildings, long sites) =>
+            Registry is null ? Stamp == sites : Stamp == buildings || Registry.IsCurrent(Site);
+    }
 
     /// <summary>
     /// Counts the changes of this system's own site sources (the rocks' sites and the restored rocks, the training dummies', the town seats' and
@@ -211,36 +267,75 @@ public sealed partial class ProductionSystem
     long _siteSources;
 
     /// <summary>
-    /// <see cref="Site(World, string)"/> of a machine's site, kept on the machine (<see cref="Machine.Resolved"/>) while <see cref="SiteStamp"/>
-    /// stands: the lookup runs through up to five maps (a town building's machine reaches the last), several times a tick for every machine. A
-    /// site not found is not kept, nor one found while its id's rock may still appear (<see cref="RockPending"/>): either may resolve otherwise
-    /// with no source changed.
+    /// <see cref="Site(World, string)"/> of a machine's site, kept on the machine (<see cref="Machine.Resolved"/>): registered building sites stay
+    /// valid until removed or replaced (unaffected by fixture streaming or natural site additions), while own sites stay
+    /// valid while <see cref="SiteStamp"/> stands. A site not found is not kept, nor one found while its id's rock may still appear
+    /// (<see cref="RockPending"/>): either may resolve otherwise with no source changed.
     /// </summary>
     BuildSite? Site(World world, Machine m)
     {
-        long stamp = SiteStamp(world);
-        if (m.Resolved is { } known && known.Stamp == stamp) return known.Site;
+        long bRev = world.Buildings.Revision;
+        if (CurrentSite(world, m) is { } known) return known.Site;
 
         var registered = world.Buildings.Find(m.Site);
-        var site = registered ?? OwnSite(world, m.Site);
-        if (site is not null && !RockPending(m.Site)) m.Resolved = new ResolvedSite(stamp, site, registered is not null);
+        if (registered is not null)
+        {
+            m.Resolved = new ResolvedSite(bRev, registered, world.Buildings);
+            return registered;
+        }
+
+        long stamp = SiteStamp(world);
+        var site = OwnSite(world, m.Site);
+        if (site is not null && !RockPending(m.Site)) m.Resolved = new ResolvedSite(stamp, site, null);
         return site;
     }
 
     /// <summary>
-    /// The registry's site of a machine (<c>world.Buildings.Find(m.Site)</c>): the site <see cref="Site(World, Machine)"/> kept while its
-    /// <see cref="SiteStamp"/> stands, none when the kept one is not the registry's (the registry's map changes only with
-    /// <see cref="BuildingRegistry.Revision"/>, part of the stamp); else the lookup.
+    /// Resolves a machine for a cached group, remembering the sites that can appear without a revision change.
     /// </summary>
-    BuildSite? RegisteredSite(World world, Machine m) =>
-        m.Resolved is { } known && known.Stamp == SiteStamp(world) ? (known.Registered ? known.Site : null) : world.Buildings.Find(m.Site);
+    internal BuildSite? TrackedSite(World world, Machine machine, List<(Machine, BuildSite?)> pending)
+    {
+        var site = Site(world, machine);
+        if (site is null || RockPending(machine.Site)) pending.Add((machine, site));
+
+        return site;
+    }
+
+    /// <summary>
+    /// Rechecks only those sites for which the normal site cache cannot guarantee a stable answer.
+    /// </summary>
+    internal bool PendingSitesUnchanged(World world, List<(Machine, BuildSite?)> pending)
+    {
+        foreach (var (machine, previous) in pending)
+        {
+            if (Site(world, machine) != previous) return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// The registry's site of a machine, reusing a live registration or a non-registered answer at the current <see cref="SiteStamp"/>.
+    /// </summary>
+    internal BuildSite? RegisteredSite(World world, Machine m) =>
+        CurrentSite(world, m) is { } known ? (known.Registered ? known.Site : null) : world.Buildings.Find(m.Site);
+
+    /// <summary>
+    /// Reads the other source counters only for sites outside the building registry.
+    /// </summary>
+    ResolvedSite? CurrentSite(World world, Machine m)
+    {
+        if (m.Resolved is not { } known) return null;
+
+        return known.Current(world.Buildings.Revision, known.Registered ? 0 : SiteStamp(world)) ? known : null;
+    }
 
     /// <summary>
     /// The stamp of every source <see cref="Site(World, string)"/> reads: the registry's sites (<see cref="BuildingRegistry.Revision"/>: added,
     /// removed), the fixtures and town seats (<see cref="Locks.FixtureRegistry.IdsRevision"/>) and this system's own (<see cref="_siteSources"/>).
     /// Each counter only grows and is bumped after its change, so the sum differs from any stamp taken before a change.
     /// </summary>
-    long SiteStamp(World world) => world.Buildings.Revision + world.Fixtures.IdsRevision + Volatile.Read(ref _siteSources);
+    internal long SiteStamp(World world) => world.Buildings.Revision + world.Fixtures.IdsRevision + Volatile.Read(ref _siteSources);
 
     /// <summary>
     /// Notes a change of this system's own site sources (<see cref="SiteStamp"/>), after it is made.
@@ -378,6 +473,7 @@ public sealed partial class ProductionSystem
 
         site.Owner = owner;
         site.Town = town;
+        _workedRocks[id] = site;
         lock (_rocksGate)
         {
             _restoredRocks[id] = site;
@@ -397,24 +493,25 @@ public sealed partial class ProductionSystem
         (_naturalSites.GetValueOrDefault(id) ?? _restoredRocks.GetValueOrDefault(id)) is { } site ? (site.Owner, site.Town) : (-1, 0);
 
     /// <summary>
+    /// The sites of the rocks a player faction has worked since the world began or a save restored, by id. Few among the thousands of rocks
+    /// <see cref="_naturalSites"/> remembers. A claim is written by the tick alone; the seats' views read it on workers between ticks.
+    /// </summary>
+    readonly ConcurrentDictionary<string, BuildSite> _workedRocks = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// The sites of the worked rocks that joined player town <paramref name="town"/> and <paramref name="owner"/> works, placed or restored, in id
-    /// order: what a gift of the outpost takes along (docs/simulation.md "Property transfer"). A list taken under <see cref="_rocksGate"/>: the
-    /// seats' views ask for it on workers while another seat's view may resolve a rock.
+    /// order: what a gift of the outpost takes along (docs/simulation.md "Property transfer").
     /// </summary>
     internal IReadOnlyList<BuildSite> RocksOf(int town, int owner)
     {
-        lock (_rocksGate)
+        List<BuildSite>? rocks = null;
+        foreach (var (_, site) in _workedRocks)
         {
-            return
-            [
-                .. _naturalSites
-                    .Select(static r => r.Value)
-                    .OfType<BuildSite>()
-                    .Concat(_restoredRocks.Select(static r => r.Value))
-                    .Where(s => s.Town == town && s.Owner == owner)
-                    .OrderBy(s => s.Id, StringComparer.Ordinal),
-            ];
+            if (site.Town == town && site.Owner == owner) (rocks ??= []).Add(site);
         }
+
+        rocks?.Sort(static (a, b) => string.CompareOrdinal(a.Id, b.Id));
+        return rocks ?? (IReadOnlyList<BuildSite>)[];
     }
 
     /// <summary>

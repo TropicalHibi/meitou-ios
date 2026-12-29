@@ -43,6 +43,11 @@ sealed class PointerView(PlayerInterface player)
         (BuildingSelection.SelectedBuilding Building, float T)? Building) _pointer = (-1, default, false, false, "arrow", null, null);
 
     /// <summary>
+    /// The ground item whose name shows under <see cref="_pointer"/>: picked by itself or kept by its label; null for anything else.
+    /// </summary>
+    int? _pointedItem;
+
+    /// <summary>
     /// The view the pointer was last picked under.
     /// </summary>
     Matrix4x4 _pointerView;
@@ -129,6 +134,12 @@ sealed class PointerView(PlayerInterface player)
         Point() is { Target: { } id } p && CharacterWithinOutlineReach(id) is { } c ? (id, CharacterOutline(c, p.Name)) : null;
 
     /// <summary>
+    /// The ground item under the cursor, or whose label is, which shows its name label (docs/game/ui-input.md "Ground item labels"); null over the
+    /// interface or anything nearer.
+    /// </summary>
+    internal int? PointedItem => Point().Tick >= 0 ? _pointedItem : null;
+
+    /// <summary>
     /// Character <paramref name="id"/> when it is within <see cref="OutlineReach"/> of the eye; null otherwise.
     /// </summary>
     CharacterSnapshot? CharacterWithinOutlineReach(CharacterId id)
@@ -139,9 +150,10 @@ sealed class PointerView(PlayerInterface player)
     }
 
     /// <summary>
-    /// The building under the cursor within <see cref="OutlineReach"/> along the ray (no character there, as a left click picks it) for the building
-    /// outline: its placement key, floor and the colour of what a right click on it would do, as <see cref="HoverTarget"/>'s; null over the interface
-    /// or none, or one hovering does not outline (<see cref="BuildingSelection.HoverOutlines"/>: a town's wall, gate or plain building).
+    /// The building under the cursor within <see cref="OutlineReach"/> along the ray (no character or ground item there, as a left click picks it)
+    /// for the building outline: its placement key, floor and the colour of what a right click on it would do, as <see cref="HoverTarget"/>'s; null
+    /// over the interface or none, or one hovering does not outline (<see cref="BuildingSelection.HoverOutlines"/>: a town's wall, gate or plain
+    /// building).
     /// </summary>
     public (string Key, float Floor, Vector4 Colour)? HoverBuilding
     {
@@ -213,8 +225,16 @@ sealed class PointerView(PlayerInterface player)
     (long Tick, Vector2 Mouse, bool Ctrl, bool Alt, string Name, CharacterId? Target,
         (BuildingSelection.SelectedBuilding Building, float T)? Building) Repick(WorldSnapshot snapshot)
     {
+        _pointedItem = null;
         (string Name, CharacterId? Target) chosen = ChoosePointer();
-        chosen.Target ??= player.Picking.PickWhere(player.Mouse, _ => true);
+        // The nearer of an item and a character ends the original's walk (FUN_140800250): a character behind the item gets no hover.
+        if (chosen.Target is null && player.Picking.PickWhereAt(player.Mouse, _ => true) is { } body
+            && !(_pointedItem is not null && player.GroundItemPicks.PickGroundItemAt(player.Mouse)?.T <= body.T))
+        {
+            (chosen.Target, _pointedItem) = (body.Id, null);
+        }
+
+        if (player.GroundItemPicks.KeptNameAt(player.Mouse, covered: chosen.Target is not null) is { } kept) _pointedItem = kept;
 
         player.Session.Pointed = chosen.Target ?? CharacterId.None;
         var pointed = chosen.Target is { } id ? snapshot.Characters.FirstOrDefault(c => c.Id == id) : null;
@@ -223,7 +243,8 @@ sealed class PointerView(PlayerInterface player)
         _pointerRegardsFriendly = pointed?.RegardsLeadFriendly ?? false;
         _pointerView = player.ViewProjection;
         _pointerStamp = Stopwatch.GetTimestamp();
-        var hovered = chosen.Target is null ? player.BuildingSelection.PickBuildingAt(player.Mouse) : null;
+        // An item takes the hover from the building it lies on or in, as it takes the click (FUN_140800250).
+        var hovered = chosen.Target is null && _pointedItem is null ? player.BuildingSelection.PickBuildingAt(player.Mouse) : null;
         return (snapshot.Tick, player.Mouse, player.CtrlHeld, player.AltHeld, chosen.Name, chosen.Target, hovered);
     }
 
@@ -260,23 +281,20 @@ sealed class PointerView(PlayerInterface player)
 
         // nothing selected: the pointer only, as the original sets it before it looks for orders to give
         if (player.QuickOrder(player.Mouse) is { } over0) return (over0.Pointer, over0.Target);
-        if (player.Picking.PickAt(player.Mouse).Kind == WorldPicking.Picked.Site
-            && player.Build.SitePointer(player.Mouse) is { } siteMode)
-            return (siteMode, null);
+        var kind = player.Picking.PickAt(player.Mouse).Kind;
+        if (kind == WorldPicking.Picked.GroundItem) _pointedItem = player.GroundItemPicks.PickGroundItem(player.Mouse);
+        if (kind == WorldPicking.Picked.Site && player.Build.SitePointer(player.Mouse) is { } siteMode) return (siteMode, null);
 
         return ("arrow", null);
     }
 
     /// <summary>
-    /// The pointer for what a right click would act on with characters selected: search over a downed one Alt takes all from
-    /// (<see cref="PlayerInterface.TakesAll"/>), lift over a downed one with Ctrl, else the nearest target's (character, item, container, door,
-    /// furniture, rock, site).
+    /// The pointer for what a right click would act on with characters selected: lift over a downed one with Ctrl, else the nearest target's
+    /// (character, item, container, door, furniture, rock, site).
     /// </summary>
     (string Name, CharacterId? Target) PickWithSelection()
     {
-        var downed = player.CtrlHeld || player.AltHeld ? player.Picking.PickDowned(player.Mouse) : null;
-        if (player.AltHeld && downed is { } loot && player.TakesAll(loot)) return ("search", loot);
-        if (player.CtrlHeld && downed is { } lift) return ("lift", lift);
+        if (player.CtrlHeld && player.Picking.PickDowned(player.Mouse) is { } lift) return ("lift", lift);
 
         // The nearest target, as the right click takes it (PickAt).
         switch (player.Picking.PickAt(player.Mouse).Kind)
@@ -286,7 +304,8 @@ sealed class PointerView(PlayerInterface player)
             case WorldPicking.Picked.Character when OwnOccupiedCage() is { } held:
                 return (player.Furniture.CagePointer(held, occupantFirst: true), null);
             case WorldPicking.Picked.GroundItem:
-                return (player.GroundItemPicks.StealsGroundItem(player.Mouse) ? "steal" : "pick_item", null);
+                _pointedItem = player.GroundItemPicks.PickGroundItem(player.Mouse);
+                return (_pointedItem is { } item && player.GroundItemPicks.StealsGroundItem(item) ? "steal" : "pick_item", null);
             case WorldPicking.Picked.Container when player.Furniture.PickContainer(player.Mouse) is { } container:
                 return (player.Furniture.ContainerPointer(container), null);
             case WorldPicking.Picked.Door when player.Furniture.PickDoor(player.Mouse) is { } door:
@@ -329,11 +348,6 @@ sealed class PointerView(PlayerInterface player)
     /// Whether <paramref name="c"/> is hostile to the player.
     /// </summary>
     internal bool Hostile(CharacterSnapshot c) => c.HostileToPlayer;
-
-    /// <summary>
-    /// Another faction's hostile character on its feet (not downed, dead or carried): a target of Attack All.
-    /// </summary>
-    internal bool StandingHostile(CharacterSnapshot c) => !player.IsViewers(c) && c.Conscious && c.HostileToPlayer;
 
     #endregion
 

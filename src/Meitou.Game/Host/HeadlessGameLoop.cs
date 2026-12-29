@@ -104,6 +104,11 @@ sealed class HeadlessGameLoop(GameHost host)
     ServerWorkload? _workload;
 
     /// <summary>
+    /// Loop costs between hub reports on a dedicated server.
+    /// </summary>
+    ServerLoopProfile? _loopProfile;
+
+    /// <summary>
     /// Background paced Linux huge-page promoter (null when disabled or on non-Linux hosts).
     /// </summary>
     Platform.LinuxHugePages? _hugePages;
@@ -187,7 +192,12 @@ sealed class HeadlessGameLoop(GameHost host)
         if (_hub is null) return;
 
         _clockPolicy = new ServerClockPolicy(host.GameOptions.PauseWhenEmpty, host.GameOptions.ReleaseNormalSpeed ?? false);
-        if (!host.GameOptions.StopWithHost) _workload = new ServerWorkload(host.GameOptions.Slowshift ?? true);
+        if (!host.GameOptions.StopWithHost)
+        {
+            _workload = new ServerWorkload(host.GameOptions.Slowshift != SlowshiftMode.Off);
+            _loopProfile = new ServerLoopProfile();
+        }
+
         _rcon = Multiplayer.RconServer.Start(host.GameOptions);
         _site = Administration.AdminSite.Start(host, _hub.Hub, _workload);
         if (_rcon is not null || _site is not null) _rconCommands = new Multiplayer.RconCommands(host, hostActions, _clockPolicy);
@@ -351,8 +361,7 @@ sealed class HeadlessGameLoop(GameHost host)
         RefusePictures();
 
         var elapsed = Stopwatch.GetElapsedTime(work);
-        if (!host.Transitions.Covered && host.LocalWorld is { } world)
-            _workload?.Observe(world, host.Session.Simulation, dt, elapsed.TotalSeconds);
+        ObserveServer(dt, elapsed.TotalSeconds);
 
         _gcMonitor?.Observe();
         host.PlayBench.PlayBenchRendered(elapsed.TotalMilliseconds, 0);
@@ -361,6 +370,25 @@ sealed class HeadlessGameLoop(GameHost host)
         if (host.GameOptions.QuitAfter is { } quitAfter && now >= quitAfter) return false;
         if (_fpsLimit > 0) GameLoop.Limit(_clock, now, FramePeriod());
         return true;
+    }
+
+    /// <summary>
+    /// Charge the complete frame before the limiter sleeps, including frames that only pumped clients between two steps.
+    /// </summary>
+    void ObserveServer(double dt, double work)
+    {
+        if (_workload is null || _hub is null || _loopProfile is null) return;
+        if (host.Transitions.Covered || host.LocalWorld is not { } world)
+        {
+            _loopProfile.BreakInterval();
+            return;
+        }
+
+        var clock = host.Session.Simulation;
+        _workload.Observe(world, clock, dt, work, _loopProfile);
+        _hub.Hub.ObserveLoopWork(work);
+        host.Nav?.BackgroundBudget.Observe(_workload.Read(world, clock)?.WorkMs, clock.TickSeconds * 1000 / Math.Max(1, clock.Speed));
+        _loopProfile.Report(_hub.LastReport);
     }
 
     /// <summary>
@@ -432,7 +460,8 @@ sealed class HeadlessGameLoop(GameHost host)
         if (host.LocalWorld is { } pubWorld) pubWorld.PublicOnlyPublish = headlessServer;
         if (!host.Transitions.Covered) host.Session.Advance(dt);   // a load preserves the loaded world's exact time
 
-        if (!host.Transitions.Covered && host.LocalWorld is { } hubWorld) _hub?.Frame(hubWorld, host.Session.TickMs);
+        if (!host.Transitions.Covered && host.LocalWorld is { } hubWorld)
+            _hub?.Frame(hubWorld, host.Session.TickMs, _workload?.IsOverloaded(hubWorld, host.Session.Simulation) == true);
         if (_hub?.StopRequested == true && !_quit) _quit = (_hostedStop ??= new Multiplayer.HostedServerStop(host)).Step();   // saved first
 
         host.Duel.DuelHoldClock();
@@ -497,12 +526,20 @@ sealed class HeadlessGameLoop(GameHost host)
     /// </summary>
     void UpdateWorldFeeds()
     {
-        if (host.TitleScreen.TitleVisible) return;
+        if (host.TitleScreen.TitleVisible)
+        {
+            host.Player.Highlight.Reset();
+            return;
+        }
         if (host.Player.CharacterEditor.EditorOpen)
         {
             host.Modding.UpdateModsEditorFrame();
             return;
         }
+
+        host.Player.AltHeld = host.Input.HighlightHeld();
+        bool highlightAllowed = !host.Transitions.Covered && host.Player.UiVisible && !host.Session.Camera.IsFree;
+        host.Player.Highlight.Update(host.Player.AltHeld, host.Config.HighlightToggles, highlightAllowed);
 
         bool unwatched = IsUnwatchedServer;
         if (!unwatched)

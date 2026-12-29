@@ -56,6 +56,11 @@ public sealed record HostGameRequest(string? SaveFolder, string? StartName, int 
     public string AdminPassword { get; init; } = "";
 
     /// <summary>
+    /// The server's join password (<see cref="ServerHubHost.ServerPasswordVariable"/>); empty: no password required to join.
+    /// </summary>
+    public string ServerPassword { get; init; } = "";
+
+    /// <summary>
     /// The most players the server seats at once, the host among them (<c>--max-players</c>); 0: no limit.
     /// </summary>
     public int MaxPlayers { get; init; }
@@ -81,12 +86,12 @@ public sealed record HostGameRequest(string? SaveFolder, string? StartName, int 
     public int CoopFactionSize { get; init; } = Simulation.ServerScaling.DefaultCoopMaxFactionSize;
 
     /// <summary>
-    /// Maximum members in one squad in Co-op mode (<c>--coop-squad-size</c>).
+    /// Maximum members in one squad in Clans and Co-op modes (<c>--coop-squad-size</c>).
     /// </summary>
     public int CoopSquadSize { get; init; } = Simulation.ServerScaling.DefaultCoopMaxSquadSize;
 
     /// <summary>
-    /// Maximum squads the shared faction may create in Co-op mode (<c>--coop-max-squads</c>).
+    /// Maximum squads a human faction may create in Clans and Co-op modes (<c>--coop-max-squads</c>).
     /// </summary>
     public int CoopMaxSquads { get; init; } = Simulation.ServerScaling.DefaultCoopMaxSquads;
 
@@ -318,6 +323,7 @@ sealed class HostLauncher
 
         Relaunch.ServerDefaults((name, value) => environment[name] = value);
         if (request.AdminPassword.Length > 0) environment[ServerHubHost.AdminPasswordVariable] = request.AdminPassword;
+        if (request.ServerPassword.Length > 0) environment[ServerHubHost.ServerPasswordVariable] = request.ServerPassword;
         return environment;
     }
 

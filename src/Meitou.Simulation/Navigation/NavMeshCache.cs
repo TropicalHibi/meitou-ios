@@ -15,7 +15,7 @@ public sealed class NavMeshCache
     /// <summary>
     /// Bump when the builder's output changes for the same input (a new rule in the gatherer or the pruner).
     /// </summary>
-    public const int BuilderVersion = 109;
+    public const int BuilderVersion = 111;
 
     /// <summary>
     /// The layout version of the cache file; a file with another is not read.
@@ -90,9 +90,20 @@ public sealed class NavMeshCache
     public static uint ContentHash(GameInstall install, GameDatabase db, WorldLevelData levels) => NavContentHash.Of(install, db, levels);
 
     /// <summary>
+    /// The cache stamp for a builder revision, with the current settings and shared game data.
+    /// </summary>
+    internal static uint Stamp(NavBuildSettings settings, uint content) => SettingsHash(settings) * 16777619 ^ content;
+
+    /// <summary>
     /// The cached mesh when the file exists and matches the hashes; null otherwise (missing, stale or damaged).
     /// </summary>
-    public ZoneNavMesh? TryLoad(int zoneX, int zoneZ, uint buildingHash, uint settingsHash)
+    public ZoneNavMesh? TryLoad(int zoneX, int zoneZ, uint buildingHash, uint settingsHash) =>
+        TryLoad(zoneX, zoneZ, buildingHash, settingsHash, allowStale: false);
+
+    /// <summary>
+    /// Initial server loads may ignore the shared stamp. The format, coordinates and zone geometry must always match.
+    /// </summary>
+    internal ZoneNavMesh? TryLoad(int zoneX, int zoneZ, uint buildingHash, uint currentStamp, bool allowStale)
     {
         var path = PathOf(zoneX, zoneZ);
         if (!File.Exists(path)) return null;
@@ -100,10 +111,8 @@ public sealed class NavMeshCache
         try
         {
             using var r = new BinaryReader(File.OpenRead(path), Encoding.UTF8);
-            if (!r.ReadBytes(4).AsSpan().SequenceEqual(Magic) || r.ReadInt32() != FormatVersion) return null;
-
-            if (r.ReadInt32() != zoneX || r.ReadInt32() != zoneZ || r.ReadUInt32() != buildingHash || r.ReadUInt32() != settingsHash)
-                return null;
+            if (!ReadHeader(r, zoneX, zoneZ, out uint buildings, out uint stamp) || buildings != buildingHash) return null;
+            if (!allowStale && stamp != currentStamp) return null;
 
             return ReadBody(r, zoneX, zoneZ);
         }
@@ -111,6 +120,43 @@ public sealed class NavMeshCache
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Reads only the header for a background refresh. An absent, truncated or incompatible file is left to the normal load path.
+    /// </summary>
+    internal bool IsStale(ZoneCoordinate zone, uint currentStamp, out uint buildings)
+    {
+        buildings = 0;
+        var path = PathOf(zone.X, zone.Y);
+        if (!File.Exists(path)) return false;
+
+        try
+        {
+            using var r = new BinaryReader(File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete), Encoding.UTF8);
+            return ReadHeader(r, zone.X, zone.Y, out buildings, out uint stamp) && stamp != currentStamp;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Verifies the layout and zone before returning the two hashes of its inputs.
+    /// </summary>
+    static bool ReadHeader(BinaryReader r, int x, int y, out uint buildings, out uint stamp)
+    {
+        buildings = 0;
+        stamp = 0;
+
+        if (!r.ReadBytes(4).AsSpan().SequenceEqual(Magic) || r.ReadInt32() != FormatVersion) return false;
+        if (r.ReadInt32() != x || r.ReadInt32() != y) return false;
+
+        buildings = r.ReadUInt32();
+        stamp = r.ReadUInt32();
+
+        return true;
     }
 
     /// <summary>

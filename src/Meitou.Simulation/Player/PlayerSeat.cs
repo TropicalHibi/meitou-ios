@@ -91,6 +91,11 @@ public sealed class PlayerSeat
     public bool HideName { get; set; }
 
     /// <summary>
+    /// Server-published per-member progress.
+    /// </summary>
+    internal Progression.ProgressionView? Projects { get; set; }
+
+    /// <summary>
     /// Admin cheat: allows this seat to select and issue orders to non-player characters, including hostile NPCs (runtime-only, cleared on admin
     /// logout).
     /// </summary>
@@ -141,6 +146,7 @@ public sealed class PlayerSeat
     internal void Rehome(PlayerFaction faction)
     {
         Faction = faction;
+        Projects = null;
         Starter = CharacterId.None;
         CreationMembers = null;
         OwnsFactionCreation = false;
@@ -161,9 +167,10 @@ public sealed class PlayerSeat
 
     /// <summary>
     /// Whether the seat's player may control the faction's squad <paramref name="squad"/> (<see cref="FactionRoles.MayControl"/>); seat 0, the host's
-    /// and the world's own, always.
+    /// and the world's own, always, but for a squad the host stepped back from as the faction's owner.
     /// </summary>
-    internal bool MayControl(int squad) => Id == 0 || Faction.Roles.MayControl(squad, MemberKey);
+    internal bool MayControl(int squad) =>
+        Id == 0 ? !Faction.Roles.SteppedBack(squad, MemberKey) : Faction.Roles.MayControl(squad, MemberKey);
 
     /// <summary>
     /// The prefix of the member key of a seat whose player has no id (<see cref="MemberKey"/>).
@@ -174,7 +181,12 @@ public sealed class PlayerSeat
     /// What names the seat's player in its faction's roles (<see cref="FactionRoles"/>): its player id, else "#" and the seat's number (the host's
     /// seat 0 is "#0" in every game).
     /// </summary>
-    public string MemberKey => PlayerId ?? SeatKeyPrefix + Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    public string MemberKey => PlayerId ?? (_numberKey ??= SeatKeyPrefix + Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>
+    /// The <see cref="MemberKey"/> of a player with no id, made once.
+    /// </summary>
+    string? _numberKey;
 
     #endregion
 
@@ -325,6 +337,18 @@ public sealed class PlayerSeat
     public string? InspectedBuilding { get; set; }
 
     /// <summary>
+    /// The panels a server last made of <see cref="InspectedBuilding"/> (<see cref="World.PanelsOf"/>); null before the first. Display only: not
+    /// hashed and not saved.
+    /// </summary>
+    internal Publishing.InspectedPanels? KeptPanels { get; set; }
+
+    /// <summary>
+    /// The tick the seat's last command came in at, one that only tells where the player looks left out: a server's kept views of the seat are made
+    /// anew after it. Not hashed and not saved.
+    /// </summary>
+    internal long CommandedTick { get; set; } = long.MinValue / 2;
+
+    /// <summary>
     /// Per-seat display-only cache of nearby NPC <see cref="World.CanTalk"/> answers (<see cref="Publishing.TalkViews"/>). Not hashed or saved.
     /// </summary>
     internal Publishing.TalkCache? TalkCache { get; set; }
@@ -453,18 +477,20 @@ public sealed class PlayerSeat
     }
 
     /// <summary>
-    /// Drops characters that are gone, and from the selection those of a squad the player does not lead (<see cref="Squad.Independent"/>; serial
-    /// phases, after the commit).
+    /// Drops characters that are gone, and from the selection those of a squad the player does not lead (<see cref="Squad.Independent"/>) or may not
+    /// control (serial phases, after the commit).
     /// </summary>
     internal void Prune(CharacterTable table, SquadRegistry squads)
     {
         bool hadSelection = Selection.Count > 0;
-        Selection.RemoveAll(c => !table.TryResolveKept(c, out int slot) || table.Cold(slot) is { } cold && squads.IsIndependent(cold.SquadId));
+        Selection.RemoveAll(c => !table.TryResolveKept(c, out int slot) || table.Cold(slot) is { } cold
+            && (squads.IsIndependent(cold.SquadId) || cold.IsPlayer && !MayControl(cold.SquadId)));
         // Somebody stays selected (the original keeps one of the player's characters selected): when every selected one is gone or dead, the first
-        // living one is.
+        // living one the player may control is.
         if (hadSelection && Faction.Exists && !Selection.Any(c => table.TryResolveKept(c, out int slot) && table.Cold(slot) is { DiedTick: < 0 }))
             foreach (int i in table.Slots(ColdColumn.Player))
-                if (table.Next[i].Alive && table.Cold(i) is { IsPlayer: true, DiedTick: < 0 } c && Faction.Includes(c) && !squads.IsIndependent(c.SquadId))
+                if (table.Next[i].Alive && table.Cold(i) is { IsPlayer: true, DiedTick: < 0 } c && Faction.Includes(c)
+                    && !squads.IsIndependent(c.SquadId) && MayControl(c.SquadId))
                 {
                     Selection.Clear();
                     Selection.Add(new CharacterId(i, table.Next[i].Generation));

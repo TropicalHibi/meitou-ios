@@ -62,7 +62,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     internal const int ModsPageIndex = 8;
 
     /// <summary>
-    /// Dedicated destination for the main menu's Extras button.
+    /// The Extras page: seasonal decorations and optional character effects.
     /// </summary>
     internal const int ExtrasPageIndex = 9;
     /// <summary>
@@ -262,7 +262,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         get;
         set
         {
-            _highlightAlt = null;
+            _loneModifier = null;
             _replacingBinding = null;
             field = value;
         }
@@ -274,9 +274,10 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     Binding? _replacingBinding;
 
     /// <summary>
-    /// An Alt press while rebinding Highlight. Releasing it alone restores the original binding, another key makes a chord.
+    /// A press of a modifier the action being rebound takes on its own (<see cref="LoneModifierAction"/>). Releasing it alone binds it, another key
+    /// makes a chord.
     /// </summary>
-    Key? _highlightAlt;
+    Key? _loneModifier;
     /// <summary>
     /// The open drop-down; null when none.
     /// </summary>
@@ -438,12 +439,14 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
 
     /// <summary>
     /// A row of a page: its label and hint, and the slider, switch, drop-down, binding or action it edits (an action's button reads
-    /// <paramref name="RunLabel"/>, the row's label without one), with how it is drawn.
+    /// <paramref name="RunLabel"/>, the row's label without one), with how it is drawn; <paramref name="Help"/> a guide's web address, opened by
+    /// the row's How to set it up link.
     /// </summary>
     internal sealed record Entry(string Label, string Hint = "", Slider? Slider = null, Toggle? Toggle = null, Choice? Choice = null,
         InputAction? Binding = null, Action? Run = null, string? Picture = null, bool Segmented = false, bool Changed = false,
         string? Impact = null, bool Warn = false, string? Raw = null, int Depth = 0, bool? Open = null, string? GroupId = null, Action? Reset = null,
-        bool Locked = false, string? Tag = null, bool TagHot = false, string? RunLabel = null, TextEntry? Text = null);
+        bool Locked = false, string? Tag = null, bool TagHot = false, string? RunLabel = null, TextEntry? Text = null, string? Help = null,
+        bool Danger = false);
 
     /// <summary>
     /// A clickable widget as the last frame drew it: its bounds, what a click does, and a slider's track.
@@ -463,16 +466,6 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// </summary>
     internal string PageName => Page == GraphicsPageIndex ? "graphics:" + GraphicsPages[GraphicsPage].ToLowerInvariant()
         : Page == ControlsPageIndex ? (KeybindOverview.Open ? "controls:overview" : "controls:bindings") : Pages[Page].ToLowerInvariant();
-
-    /// <summary>
-    /// Open Extras directly and keep the normal Options entry on a settings page.
-    /// </summary>
-    internal void OpenFromMenu(string widget)
-    {
-        Visible = true;
-        if (widget == "ExtrasButton") Navigate(ExtrasPageIndex);
-        else if (Page == ExtrasPageIndex) Navigate(0);
-    }
 
     /// <summary>
     /// Switches to a page by name (see <see cref="PageNames"/>); false when there is none.
@@ -824,6 +817,11 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     public Action? AudioInputDeviceChanged { get; set; }
 
     /// <summary>
+    /// Routes proximity voice playback to the newly chosen output (<see cref="UserConfig.VoiceOutputDevice"/>; null: same as the game output).
+    /// </summary>
+    public Action? VoiceOutputDeviceChanged { get; set; }
+
+    /// <summary>
     /// The registered settings; read each time the page is drawn, since mods load after the menu may be made.
     /// </summary>
     public Func<IReadOnlyList<ModSettingsGroup>> ModSettings { get; set; } = () => [];
@@ -908,7 +906,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// <summary>
     /// The HDR output row's hint.
     /// </summary>
-    internal const string HdrHint = "An HDR10 picture for an HDR display (turn HDR on in Windows first). Not with frame generation.";
+    internal const string HdrHint = "An HDR10 picture for an HDR display (turn HDR on in Windows first).";
     /// <summary>
     /// The White brightness row's hint.
     /// </summary>
@@ -922,7 +920,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// the game started with.
     /// </summary>
     static readonly HashSet<string> RestartKeys =
-        ["hdr", "gpu", WorldFrame.TerrainTextureQualitySlider, WorldFrame.WaterGridSlider, WorldFrame.WaterOceanSlider];
+        ["gpu", WorldFrame.TerrainTextureQualitySlider, WorldFrame.WaterGridSlider, WorldFrame.WaterOceanSlider];
     /// <summary>
     /// The value each restart setting had when its row was first built (the menu is made with the game).
     /// </summary>
@@ -1005,7 +1003,9 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
             "Ground parallax" or "Ground displacement (tessellation)" or "Ground trails" or "Ground normal maps" or "Ground blend" or WorldFrame.RockSmoothingSwitch
                 or WorldFrame.SimpleTerrainSwitch => "Terrain",
             "Foliage ranges" or "Foliage levels" or "Far impostors" or WorldFrame.GrassCoverSwitch or WorldFrame.NearTreeFadeSwitch
-                or "Interactive grass" => "Vegetation",
+                or "Interactive grass" or WorldFrame.ImpostorVegetationSwitch or WorldFrame.ImpostorRocksSwitch
+                or WorldFrame.ImpostorRuinsSwitch or WorldFrame.ImpostorDebrisSwitch
+                or WorldFrame.ImpostorResourcesSwitch => "Vegetation",
             WorldFrame.VolumetricHazeSwitch or "Night air" or "Night sky" or "Clouds" or "Cloud shadows" or "Cloud shadows in fog" or "High Altitude Clouds"
                 or "Fog" or "Lit dust" or WorldFrame.WetWorldSwitch => "Sky & weather",
             "Tone map and grade" or "Adaptive exposure" or "Night grading" or "Dithering" => "Colour",
@@ -1219,7 +1219,9 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
             WorldFrame.LargeFoliageRangeSlider or WorldFrame.MediumFoliageRangeSlider
                 or WorldFrame.SmallFoliageRangeSlider => SwitchOn("Foliage ranges"),
             WorldFrame.ImpostorDistanceSlider or WorldFrame.LargeImpostorDistanceSlider
-                or WorldFrame.ImpostorBudgetSlider => SwitchOn("Far impostors"),
+                or WorldFrame.ImpostorBudgetSlider or WorldFrame.ImpostorVegetationSwitch or WorldFrame.ImpostorRocksSwitch
+                or WorldFrame.ImpostorRuinsSwitch or WorldFrame.ImpostorDebrisSwitch
+                or WorldFrame.ImpostorResourcesSwitch => SwitchOn("Far impostors"),
             WorldFrame.NearTreeFadeDistanceSlider => SwitchOn(WorldFrame.NearTreeFadeSwitch),
             WorldFrame.MaterialHairSwitch or WorldFrame.MaterialClothSwitch or WorldFrame.MaterialSkinSwitch or WorldFrame.MaterialEyesSwitch
                 or WorldFrame.MaterialMetalSwitch or WorldFrame.MaterialBeadsSwitch => SwitchOn("Advanced materials"),
@@ -2269,8 +2271,8 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     /// </summary>
     void RebindKey(InputAction action, Key key)
     {
-        bool altAlone = (_heldModifiers & ~KeyModifiers.Alt) == 0 && IsHighlightAlt(action, key);
-        _highlightAlt = altAlone ? key : null;
+        var own = key is Key.LeftAlt or Key.RightAlt ? KeyModifiers.Alt : KeyModifiers.Ctrl;
+        _loneModifier = LoneModifierAction(key) == action && (_heldModifiers & ~own) == 0 ? key : null;
 
         if (key == Key.Escape) Rebinding = null;
         else if (key == Key.Delete || key == Key.Backspace)
@@ -2284,17 +2286,22 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
     }
 
     /// <summary>
-    /// The original Highlight binding can use either Alt key on its own.
+    /// The action that can take a modifier key on its own, the one it has by default: Highlight either Alt, Orbit the left Ctrl. Null for every
+    /// other key.
     /// </summary>
-    static bool IsHighlightAlt(InputAction action, Key key) =>
-        action == InputAction.Highlight && key is Key.LeftAlt or Key.RightAlt;
+    internal static InputAction? LoneModifierAction(Key key) => key switch
+    {
+        Key.LeftAlt or Key.RightAlt => InputAction.Highlight,
+        Key.LeftControl => InputAction.Orbit,
+        _ => null,
+    };
 
     /// <summary>
-    /// Complete a standalone Alt binding only if no chord key followed its press in this capture.
+    /// Complete a standalone modifier's binding only if no chord key followed its press in this capture.
     /// </summary>
     internal void KeyUp(Key key)
     {
-        if (Modal && Rebinding is { } action && _highlightAlt == key) SetBinding(action, key);
+        if (Modal && Rebinding is { } action && _loneModifier == key) SetBinding(action, key);
     }
 
     /// <summary>
@@ -2369,7 +2376,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         if (binding.IsMouse && InputBindings.IsBuildMap(action)) return "Build keys take a key, not a mouse button. Choose a key, or Esc to cancel.";
         if (binding.IsMouse) return null;
 
-        if (!binding.IsChord && IsHighlightAlt(action, binding.Key)) return null;
+        if (!binding.IsChord && LoneModifierAction(binding.Key) == action) return null;
 
         bool reserved = InputBindings.Reserved(binding)
             || (binding.IsChord && InputBindings.HostChord(binding))
@@ -2414,7 +2421,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         Config.TakeWorldSettings(defaults);
         WorldSettingsChanged?.Invoke(defaults.Select(setting => setting.Key));
         foreach (var worldSwitch in WorldSwitch.All) WorldSwitchChanged?.Invoke(worldSwitch, worldSwitch.Setting(Config));
-        if (Player.ServerSettings is not { MayChange: true, View: { } server }) return;
+        if (Player.ServerSettings is not { RestoresDefaults: true, View: { } server }) return;
 
         server.TakeWorldSettings(defaults);
         Player.ServerSettings.Edited();
@@ -2502,6 +2509,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         TutorialsChanged?.Invoke(true);
         Config.HoverOutline = true;
         Config.HighlightReach = Simulation.Player.PlayerSeat.DefaultHighlightReach;
+        Config.HighlightToggles = false;
         Config.BuildingOutline = true;
         Player.BuildingSelection.DeselectBuildings = Config.DeselectBuildings = true;
         Player.BoxSelectInspects = Config.BoxSelectInspects = true;
@@ -2539,6 +2547,7 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         Player.PlayerTagDots = Config.PlayerTagDots = UserConfig.DefaultPlayerTagDots;
         Player.PortraitBar.HighlightIdlePortraits = Config.HighlightIdlePortraits = false;
         Player.FeedbackButtonInPlay = Config.FeedbackButton = true;
+        Player.AdminHelpButtonInPlay = Config.AdminHelpButton = true;
         if (Config.HudLayout?.Docks.TryGetValue(Ui.Hud.HudLayoutConfig.FeedbackButtonId, out var fbDock) == true)
             fbDock.Visible = true;
         if (Player.HudComposer?.Layout.Docks.TryGetValue(Ui.Hud.HudLayoutConfig.FeedbackButtonId, out var liveFbDock) == true)
@@ -2763,7 +2772,8 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         bool host = Player.HostMenu.Offered;
         bool local = Player.Frontend.CanUseLocalSaves();
         bool restart = Player.Frontend.CanRestart;
-        int rows = (local ? 5 : 2) + (host ? 2 : 0) + (restart ? 1 : 0);
+        bool tickets = Player.Tickets.Offered;
+        int rows = (local ? 6 : 3) + (host ? 2 : 0) + (tickets ? 1 : 0) + (restart ? 1 : 0);
         float step = Math.Min(38, (FooterTop - TitleTop - Pages.Length * 26 - 24) / rows);
         float rowH = step - 4;
         float baseY = FooterTop - step * rows - 12;
@@ -2785,19 +2795,13 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
             }, interactive: interactive);
         }
 
-        if (host)
+        Canvas.SidebarAction("Replays", Canvas.R(10, Row(next++), SidebarWidth - 20, rowH), () =>
         {
-            Canvas.SidebarAction(Player.HostMenu.MenuCaption, Canvas.R(10, Row(next++), SidebarWidth - 20, rowH), () =>
-            {
-                Visible = false;
-                Player.HostMenu.OpenForRole();
-            }, interactive: interactive);
-            Canvas.SidebarAction("Unstuck", Canvas.R(10, Row(next++), SidebarWidth - 20, rowH), () =>
-            {
-                Visible = false;
-                Player.Frontend.HandleFrontendAction(new("menu", Multiplayer.MultiplayerLayouts.UnstuckButton, "unstuck"));
-            }, interactive: interactive);
-        }
+            Visible = false;
+            Player.OpenReplays?.Invoke();
+        }, interactive: interactive);
+
+        if (host) next = DrawServerActions(next, Row, rowH, interactive);
 
         // A multiplayer game's world is the server's: no new game from it.
         if (local)
@@ -2819,6 +2823,36 @@ sealed class SettingsMenu(PlayerInterface player, SettingsPanel values, InputBin
         }
 
         DrawExitActions(Row(next), step, rowH, interactive);
+    }
+
+    /// <summary>
+    /// Server controls offered from the in-game settings sidebar.
+    /// </summary>
+    int DrawServerActions(int next, Func<int, float> row, float rowH, bool interactive)
+    {
+        UiRect At(int index) => Canvas.R(10, row(index), SidebarWidth - 20, rowH);
+
+        Canvas.SidebarAction(Player.HostMenu.MenuCaption, At(next++), () =>
+        {
+            Visible = false;
+            Player.HostMenu.OpenForRole();
+        }, interactive: interactive);
+
+        Canvas.SidebarAction("Unstuck", At(next++), () =>
+        {
+            Visible = false;
+            Player.Frontend.HandleFrontendAction(new("menu", Multiplayer.MultiplayerLayouts.UnstuckButton, "unstuck"));
+        }, interactive: interactive);
+
+        if (!Player.Tickets.Offered) return next;
+
+        Canvas.SidebarAction(Player.Tickets.Caption, At(next++), () =>
+        {
+            Visible = false;
+            Player.Tickets.Open();
+        }, interactive: interactive);
+
+        return next;
     }
 
     /// <summary>

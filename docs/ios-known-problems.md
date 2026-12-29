@@ -1,6 +1,6 @@
 # Known problems on the iPhone
 
-This is an early test version of Meitou for the iPhone, based on Meitou v0.52.0. You can start, play, save and load a singleplayer game by touch, but expect rough edges. It has only been tested on one iPhone 18 Pro.
+This is an early test version of Meitou for the iPhone, based on Meitou v0.57.0. You can start, play, save and load a singleplayer game by touch, but expect rough edges. It has only been tested on one iPhone 18 Pro.
 
 ## Which iPhones work
 
@@ -40,6 +40,7 @@ To add yours, tap Benchmark on the app's start screen, then Share result. The be
 
 - **Moving the touch buttons.** They stay in fixed places for now. An editor to move and resize them comes in a later version.
 - **Use Metal upscaling (MetalFX)** in Settings > Display. It is greyed out, because it does nothing on the iPhone yet.
+- **Rewinding live play.** Instant replay, in Settings > Advanced, is off at first, because it takes memory and work all the time. You can turn it on.
 - **Multiplayer and voice chat.** Neither is supported yet. An iPhone can't host a game, and joining one was never tried.
 
 ## Never tried
@@ -48,6 +49,7 @@ These may work or not. If you try one, tell us how it went.
 
 - **Mods.** Ordinary Kenshi mods should work, but mods that contain their own code probably won't. Start without mods.
 - **Other iPhones and iPads.** See [Which iPhones work](#which-iphones-work).
+- **Replays.** The new Replays window is made for a PC, so its text and buttons are small on the phone. Its Open folder button does nothing here.
 - **Languages other than English.** The game uses the language set in the copy of Kenshi you put on the phone.
 - **Long sessions by hand, and large bases.** An hour of play by itself had no crash. How long the battery lasts has not been measured.
 - **Saves from your PC.**

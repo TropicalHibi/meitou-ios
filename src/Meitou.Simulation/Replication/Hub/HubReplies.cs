@@ -13,6 +13,16 @@ sealed class HubReplies : IDisposable
     readonly WireWriter _writer = new(128);
 
     /// <summary>
+    /// Tells <paramref name="client"/> its place in the login queue.
+    /// </summary>
+    public void QueueStatus(HubClient client, QueueStatus status)
+    {
+        _writer.Reset();
+        HubProtocol.WriteQueueStatus(_writer, status);
+        client.Connection.TrySend(_writer.Written);
+    }
+
+    /// <summary>
     /// Tells <paramref name="client"/> it is seated.
     /// </summary>
     public void Welcome(HubClient client, Welcome welcome)
@@ -39,6 +49,16 @@ sealed class HubReplies : IDisposable
     {
         _writer.Reset();
         HubProtocol.WriteWarning(_writer, warning);
+        client.Connection.TrySend(_writer.Written);
+    }
+
+    /// <summary>
+    /// Sends a private ticket to its authorized viewer.
+    /// </summary>
+    public void Ticket(HubClient client, TicketPage page)
+    {
+        _writer.Reset();
+        page.Write(_writer);
         client.Connection.TrySend(_writer.Written);
     }
 
@@ -139,6 +159,18 @@ sealed class HubReplies : IDisposable
     {
         _writer.Reset();
         HubProtocol.WriteAdminGrant(_writer, answer);
+        client.Connection.TrySend(_writer.Written);
+        if (answer == AdminAnswer.Granted && !client.BlueAdminName) AdminColour(client);
+    }
+
+    /// <summary>
+    /// Echo the sender's own chat preference to their F10 menu.
+    /// </summary>
+    public void AdminColour(HubClient client)
+    {
+        _writer.Reset();
+        _writer.WriteByte((byte)ServerMessage.AdminColour);
+        _writer.WriteByte(client.BlueAdminName ? (byte)1 : (byte)0);
         client.Connection.TrySend(_writer.Written);
     }
 

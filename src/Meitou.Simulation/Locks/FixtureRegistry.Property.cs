@@ -48,15 +48,36 @@ public sealed partial class FixtureRegistry
         /// <summary>
         /// Whether the player bought it.
         /// </summary>
-        public bool Purchased { get; set; }
+        public bool Purchased
+        {
+            get;
+            set
+            {
+                field = value;
+                WasTaken |= value;
+            }
+        }
         /// <summary>
         /// Whether a code mod gave it to the player with its contents (<see cref="TakeOverBuilding"/>).
         /// </summary>
-        public bool TakenOver { get; set; }
+        public bool TakenOver
+        {
+            get;
+            set
+            {
+                field = value;
+                WasTaken |= value;
+            }
+        }
         /// <summary>
         /// Whether the player bought it or took it over: its residents moved out and its owner is saved.
         /// </summary>
         public bool Taken => Purchased || TakenOver;
+        /// <summary>
+        /// Whether it is or was <see cref="Taken"/>: a save then writes whether it is a ruin, as the takeover dropped the lists that wrote it and its
+        /// record may still say what it was before (#4088). It stays when the house goes back to its city.
+        /// </summary>
+        public bool WasTaken { get; private set; }
         /// <summary>
         /// The construction site the player rebuilds it through (null: none).
         /// </summary>
@@ -73,9 +94,19 @@ public sealed partial class FixtureRegistry
     /// </summary>
     const string TakenOverKey = "meitou taken over";
     /// <summary>
+    /// The Meitou key of a building state that has a rebuild site (<see cref="Property.Construction"/>): its progress and materials are the state's.
+    /// Read through <see cref="HasRebuildSite"/>.
+    /// </summary>
+    const string RebuildKey = "meitou town construction";
+    /// <summary>
     /// The Meitou key of a town building's custom name (matching <see cref="Saving.BuildingSave.CustomNameKey"/>), written only when set.
     /// </summary>
     const string CustomNameKey = "meitou custom name";
+
+    /// <summary>
+    /// Original shacks kept for municipal use as the Hub's residential districts expand.
+    /// </summary>
+    internal HashSet<string> MunicipalShacks { get; } = new(StringComparer.Ordinal);
 
     /// <summary>
     /// The town properties by building key.
@@ -343,6 +374,13 @@ public sealed partial class FixtureRegistry
     public bool IsTakenOver(string building) => _properties.TryGetValue(building, out var p) && p.TakenOver;
 
     /// <summary>
+    /// Whether a code mod took the building from its residents: given to the player (<see cref="TakeOverBuilding"/>) or made a ruin
+    /// (<see cref="SetRuined"/>, condition 0). Its squads moved out to another house of their town, else to none
+    /// (<see cref="MoveResidentsOut"/>), and one that comes into the world later does too.
+    /// </summary>
+    internal bool IsLostToMod(string building) => IsTakenOver(building) || _conditions.Of(building) <= 0;
+
+    /// <summary>
     /// Whether a loaded save names the building as taken over (<see cref="TakenOverKey"/>).
     /// </summary>
     bool SavedTakenOver(string building) => Saved?.GetValueOrDefault(building)?.Bools.GetValueOrDefault(TakenOverKey) == true;
@@ -572,25 +610,67 @@ public sealed partial class FixtureRegistry
     public string HomeTemplate(PopulationData data, int site, TownBuilding b)
     {
         string carried = ResidentsTemplate(b);
-        if (carried.Length == 0) return carried;
+        return carried.Length == 0 ? carried : HostResidentOf(data, site, b, carried);
+    }
 
-        int faction = data.FactionOfSite(site);
-        var (town, owner) = (data.Sites[site].Town, faction >= 0 ? data.FactionRecord(faction) : null);
-        var residents = ResidentHomes.Entries(town, owner);
-        if (residents.Exists(e => e.Id == carried) || b.Naming?.SquadTemplate == carried
-            || ResidentHomes.DefaultResident(town, owner)?.Id == carried) return carried;
+    /// <summary>
+    /// Resolves <paramref name="templateId"/> on building <paramref name="buildingKey"/> in town <paramref name="site"/> to the town resident
+    /// template that lists it in <c>housemates</c>, or returns <paramref name="templateId"/> unchanged when it is already a direct resident, the
+    /// naming template, the default resident, or has no owning resident template in that town.
+    /// </summary>
+    internal string HostResidentOf(PopulationData data, int site, string buildingKey, string templateId)
+    {
+        if (templateId.Length == 0 || site < 0 || site >= data.Sites.Count) return templateId;
 
-        string? assigned = RecordOf(b.Key)?.Template, first = null;
+        var b = data.Sites[site].Buildings.FirstOrDefault(x => x.Key == buildingKey);
+        return HostResidentOf(data, site, b, templateId);
+    }
+
+    /// <summary>
+    /// <see cref="HostResidentOf(PopulationData, int, string, string)"/> for a known building <paramref name="b"/>.
+    /// </summary>
+    string HostResidentOf(PopulationData data, int site, TownBuilding? b, string templateId)
+    {
+        if (IsDirectResident(data, site, b, templateId, out var residents)) return templateId;
+
+        string? assigned = b is not null ? RecordOf(b.Key)?.Template : null, first = null;
         foreach (var entry in residents)
         {
             if (data.Db.Find(entry.Id) is not { } r || !ResidentHomes.IsTemplate(r)) continue;
-            if (!r.GetReferences("housemates").Any(m => m.TargetStringId == carried)) continue;
-            if (entry.Id == assigned || entry.Id == b.ResidentsTemplate) return entry.Id;
+            if (!r.GetReferences("housemates").Any(m => m.TargetStringId == templateId)) continue;
+            if (entry.Id == assigned || entry.Id == b?.ResidentsTemplate) return entry.Id;
 
             first ??= entry.Id;
         }
 
-        return first ?? carried;
+        return first ?? templateId;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="candidateId"/> is a housemate template (not a direct resident, naming template, or default resident of town
+    /// <paramref name="site"/>) listed in <paramref name="host"/>'s <c>housemates</c>.
+    /// </summary>
+    internal bool IsHousemateOf(PopulationData data, int site, string buildingKey, string candidateId, SquadTemplate host)
+    {
+        if (candidateId.Length == 0 || candidateId == host.Id || site < 0 || site >= data.Sites.Count) return false;
+        if (!host.Housemates.Any(m => m.Id == candidateId)) return false;
+
+        var b = data.Sites[site].Buildings.FirstOrDefault(x => x.Key == buildingKey);
+        return !IsDirectResident(data, site, b, candidateId, out _);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="templateId"/> is listed in town <paramref name="site"/>'s residents, is its default resident, or matches
+    /// <paramref name="b"/>'s naming template.
+    /// </summary>
+    static bool IsDirectResident(PopulationData data, int site, TownBuilding? b, string templateId, out List<RecordLink> residents)
+    {
+        int faction = data.FactionOfSite(site);
+        var (town, owner) = (data.Sites[site].Town, faction >= 0 ? data.FactionRecord(faction) : null);
+        residents = ResidentHomes.Entries(town, owner);
+        return residents.Exists(e => e.Id == templateId)
+            || b?.Naming?.SquadTemplate == templateId
+            || ResidentHomes.DefaultResident(town, owner)?.Id == templateId;
     }
 
     /// <summary>
@@ -691,6 +771,8 @@ public sealed partial class FixtureRegistry
         if (player < 0 || !_properties.TryGetValue(building, out var p) || p.Owner < 0 || p.Owner == player || p.Purchased)
             return null;
 
+        if (Progression.HubDistrict.IsPublic(p.Building) || MunicipalShacks.Contains(building)) return null;
+
         var data = p.Data;
         if (data.Sites[p.Site].Town.Type is not (TownType.Outpost or TownType.Town or TownType.Village)
             || data.FactionOfSite(p.Site) == player || data.Relations.IsHostile(p.Owner, player)) return null;
@@ -701,7 +783,7 @@ public sealed partial class FixtureRegistry
         bool sale = data.Db.Find(ResidentsTemplate(p.Building))?.GetBool("sell home") ?? true;
         bool inside = saved is not null ? saved.Bools.GetValueOrDefault("is inside building") : state?.GetBool("is inside building") ?? false;
         if (!sale || inside || data.Db.Find(p.Building.BuildingId) is not { } record) return null;
-        return HousePrice(data, record, data.FactionRecord(p.Owner).Id, IsDestroyed(p.Building));
+        return HousePrice(data, record, data.FactionRecord(p.Owner).Id, RuinOrUnfinished(p.Building));
     }
 
     /// <summary>
@@ -718,7 +800,7 @@ public sealed partial class FixtureRegistry
             || !IsHouse(data.Db, record, _functions))
             return null;
 
-        return HousePrice(data, record, data.FactionId(site.Owner), site.Destroyed);
+        return HousePrice(data, record, data.FactionId(site.Owner), RuinOrUnfinished(site));
     }
 
     /// <summary>
@@ -736,7 +818,7 @@ public sealed partial class FixtureRegistry
             int owner = data.LevelOwnerOf(p.Building, town);
             if (owner < 0 || world.Players.IsPlayed(owner)) return null;
 
-            long? price = HousePrice(data, record, data.FactionRecord(owner).Id, IsDestroyed(p.Building));
+            long? price = HousePrice(data, record, data.FactionRecord(owner).Id, RuinOrUnfinished(p.Building));
             return price is > 0 ? (owner, price.Value) : null;
         }
 
@@ -746,9 +828,20 @@ public sealed partial class FixtureRegistry
         int city = data.FactionOfSite(site.TownSiteIndex);
         if (city < 0 || world.Players.IsPlayed(city) || data.Db.Find(site.Record) is not { } house) return null;
 
-        long? value = HousePrice(data, house, data.FactionId(city), site.Destroyed);
+        long? value = HousePrice(data, house, data.FactionId(city), RuinOrUnfinished(site));
         return value is > 0 ? (city, value.Value) : null;
     }
+
+    /// <summary>
+    /// Whether a town building is a ruin, or was one and is not rebuilt yet: a house has the ruin's price then (<see cref="HousePrice"/>).
+    /// </summary>
+    internal bool RuinOrUnfinished(TownBuilding b) => PropertySite(b.Key) is { } rebuild ? RuinOrUnfinished(rebuild) : IsDestroyed(b);
+
+    /// <summary>
+    /// Whether a house's site has the ruin's price. An unfinished one has it too (engine choice; the original sells none): the first hour of work
+    /// ends the ruin, and a city would buy a hardly begun house back for more than it asked.
+    /// </summary>
+    static bool RuinOrUnfinished(BuildSite site) => site.Destroyed || !site.Complete;
 
     /// <summary>
     /// Shared price for purchases and city buybacks. Apply the same faction multiplier and ruin discount in both directions.
@@ -761,7 +854,8 @@ public sealed partial class FixtureRegistry
     }
 
     /// <summary>
-    /// Buys a town house at its quoted price (docs/simulation.md "Town house purchases"): it becomes the player's and private, its furniture and
+    /// Buys a town house at its quoted price (docs/simulation.md "Town house purchases"): it becomes the player's and private, with what an earlier
+    /// owner built in it (<see cref="Construction.PropertyTransfers.GiveContents"/>), its own furniture and
     /// loose items go (<see cref="EmptyInterior"/>, <see cref="Meitou.Simulation.Items.ItemSlots.EmptyBuilding"/>), so does its residents' camp
     /// (<see cref="ClearCamp"/>), and the squads living in it move out (<see cref="Meitou.Simulation.Ai.AiSystem.Evict"/>). Also handles buying
     /// admin-placed town-owned house sites (<see cref="BuildSite.TownBuilt"/>).
@@ -814,6 +908,7 @@ public sealed partial class FixtureRegistry
         site.Owner = buyer.Index;
         site.Public = false;
         GiveFixtures(site.Id, buyer.Index);
+        PropertyTransfers.GiveContents(world, site.Id, buyer.Index);
         foreach (var f in OfBuilding(site.Id).ToList()) OpenDoor(f);
 
         world.Buildings.Changed();
@@ -833,6 +928,7 @@ public sealed partial class FixtureRegistry
         _resetBuildings.Remove(key);
         _rebuilt.Remove(key);
         TakeOver(world, p, faction);
+        PropertyTransfers.GiveContents(world, key, faction);
 
         world.ItemSlots.EmptyBuilding(world, p.Building);
         EmptyInterior(world, key, spill: false);
@@ -858,6 +954,7 @@ public sealed partial class FixtureRegistry
 
         p.TakenOver = true;
         TakeOver(world, p, faction);
+        PropertyTransfers.GiveContents(world, building, faction);
 
         world.ItemSlots.TransferBuilding(world, p.Building, p.Owner);
         ClearCamp(world, p, ruin: false);
@@ -936,6 +1033,7 @@ public sealed partial class FixtureRegistry
             OwnersRevision++;
         }
 
+        if (p.Construction is { } rebuild) rebuild.Owner = faction;   // a house sold back to its city keeps its rebuild site
         bool ruin = IsDestroyed(p.Building);
         GiveFixtures(key, p.Owner);
 
@@ -945,19 +1043,21 @@ public sealed partial class FixtureRegistry
         DropDerivedLists();
         SetPublic(key, false);
         RegisterTownConstruction(world, p, ruin);
-        DropRuin(key);   // its site shows it now
+        DropRuin(key);
+        if (!ruin && Saved?.GetValueOrDefault(key) is { } saved) saved.Bools["destroyed"] = false;   // a town override stood it up since the load
     }
 
     /// <summary>
     /// A town replaced (docs/game/factions-squads-towns.md "Town overrides"): its buildings that are no human faction's go back to their level owner
     /// under the town's new faction. Those in the town's own zone also lose their saved state, as the original drops it from the zone file
     /// (<c>FUN_1409fe340</c>): they are registered again as the level has them (locks, doors, contents), and a held character is bound to its cage or
-    /// bed again. The replacement's homes in every zone are furnished anew (<see cref="IsRebuilt"/>). A town not registered yet takes all of that
-    /// when it is.
+    /// bed again. Before that its new faction's building swaps are taken (<see cref="SwapBuildings"/>). The replacement's homes in every zone are
+    /// furnished anew (<see cref="IsRebuilt"/>). A town not registered yet takes all of that when it is.
     /// </summary>
     public void TownReplaced(World world, PopulationData data, int site)
     {
         var town = data.Sites[site];
+        var swapped = SwapBuildings(world, data, site, reset: true);
         var reset = town.Buildings
             .Where(b => b.Zone == town.Zone && !HumanOwned(data, site, b, world))
             .Select(b => b.Key)
@@ -966,6 +1066,7 @@ public sealed partial class FixtureRegistry
         foreach (string key in rebuilt) MarkRebuilt(key);
         var relaid = reset
             .Union(rebuilt)
+            .Union(swapped)
             .ToHashSet(StringComparer.Ordinal);
         RelayTown(world, data, site, relaid);
         ApplyTownRuins(world, data, site, reset, housed: true);
@@ -985,14 +1086,8 @@ public sealed partial class FixtureRegistry
     /// </summary>
     HashSet<string> HousedHomes(World world, PopulationData data, int site)
     {
-        var town = data.Sites[site];
-        int factionIndex = data.FactionOfSite(site);
-        var faction = factionIndex >= 0 ? data.FactionRecord(factionIndex) : null;
-        string? playerId = data.PlayerFaction >= 0 ? data.FactionRecord(data.PlayerFaction).Id : null;
-        int player = data.PlayerFactionOf(world);
         var players = data.PlayerOwnedIn(world, site);
-        var homes = ResidentRuins.HomeTemplates(data.Db, town.Town, faction, town.Buildings, playerId, players, data.ResidentAdmit(site, player));
-        return homes.Keys
+        return HomesIn(world, data, site, data.Sites[site].Buildings).Keys
             .Where(key => !players.Contains(key))
             .ToHashSet(StringComparer.Ordinal);
     }
@@ -1032,7 +1127,7 @@ public sealed partial class FixtureRegistry
             if (reset.Contains(b.Key))
             {
                 Unregister(world, b.Key);
-                _properties.Remove(b.Key);
+                _properties.Remove(b.Key);   // its rebuild site went with the housing (SetRuin)
                 RegisterBuilding(world, data, site, b, townFaction);
                 world.ItemSlots.PlaceBuilding(world, data, site, b);   // a house stood up again has its slots back
             }
@@ -1040,7 +1135,12 @@ public sealed partial class FixtureRegistry
             else if (rebuilt.Contains(b.Key)) Rebuild(world, data, site, b, townFaction);
 
             int owner = data.LevelOwnerOf(b, townFaction);
-            if (_properties.TryGetValue(b.Key, out var p)) p.Owner = owner;
+            if (_properties.TryGetValue(b.Key, out var p))
+            {
+                p.Owner = owner;
+                if (p.Construction is { } rebuild) rebuild.Owner = owner;
+            }
+
             GiveFixtures(b.Key, owner);
             world.ItemSlots.TransferBuilding(world, b, owner);
         }
@@ -1099,7 +1199,7 @@ public sealed partial class FixtureRegistry
     /// </summary>
     void DropObjectState(string building, FcsRecord state)
     {
-        if (!_rebuilt.Contains(building) && !IsEmptied(building) && !(_ruins.TryGetValue(building, out var ruin) && ruin.Destroyed)) return;
+        if (!_rebuilt.Contains(building) && !IsEmptied(building) && RuinNow(building) != true) return;
 
         var contents = state.Strings.Keys
             .Where(k => k.StartsWith(ContainerSave.KeyPrefix, StringComparison.Ordinal))
@@ -1172,7 +1272,7 @@ public sealed partial class FixtureRegistry
     internal static bool SavedDestroyed(TownBuilding b, FcsRecord? saved, string? playerId)
     {
         if (saved is null) return b.Destroyed;
-        bool kept = saved.Bools.GetValueOrDefault("meitou town construction") || saved.Bools.GetValueOrDefault(BuildingConditions.StoodKey);
+        bool kept = HasRebuildSite(saved) || saved.Bools.GetValueOrDefault(BuildingConditions.StoodKey);
         if (b.Destroyed && !kept && !RepairedByPlayer(saved, playerId)) return true;
 
         return saved.Bools.GetValueOrDefault("destroyed", b.Destroyed) && !SavedLevelRuin(b, saved);
@@ -1192,7 +1292,7 @@ public sealed partial class FixtureRegistry
     /// residents (or nobody) in it, no rebuild site of the player's and no ruin a code mod made.
     /// </summary>
     internal static bool SavedLevelRuin(TownBuilding b, FcsRecord saved) =>
-        b.RestoredByResidents && !saved.Bools.GetValueOrDefault("meitou town construction")
+        b.RestoredByResidents && !HasRebuildSite(saved)
         && saved.Floats.GetValueOrDefault(BuildingConditions.SaveKey, 1) > 0
         && saved.Strings.GetValueOrDefault(ResidentRuins.ResidentsTemplateKey) == b.ResidentsTemplate;
 
@@ -1300,13 +1400,14 @@ public sealed partial class FixtureRegistry
 
         if (p.Construction is { } site)
         {
-            state.Bools["meitou town construction"] = true;
+            state.Bools[RebuildKey] = true;
             state.Bools["destroyed"] = site.Destroyed;
             state.Bools["is complete"] = site.Complete;
             state.Bools["pause"] = site.Paused;
             state.Floats["construction progress"] = site.Progress;
             for (int i = 0; i < site.Materials.Length; i++) state.Floats[$"{i}construction mats"] = site.Materials[i].Delivered;
         }
+        else if (p.WasTaken) state.Bools["destroyed"] = IsDestroyed(p.Building);
 
         if (!p.Taken && p.Construction is null) return;
         state.Strings["owner faction ID"] = p.Data.FactionRecord(p.Owner).Id;
@@ -1323,13 +1424,85 @@ public sealed partial class FixtureRegistry
     }
 
     /// <summary>
-    /// Registers the player's property as a town construction site, its state from the save, else the level's.
+    /// Whether a saved building state has a rebuild site.
+    /// </summary>
+    internal static bool HasRebuildSite(FcsRecord? saved) => saved?.Bools.GetValueOrDefault(RebuildKey) == true;
+
+    /// <summary>
+    /// Takes away the rebuild site an earlier human owner left on town building <paramref name="b"/>, the live one and the loaded save's, so none
+    /// comes back with a registration or the next save (<see cref="WriteEndedRebuilds"/>): the town has the building as its own state says.
+    /// </summary>
+    void DropRebuildSite(World world, PopulationData data, TownBuilding b)
+    {
+        TakeSite(world, b.Key);
+        if (Saved is not { } states || states.GetValueOrDefault(b.Key) is not { } saved || !HasRebuildSite(saved)) return;
+
+        // Another record in its place: a save being prepared may be copying the loaded one meanwhile.
+        var whole = saved.Clone();
+        EndRebuild(data, b, whole);
+        Saved = new Dictionary<string, FcsRecord>(states, StringComparer.Ordinal) { [b.Key] = whole };
+    }
+
+    /// <summary>
+    /// Takes the live rebuild site of town building <paramref name="building"/> out of the world, if it has one.
+    /// </summary>
+    void TakeSite(World world, string building)
+    {
+        if (!_properties.TryGetValue(building, out var p) || p.Construction is not { } site) return;
+
+        world.Buildings.Remove(site);
+        p.Construction = null;
+    }
+
+    /// <summary>
+    /// A building state that had a rebuild site is that of a finished building.
+    /// </summary>
+    static void EndRebuild(PopulationData data, TownBuilding b, FcsRecord state)
+    {
+        state.Bools.Remove(RebuildKey);
+        if (data.Db.Find(b.BuildingId) is not { } record) return;
+
+        var build = BuildingBuildData.From(record);
+        state.Bools["is complete"] = true;
+        state.Bools["pause"] = false;
+        state.Floats["construction progress"] = build.Target;
+        for (int i = 0; i < build.Materials.Count; i++) state.Floats[$"{i}construction mats"] = build.Materials[i].Required;
+    }
+
+    /// <summary>
+    /// Ends the rebuild in every saved record that still names a site neither the world nor <see cref="Saved"/> has: the records are patched, not
+    /// rewritten, and the site went since (<see cref="DropRebuildSite"/>), or the building with its state (a reset or swapped one).
+    /// </summary>
+    public void WriteEndedRebuilds(PopulationData data, IReadOnlyDictionary<string, FcsRecord> states)
+    {
+        var ended = states
+            .Where(s => HasRebuildSite(s.Value) && PropertySite(s.Key) is null && !HasRebuildSite(Saved?.GetValueOrDefault(s.Key)))
+            .Select(s => s.Key)
+            .ToHashSet(StringComparer.Ordinal);
+        if (ended.Count == 0) return;
+
+        foreach (var b in data.Sites.SelectMany(s => s.Buildings).Where(b => ended.Contains(b.Key)))
+        {
+            EndRebuild(data, b, states[b.Key]);
+            states[b.Key].Bools["destroyed"] = IsDestroyed(b);
+        }
+    }
+
+    /// <summary>
+    /// Registers a human faction's property as a town construction site, its state from the save, else the level's. A city's house has one only when
+    /// the save names it: an earlier owner's, who sold the house back or lost it. The site shows and keeps the building's state from then on, not
+    /// the ruins list.
     /// </summary>
     void RegisterTownConstruction(World world, Property p, bool? ruin = null)
     {
-        if (!world.Players.IsHuman(p.Owner) || p.Construction is not null) return;
+        if (p.Construction is not null) return;
+
         var b = p.Building;
         var saved = Saved?.GetValueOrDefault(b.Key);
+        bool rebuilt = HasRebuildSite(saved);
+        bool human = world.Players.IsHuman(p.Owner);
+        if (!human && !rebuilt) return;
+
         bool Bool(string key, bool fallback) => saved?.Bools.GetValueOrDefault(key, fallback) ?? b.LevelState?.GetBool(key, fallback) ?? fallback;
         float Float(string key, float fallback) => saved?.Floats.GetValueOrDefault(key, fallback) ?? b.LevelState?.GetFloat(key, fallback)
                 ?? fallback;
@@ -1338,13 +1511,14 @@ public sealed partial class FixtureRegistry
         float progress = Math.Clamp(Float("construction progress", data.Target), 0, data.Target);
 
         // Keep a repaired level ruin in the overlay even after completion, to replace its original ruin mesh.
-        if (!destroyed && complete && progress >= data.Target && !b.Destroyed
-                && !(saved?.Bools.GetValueOrDefault("meitou town construction") ?? false))
-            return;
+        if (!destroyed && complete && progress >= data.Target && !b.Destroyed && !rebuilt) return;
 
         var placement = b.Resolved?.Placement ?? new BuildingPlacement(b.Zone, b.InstanceId, b.BuildingId, b.Position,
             SimRotation.AroundAxis(Vector3.UnitY, b.Yaw), b.LevelState?.StringId, b.Position.Y);
-        placement = placement with { WithoutInterior = p.Purchased };   // a bought house's furniture is gone (EmptyInterior)
+
+        // A bought house's furniture is gone (EmptyInterior), and a level ruin its city got back rebuilt is laid out with none.
+        placement = placement with { WithoutInterior = p.Purchased || !human && b.Destroyed };
+
         var site = new BuildSite
         {
             Id = b.Key,
@@ -1370,6 +1544,7 @@ public sealed partial class FixtureRegistry
         };
         p.Construction = site;
         world.Buildings.Add(site);
+        Unlist(b.Key);
     }
 
     /// <summary>

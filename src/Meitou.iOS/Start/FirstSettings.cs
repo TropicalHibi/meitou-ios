@@ -26,6 +26,7 @@ internal static class FirstSettings
         settings.Tutorials = false;
         settings.MeitouMainMenu = true;
         settings.DiscordPresence = false;
+        settings.InstantReplay = false;
     }
 
     /// <summary>

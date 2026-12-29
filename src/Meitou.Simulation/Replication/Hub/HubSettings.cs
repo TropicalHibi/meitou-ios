@@ -1,6 +1,7 @@
 using Meitou.Data.Parity;
 using Meitou.Data.World;
 using Meitou.Simulation.Player;
+using Meitou.Simulation.Replication.Protocol;
 
 namespace Meitou.Simulation.Replication.Hub;
 
@@ -15,21 +16,104 @@ public sealed record HubSettings
     public string? Motd { get; init; }
 
     /// <summary>
+    /// Enables the dedicated server's support inbox.
+    /// </summary>
+    public string? TicketFile { get; init; }
+
+    /// <summary>
+    /// Shared persistent store supplied by the dedicated server. Standalone hubs can still use the individual files.
+    /// </summary>
+    internal IServerStore? Store { get; init; }
+
+    /// <summary>
+    /// Only the dedicated instance owns remembered F10 logins in its data directory.
+    /// </summary>
+    internal bool RememberAdmins { get; init; }
+
+    /// <summary>
+    /// Receives committed events for optional server notifications.
+    /// </summary>
+    public Action<ServerNotice>? Notify { get; init; }
+
+    /// <summary>
     /// The most clients connected at once; 0 or less: no limit. A connection beyond it is closed at once.
     /// </summary>
-    public int MaxClients { get; init; }
+    public int MaxClients { get; init; } = ConnectionLimit;
+
+    /// <summary>
+    /// Bounds unfinished logins on servers without a player cap. Zero disables this separate check.
+    /// </summary>
+    internal int MaxUnseated { get; init; }
+
+    /// <summary>
+    /// Default transport ceiling for a hosted roster, the largest queue and handshake slots.
+    /// </summary>
+    internal const int ConnectionLimit = MostPlayers + MostQueue + HandshakeSlots;
+
+    /// <summary>
+    /// Extra connections available for handshakes and reconnects even when the login queue is full.
+    /// </summary>
+    internal const int HandshakeSlots = 16;
 
     /// <summary>
     /// The most players seated at once, the host's own connection among them; 0 or less: no limit. A player beyond it is refused with "the server is
     /// full" when its join would seat it (<see cref="SeatJoiner"/>); its own seat never counts against it, so a player whose dropped connection still
-    /// holds the seat gets it back. The host is never refused.
+    /// holds the seat gets it back. The host and admins are never refused.
     /// </summary>
     public int MaxPlayers { get; init; }
 
     /// <summary>
-    /// The highest <see cref="MaxPlayers"/> a server is given (<c>--max-players</c>, the Host window).
+    /// The largest explicit player limit in the Host window and on Steam. Also bounds pending logins when seats are unlimited.
     /// </summary>
     public const int MostPlayers = 200;
+
+    /// <summary>
+    /// The largest explicit player limit on a dedicated UDP or TCP server.
+    /// </summary>
+    internal const int MostDedicatedPlayers = 500;
+
+    /// <summary>
+    /// The default dedicated-server login admission rate, in players per second (<c>--join-rate</c>).
+    /// </summary>
+    public const double DefaultJoinRate = 2.0;
+
+    /// <summary>
+    /// The highest <see cref="JoinRate"/> a server is given (<c>--join-rate</c>).
+    /// </summary>
+    public const double MostJoinRate = 50.0;
+
+    /// <summary>
+    /// The default maximum number of proven clients waiting in a dedicated server's login queue (<c>--max-queue</c>).
+    /// </summary>
+    public const int DefaultMaxQueue = 64;
+
+    /// <summary>
+    /// The highest <see cref="MaxQueue"/> a server is given (<c>--max-queue</c>).
+    /// </summary>
+    public const int MostQueue = 500;
+
+    /// <summary>
+    /// The default cap on full keyframe (<see cref="Protocol.FrameFlags.Reset"/>) frames built in a single send on a dedicated server.
+    /// </summary>
+    public const int DefaultMaxKeyframesPerSend = 4;
+
+    /// <summary>
+    /// The most players admitted from the login queue per second; 0 or less: unlimited. Non-host, non-admin proven clients wait in
+    /// <see cref="ClientPhase.Queued"/> and are admitted in FIFO order (slowed further when the server is overloaded).
+    /// </summary>
+    public double JoinRate { get; init; }
+
+    /// <summary>
+    /// The most proven clients allowed to wait in the login queue when the server is full or pacing joins; 0 or less: no full-server queue
+    /// (excess players past <see cref="MaxPlayers"/> are rejected immediately).
+    /// </summary>
+    public int MaxQueue { get; init; }
+
+    /// <summary>
+    /// The most full-keyframe (<see cref="Protocol.FrameFlags.Reset"/>) frames <see cref="FanOut"/> builds in a single send; 0 or less: unlimited.
+    /// Remaining resyncing clients receive their keyframes on the next send, smoothing bandwidth and CPU spikes on restarts and world loads.
+    /// </summary>
+    public int MaxKeyframesPerSend { get; init; }
 
     /// <summary>
     /// When a client's connection has this many bytes queued (beyond the last large frame's), the hub holds its frames until it drains; the frame
@@ -123,13 +207,13 @@ public sealed record HubSettings
     public string? AdminPassword { get; init; }
 
     /// <summary>
-    /// The allowlist file (docs/replication.md "Identity"): while it exists, only the identities it lists join (the host's connection always does).
-    /// Null: everyone may join.
+    /// The server join password: a connection that is not the host's must prove it with <see cref="Protocol.ClientMessage.PasswordAuth"/> before
+    /// joining. Null or empty: everyone may join without a password.
     /// </summary>
-    public string? AllowlistFile { get; init; }
+    public string? ServerPassword { get; init; }
 
     /// <summary>
-    /// The server's moderation file, a JSON file of its bans and mutes (docs/replication.md "Moderation"); null keeps them in memory for the run.
+    /// The server's moderation file, with bans, mutes, warnings and join rule acceptances (docs/replication.md "Moderation"); null keeps them in memory for the run.
     /// </summary>
     public string? ModerationFile { get; init; }
 
@@ -140,7 +224,7 @@ public sealed record HubSettings
     public string? RulesFile { get; init; }
 
     /// <summary>
-    /// The server's persistent custom chat channels JSON file (docs/replication.md "Chat"); null keeps channels in memory for the run.
+    /// The server's persistent custom chat channels file (docs/replication.md "Chat"); null keeps channels in memory for the run.
     /// </summary>
     public string? ChannelsFile { get; init; }
 
@@ -176,6 +260,27 @@ public sealed record HubSettings
     /// explanatory tooltip (docs/replication.md "Chat"; on by default, off with <c>--no-meitou-chat-highlight</c>).
     /// </summary>
     public bool MeitouChatHighlight { get; init; } = true;
+
+    /// <summary>
+    /// The machine translation service chat lines are translated through (docs/replication.md "Chat translation"); null: no translation.
+    /// </summary>
+    public Meitou.Translation.IMachineTranslator? ChatTranslator { get; init; }
+
+    /// <summary>
+    /// The most characters sent to <see cref="ChatTranslator"/> a day (UTC), each target language counting the line again; 0 no limit.
+    /// </summary>
+    public long ChatTranslationDailyChars { get; init; } = DefaultChatTranslationDailyChars;
+
+    /// <summary>
+    /// <see cref="ChatTranslationDailyChars"/> by default: a month of it stays within Google's free 500,000 characters.
+    /// </summary>
+    public const long DefaultChatTranslationDailyChars = 16_000;
+
+    /// <summary>
+    /// The channels whose lines are translated (Global and Local by default).
+    /// </summary>
+    public IReadOnlySet<ChatChannel> ChatTranslationChannels { get; init; } =
+        new HashSet<ChatChannel> { ChatChannel.Global, ChatChannel.Local };
 
     /// <summary>
     /// The most chat messages a player may send at once before the rate holds them back (<see cref="ChatRefill"/> gives one back).

@@ -284,7 +284,7 @@ public sealed partial class AiSystem
         /// Plans a goal; true (and the plan in <see cref="AiMind.Plan"/>) when it has one whose first step the engine carries out; a failed plan leaves
         /// the mind's plan as it was. A goal without a TaskData row is its own plan; one whose list A already holds is left out when its class's
         /// finished test agrees (the scorer's done test), but for the <paramref name="current"/> goal, which the scorer does not test. With
-        /// <paramref name="keepBody"/> a plan that begins by putting the carried body down (69) fails (<see cref="TierRungs.KeepsLeader"/>).
+        /// <paramref name="keepBody"/> a plan that begins by putting the carried body down (69) fails (<see cref="TierRungs.KeepsBody"/>).
         /// </summary>
         public bool TryPlan(AiGoal goal, float desire, bool current = false, bool keepBody = false)
         {
@@ -860,10 +860,11 @@ public sealed partial class AiSystem
             // end by their list A.
             StateType.IsWorking or StateType.IsWorkingPretend => false,
             StateType.UsingTargetTurret or StateType.UsingAnyTurret => Settled(target),
-            // AI::iAmInsideTargetBuilding (FUN_14059a4b0) for a target that is not a building: inside its home building (no home: held true).
+            // 107 (FUN_14059a4b0, Verified) for a target that is not a building: inside its home building, false without a home (its empty hand is
+            // no building's), so a squad whose house was sold does not lock up the bar it stands in.
             // A player-built home has no indoor volume in the sight map: within the home radius counts (engine choice).
-            StateType.AmInsideTargetBuilding => _board.Home is not { } inHome
-                || (inHome.RuntimeKey is null ? _world.Sight.LocationBuildingOf(_slot) == inHome.Key
+            StateType.AmInsideTargetBuilding => _board.Home is { } inHome
+                && (inHome.RuntimeKey is null ? _world.Sight.LocationBuildingOf(_slot) == inHome.Key
                     : Vector2.DistanceSquared(Flat(Me.Position), Flat(inHome.Position)) <= HomeRadius * HomeRadius),
             StateType.IsAtHome => AtHome(),
             // 95 (FUN_140997fe0): its status town is one of its faction's, a squad with no home town's too (the end of 127 Retreating fast).
@@ -1080,17 +1081,10 @@ public sealed partial class AiSystem
         }
 
         /// <summary>
-        /// Whether the bound character is at its claimed pretended piece (a workstation or training dummy): within the piece's reach of its marker,
-        /// on the marker's floor, the reach <c>AiSystem.AtPiece</c> uses (docs/game/ai-tasks.md "Town goals").
+        /// Whether the bound character is at its claimed pretended piece (a workstation or training dummy): the test the act-out uses
+        /// (<see cref="ReachesPiece"/>, docs/game/ai-tasks.md "Town goals").
         /// </summary>
-        bool AtPretendedSeat(Data.World.HomeSpot piece)
-        {
-            var p = Me.Position;
-            var marker = _system._work.PieceMarkerOf(piece, p, _world.Walkability);
-            float reach = _system._work.PieceRangeOf(piece);
-            return MathF.Abs(p.Y - marker.Y) < Construction.SiteReach.HeightLimit(false, piece.Piece is not null)
-                && AtWork(in Me, marker, reach);
-        }
+        bool AtPretendedSeat(Data.World.HomeSpot piece) => _system.ReachesPiece(_world, in Me, piece);
 
         /// <summary>
         /// A spot as the act-out walks to it: one on a floor over a hole furniture cuts is at the nearest floor point (<see cref="GoToSpot"/>).

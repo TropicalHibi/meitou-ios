@@ -1,4 +1,6 @@
+using System.Globalization;
 using Meitou.Data.Ui;
+using Meitou.Translation;
 using Meitou.Data.World;
 using Meitou.Game.Effects;
 using Meitou.Game.Host;
@@ -56,6 +58,11 @@ sealed class GamePages(SettingsMenu menu)
     /// </summary>
     readonly Slider _characterFlightTime = new("Character flight time", 0.5f, 6, () => menu.Config.CharacterFlightSeconds,
         v => menu.Config.CharacterFlightSeconds = v, "0.0' s'");
+    /// <summary>
+    /// Rolling instant-replay buffer duration in game seconds.
+    /// </summary>
+    readonly Slider _instantReplayLength = new("Instant replay length", 30, 300, () => menu.Config.InstantReplaySeconds,
+        v => menu.Config.InstantReplaySeconds = MathF.Round(v / 15f) * 15f, "0' s'");
 
     /// <summary>
     /// The camera rotation speed slider, made on first use.
@@ -79,7 +86,7 @@ sealed class GamePages(SettingsMenu menu)
     /// <summary>
     /// Proximity voice chat volume, microphone gain and activation threshold sliders, made on first use.
     /// </summary>
-    Slider? _voiceVolume, _voiceMicGain, _voiceThreshold;
+    Slider? _voiceVolume, _voiceMicGain, _voiceThreshold, _voiceInteriorMuffle;
 
     /// <summary>
     /// The audio sliders, made on first use.
@@ -226,6 +233,14 @@ sealed class GamePages(SettingsMenu menu)
         () => menu.Config.VoiceThreshold,
         v => menu.Config.VoiceThreshold = Math.Clamp(MathF.Round(v * 50) / 50, 0, 1),
         "0.00", Text: v => $"{v * 100:0}%", Scale: 100, Step: 0.02f);
+
+    /// <summary>
+    /// Proximity voice indoor/outdoor wall muffling strength slider (0%..100% in 5% steps).
+    /// </summary>
+    Slider VoiceInteriorMuffleSlider => _voiceInteriorMuffle ??= new("Indoor voice muffling", 0, 1,
+        () => menu.Config.VoiceInteriorMuffle,
+        v => menu.Config.VoiceInteriorMuffle = Math.Clamp(MathF.Round(v * 20) / 20, 0, 1),
+        "0.00", Text: v => $"{v * 100:0}%", Scale: 100, Step: 0.05f);
 
     /// <summary>
     /// The corpse flies' range, rounded to 5% and clamped, into the config.
@@ -657,10 +672,6 @@ sealed class GamePages(SettingsMenu menu)
         result.Add(new("Show rotation marker", "The green marker on the camera's pivot while you turn it (the game: on).",
             Toggle: new("Show rotation marker", () => menu.Config.RotationMarker != false,
                 v => menu.Player.RotationMarker = (menu.Config.RotationMarker = v) == true, OnOff: true)));
-        result.Add(new("Show world roads",
-            "Draws the world's roads over the terrain in normal view (with no-build boundaries when the server restricts road building).",
-            Toggle: new("Show world roads", () => menu.Config.ShowWorldRoads,
-                v => menu.Player.ShowWorldRoads = menu.Config.ShowWorldRoads = v, OnOff: true)));
         result.Add(new("Show town limits",
             "Draws town limits as a white circle with a fading wall in build mode and when hovering the town panel.",
             Toggle: new("Show town limits", () => menu.Config.ShowTownLimits,
@@ -679,6 +690,9 @@ sealed class GamePages(SettingsMenu menu)
                 if (menu.Player.HudComposer?.Layout.Docks.TryGetValue(Ui.Hud.HudLayoutConfig.FeedbackButtonId, out var liveDock) == true)
                     liveDock.Visible = v;
             }, OnOff: true)));
+        result.Add(new("Admin help button", "Show the Admin help button in multiplayer.",
+            Toggle: new("Admin help button", () => menu.Config.AdminHelpButton,
+                v => menu.Player.AdminHelpButtonInPlay = menu.Config.AdminHelpButton = v, OnOff: true)));
         result.Add(new("Check my feedback for activity",
             "On the main menu, check your submitted GitHub feedback issues for new comments or status changes.",
             Toggle: new("Check my feedback for activity", () => menu.Config.FeedbackCheckActivity,
@@ -686,6 +700,23 @@ sealed class GamePages(SettingsMenu menu)
         result.Add(new("Chat pings",
             "A multiplayer chat message with @ and your name plays a sound and flashes the chat. Off, only an admin's still does.",
             Toggle: new("Chat pings", () => menu.Config.ChatPings, v => menu.Player.Chat.Pings.Enabled = menu.Config.ChatPings = v, OnOff: true)));
+        result.Add(new("Translate my chat messages",
+            "On a server that translates chat, your messages may be sent to its translation service so players of other languages can read them. "
+            + "Off, they are never sent and others read them as you wrote them.",
+            Toggle: new("Translate my chat messages", () => menu.Config.ChatTranslateMine, v =>
+            {
+                menu.Config.ChatTranslateMine = v;
+                Multiplayer.ChatTranslationChoices.Use(menu.Config);
+            }, OnOff: true)));
+        result.Add(new("Show chat translations",
+            "On a server that translates chat, other players' messages in another language are shown translated into the game's language. "
+            + "Point at the sender's name to read the original.",
+            Toggle: new("Show chat translations", () => menu.Config.ChatShowTranslations, v =>
+            {
+                menu.Config.ChatShowTranslations = v;
+                Multiplayer.ChatTranslationChoices.Use(menu.Config);
+            }, OnOff: true)));
+        AddMachineTranslationRows(result);
         result.Add(new("Low video memory warning",
             "The warning at the top left when video memory runs low. Off, the game still lowers the draw distances to fit, without telling you.",
             Toggle: new("Low video memory warning", () => menu.Config.MemoryWarning,
@@ -944,7 +975,8 @@ sealed class GamePages(SettingsMenu menu)
     }
 
     /// <summary>
-    /// Proximity voice chat rows on the Audio page: enable toggle, input mode, microphone device, volume, mic gain and activation threshold.
+    /// Proximity voice chat rows on the Audio page: enable toggle, input mode, microphone device, optional voice output device, volume, mic gain
+    /// and activation threshold.
     /// </summary>
     void AddVoiceRows(List<SettingsMenu.Entry> result)
     {
@@ -956,7 +988,11 @@ sealed class GamePages(SettingsMenu menu)
             Toggle: new("Voice mode", () => menu.Config.VoiceActivation, v => menu.Config.VoiceActivation = v,
                 Text: () => menu.Config.VoiceActivation ? "Voice activation" : "Push to talk"), Depth: 1));
         if (InputDeviceRow() is { } input) result.Add(input);
+        if (VoiceOutputDeviceRow() is { } voiceOutput) result.Add(voiceOutput);
         result.Add(new(VoiceVolumeSlider.Label, "Playback volume of other players' proximity voice chat.", Slider: VoiceVolumeSlider, Depth: 1));
+        result.Add(new(VoiceInteriorMuffleSlider.Label,
+            "How much proximity voice chat is muffled across building walls (inside vs outside, or in different buildings). 0%: off.",
+            Slider: VoiceInteriorMuffleSlider, Depth: 1));
         result.Add(new(VoiceMicGainSlider.Label, "Input gain applied to your microphone before transmitting.", Slider: VoiceMicGainSlider, Depth: 1));
         if (menu.Config.VoiceActivation)
         {
@@ -989,6 +1025,33 @@ sealed class GamePages(SettingsMenu menu)
     {
         menu.Config.VoiceInputDevice = index <= 0 ? null : names[index - 1];
         menu.AudioInputDeviceChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// The Voice output device row: Same as game (routed through the main output), then each available OpenAL Soft output device; null without sound.
+    /// </summary>
+    SettingsMenu.Entry? VoiceOutputDeviceRow()
+    {
+        var names = menu.AudioDevices?.Invoke() ?? [];
+        if (names.Count == 0) return null;
+
+        var options = new List<string> { "Same as game" };
+        foreach (var name in names) options.Add(OutputDeviceLabel(name));
+
+        var choice = new SettingsMenu.Choice(() => options, () => SettingsMenu.GpuChoiceIndex(names, menu.Config.VoiceOutputDevice),
+            i => ChooseVoiceOutputDevice(names, i));
+        return new("Voice output device",
+            "Optional separate speakers or headphones for multiplayer proximity voice chat. Same as game: play through the main Output device.",
+            Choice: choice, Depth: 1);
+    }
+
+    /// <summary>
+    /// Saves the voice output chosen in the Voice output device row (0: Same as game) and routes voice playback there.
+    /// </summary>
+    void ChooseVoiceOutputDevice(IReadOnlyList<string> names, int index)
+    {
+        menu.Config.VoiceOutputDevice = index <= 0 ? null : names[index - 1];
+        menu.VoiceOutputDeviceChanged?.Invoke();
     }
 
     /// <summary>
@@ -1073,6 +1136,7 @@ sealed class GamePages(SettingsMenu menu)
         WorldFixes(result);
         BedAndJobFixes(result);
         CharacterFixes(result);
+        new GroupTravelRows(menu).Add(result);
         DisplayFixes(result);
         result.Add(GroundRow());
         HostRuledRows.Apply(result, menu.Player);
@@ -1094,6 +1158,11 @@ sealed class GamePages(SettingsMenu menu)
             + "The game starts its current stage over at every load, so its waits and time limits begin again.",
             Toggle: new("Raids keep their progress", () => menu.WorldConfig.FixRaidClocks,
                 v => menu.SetWorldSetting(nameof(UserConfig.FixRaidClocks), c => c.FixRaidClocks = v), Remaster: true, OnOff: true)));
+        result.Add(new("Prisoners don't lead raids",
+            "When a faction gathers a raid, a leader who is held prisoner is passed over and the next one who is free leads it. "
+            + "In the game the prisoner leads it from the cage, so the raid appears around that cage, even inside your walls.",
+            Toggle: new("Prisoners don't lead raids", () => menu.WorldConfig.FixCaptiveLeader,
+                v => menu.SetWorldSwitch(WorldSwitch.CaptiveLeader, v), Remaster: true, OnOff: true)));
         result.Add(new("Guards stop passing bodies",
             "A guard picks up a knocked-out prisoner only when a cage is free for them, and never takes one from a guard of his own faction. "
             + "The game lets guards lift and grab prisoners anyway, so at a full prison they hand the same body round without end.",
@@ -1108,6 +1177,12 @@ sealed class GamePages(SettingsMenu menu)
             "When guards release you or someone pays your bail, you leave a locked jail outside its door to avoid a trespassing charge.",
             Toggle: new("Release outside locked jails", () => menu.WorldConfig.FixJailExit,
                 v => menu.SetWorldSetting(nameof(UserConfig.FixJailExit), c => c.FixJailExit = v), Remaster: true, OnOff: true)));
+        result.Add(new("Town guards protect resident shops",
+            "Town guards defend non-hostile resident shops of another faction (such as Skeleton Doctors in Mongrel and United Cities), witness "
+            + "crimes against them, answer their alarms, and neighbouring shops treat goods stolen from them as local. "
+            + "In the game, guards ignore them and neighbouring shops fence their goods at 100% chance.",
+            Toggle: new("Town guards protect resident shops", () => menu.WorldConfig.FixTownProtectsShops,
+                v => menu.SetWorldSwitch(WorldSwitch.TownProtectsShops, v), Remaster: true, OnOff: true)));
         result.Add(new("Door break sound",
             "Doors and gates make their breaking sound when they are bashed or broken open. "
             + "The game never picks which breaking sound to play, so it plays none.",
@@ -1347,6 +1422,22 @@ sealed class GamePages(SettingsMenu menu)
             + "In the game the stat is shown on the item tooltip but never applied.",
             Toggle: new("Prosthetic unarmed damage bonus", () => menu.WorldConfig.FixLimbUnarmedDamage,
                 v => menu.SetWorldSwitch(WorldSwitch.LimbUnarmedDamage, v), Remaster: true, OnOff: true)));
+        result.Add(new("Removing a prosthetic leg doesn't knock you out",
+            "Taking off or swapping a prosthetic leg while standing drops the character straight into crawling instead of knocking them "
+            + "unconscious for 3 seconds. In the game the 3-second knockout triggers playing dead near enemies, allowing repeated Toughness XP "
+            + "without fighting.",
+            Toggle: new("Removing a prosthetic leg doesn't knock you out", () => menu.WorldConfig.FixProstheticLegKo,
+                v => menu.SetWorldSwitch(WorldSwitch.ProstheticLegKo, v), Remaster: true, OnOff: true)));
+        result.Add(new("Player dogs play near their squad and obey Hold",
+            "Your dogs run in short legs round the nearest squad mate when they play with a severed limb, and on Hold they leave limbs alone. "
+            + "In the game they run off far with a limb, whatever their orders.",
+            Toggle: new("Player dogs play near their squad and obey Hold", () => menu.WorldConfig.FixDogPlayLeash,
+                v => menu.SetWorldSwitch(WorldSwitch.DogPlayLeash, v), Remaster: true, OnOff: true)));
+        result.Add(new("Workers skip leftovers that don't fit",
+            "At a full bench a worker whose pack has no room for a leftover ingredient leaves it there and takes the finished item instead, "
+            + "so the work goes on. In the game the worker keeps going for the leftover and the bench stands still.",
+            Toggle: new("Workers skip leftovers that don't fit", () => menu.WorldConfig.FixLeftoverSkip,
+                v => menu.SetWorldSwitch(WorldSwitch.LeftoverSkip, v), Remaster: true, OnOff: true)));
         result.Add(new("Guards spare their own",
             "Slavers and other cage guards leave their own faction's people in their cages alone instead of making them slaves. "
             + "In the game they enslave them too. Arrests that end in slavery are not affected.",
@@ -1732,6 +1823,10 @@ sealed class GamePages(SettingsMenu menu)
                 + "A longer range outlines more characters at once and can lower the frame rate, most in crowded towns.",
                 Slider: HighlightReachSlider, Depth: 1));
         }
+        result.Add(new("Highlight toggles",
+            "A press of the Highlight key lights the signs, outlines the characters and labels the ground items until the next press, "
+            + "instead of while it is held. Stealing, looting and picking locks still need the key held.",
+            Toggle: new("Highlight toggles", () => menu.Config.HighlightToggles, v => menu.Config.HighlightToggles = v, OnOff: true)));
         result.Add(new("Building outline",
             "Outline and tint the selected building, and the building under the cursor in the colour of what a right click would do, "
             + "like a character under the cursor, except while its interior is shown.",
@@ -1812,6 +1907,113 @@ sealed class GamePages(SettingsMenu menu)
                 menu.DebugMenuChanged?.Invoke(v);
             }, OnOff: true)));
     }
+
+    /// <summary>
+    /// The player's own translation service rows (docs/replication.md "Chat translation", docs/formats/localisation.md "Machine translation"):
+    /// the service, with a link to its setup guide, and while one is chosen the game text switch, the language, its address and key, the daily
+    /// limit for a billed service, and for Azure its region. Each change starts the translation again.
+    /// </summary>
+    void AddMachineTranslationRows(List<SettingsMenu.Entry> result)
+    {
+        var config = menu.Config;
+        var kind = TranslatorSettings.KindOf(config.MachineTranslation);
+        result.Add(new("My translation service", MachineTranslationHint(kind), Help: MachineTranslationSetup.GuideUrl(Loc.Language.Code),
+            Choice: new(() => ["Off", "LibreTranslate", "Google", "Azure"], () => Math.Max(0, Array.IndexOf(MachineTranslationSetup.Kinds, kind)),
+                i => SetMachineTranslation(() => config.MachineTranslation = TranslatorSettings.NameOf(MachineTranslationSetup.Kinds[i])))));
+        if (kind == TranslatorKind.Off) return;
+
+        if (MachineTranslationSetup.StoppedNote() is { Length: > 0 } stopped)
+            result.Add(new("Translation stopped", stopped, Depth: 1, Danger: true));
+
+        result.Add(new("Also translate game text", "Translates the interface's untranslated texts, item names and descriptions and dialogue "
+            + "too, for mods not translated into your language and for testing. A text shows as it is until its translation arrives. This sends "
+            + "far more text than chat.",
+            Toggle: new("Also translate game text", () => config.MachineTranslationGameText,
+                v => SetMachineTranslation(() => config.MachineTranslationGameText = v), OnOff: true), Depth: 1));
+        result.Add(new("Translate into", "The language texts are translated into. A text already in it stays as it is.",
+            Choice: new(MachineTranslationSetup.LanguageNames,
+                () => Math.Max(0, Array.IndexOf(MachineTranslationSetup.Languages, config.MachineTranslationLanguage)),
+                i => SetMachineTranslation(() => config.MachineTranslationLanguage = MachineTranslationSetup.Languages[i])), Depth: 1));
+        result.Add(new("Translation service address", MachineTranslationAddressHint(kind),
+            Text: new("machine-translation-url", () => config.MachineTranslationUrl,
+                v => SetMachineTranslation(() => config.MachineTranslationUrl = v.Trim()), 200), Depth: 1));
+        result.Add(new("Translation service key",
+            "The service's key. Google and Azure need one; a LibreTranslate server may. Kept only in Meitou's settings file.",
+            Text: new("machine-translation-key", () => config.MachineTranslationKey,
+                v => SetMachineTranslation(() => config.MachineTranslationKey = v.Trim()), 200, Secret: true), Depth: 1));
+        if (MachineTranslationSetup.Billed(kind))
+        {
+            result.Add(new("Daily character limit", "The most characters sent to the service in a day (UTC), for every language together. "
+                + "Once it is reached, texts show as they are until the next day. Google and Azure bill by the character; Google's free tier is "
+                + "500,000 characters a month.",
+                Choice: new(DailyLimitNames, () => DailyLimitIndex(config.MachineTranslationDailyChars),
+                    i => SetMachineTranslation(() => config.MachineTranslationDailyChars = MachineTranslationSetup.DailyLimits[i])), Depth: 1));
+        }
+
+        if (kind != TranslatorKind.Azure) return;
+
+        result.Add(new("Azure region", "The region of the Azure Translator resource, such as westeurope. Empty for a global resource.",
+            Text: new("machine-translation-region", () => config.MachineTranslationRegion,
+                v => SetMachineTranslation(() => config.MachineTranslationRegion = v.Trim()), 40), Depth: 1));
+    }
+
+    /// <summary>
+    /// The daily limit choice's options: each limit in characters, then no limit.
+    /// </summary>
+    static IReadOnlyList<string> DailyLimitNames() =>
+        [.. MachineTranslationSetup.DailyLimits.Select(n => n > 0 ? n.ToString("N0", CultureInfo.InvariantCulture) : Loc.Tr("No limit"))];
+
+    /// <summary>
+    /// The daily limit choice's option for <paramref name="chars"/>: the largest offered limit not over it (no limit for 0).
+    /// </summary>
+    internal static int DailyLimitIndex(int chars)
+    {
+        var limits = MachineTranslationSetup.DailyLimits;
+        if (chars <= 0) return Array.IndexOf(limits, 0);
+
+        int best = 0;
+        for (int i = 0; i < limits.Length; i++)
+        {
+            if (limits[i] > 0 && limits[i] <= chars) best = i;
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// Changes a machine translation setting with <paramref name="change"/> and starts the translation again.
+    /// </summary>
+    void SetMachineTranslation(Action change)
+    {
+        change();
+        MachineTranslationSetup.Apply(menu.Config);
+    }
+
+    /// <summary>
+    /// The machine translation row's hint: what it does and, while it runs, what it has sent and its last error.
+    /// </summary>
+    static string MachineTranslationHint(TranslatorKind kind)
+    {
+        string hint = Loc.Tr("Translates other players' chat messages with a translation service of your own, for a server that does not "
+            + "translate chat. If the server does, yours replaces it for what you read. Google and Azure need a key and may charge for each "
+            + "character sent; LibreTranslate is free on your own computer. Click How to set it up for a guide.");
+        if (kind == TranslatorKind.Google) hint += " " + Loc.Tr("Translations by Google Translate.");
+        if (MachineTranslationSetup.Chat is null) return hint;
+
+        hint += " " + Loc.Tr("{1} characters sent.", MachineTranslationSetup.CharactersSent);
+        if (MachineTranslationSetup.Allowance is { PerDay: > 0 } allowance)
+            hint += " " + Loc.Tr("{1} of {2} characters sent today.", allowance.UsedToday, allowance.PerDay);
+        if (MachineTranslationSetup.LimitReached)
+            hint += " " + Loc.Tr("The daily limit is reached: texts show as they are until the next day (UTC).");
+        return MachineTranslationSetup.LastError is { } error ? hint + " " + Loc.Tr("Last error: {1}", error) : hint;
+    }
+
+    /// <summary>
+    /// The address row's hint for <paramref name="kind"/>.
+    /// </summary>
+    static string MachineTranslationAddressHint(TranslatorKind kind) => kind == TranslatorKind.LibreTranslate
+        ? Loc.Tr("The LibreTranslate server's address. Empty for one on this computer ({1}).", "http://localhost:5000")
+        : Loc.Tr("The service's address. Empty for its own.");
 
     /// <summary>
     /// Existing enabled configurations retain automatic dye on player gear.
@@ -1956,6 +2158,14 @@ sealed class GamePages(SettingsMenu menu)
 
         result.Add(new(_characterFlightTime.Label, "Seconds a character flight takes, and each hop of the squad tour (numpad /).",
             Slider: _characterFlightTime));
+        result.Add(new("Instant replay",
+            "Keeps a rolling replay buffer in memory while playing so Photo mode can scrub back and save clips at any moment.",
+            Toggle: new("Instant replay", () => menu.Config.InstantReplay, v => menu.Config.InstantReplay = v)));
+        if (menu.Config.InstantReplay)
+        {
+            result.Add(new(_instantReplayLength.Label, "Game seconds kept in the rolling instant-replay buffer.",
+                Slider: _instantReplayLength, Depth: 1));
+        }
         foreach (var action in menu.Values.Actions)
         {
             result.Add(new(action.Label, "Delete cached billboards; they are rebuilt when needed.", Run: () =>

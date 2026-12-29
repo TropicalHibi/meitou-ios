@@ -32,6 +32,9 @@ In `src/Meitou.iOS/Trimming/SilencedWarnings.xml`, one code in one class or meth
 | `ContainerSave` | `IL2026` | Saves containers as JSON | Our own types, not trimmed; the app's JSON check runs it | |
 | `HouseMarketFile.ReadLedger` `HouseMarketFile.ReadAccounts` `HouseMarketFile.WriteUpkeep` | `IL2026` | Property payments in a save, as JSON | Our own types, not trimmed; only a dedicated server fills them | |
 | `DismantleStash.EncodeJson` `DismantleStash.DecodeJson` | `IL2026` | Materials of buildings that a server's admin removed, in a save, as JSON | Our own type, not trimmed; only a dedicated server fills it | |
+| `ReplayReader.ReadMetadataJson` `ReplayReader.RewriteWithName` `ReplayWriter.Finish` | `IL2026` | A replay's name, date and length in its file, as JSON | Our own type, not trimmed | |
+| `ClanProjects.Capture` `ClanProjects.Load` | `IL2026` | The clans' shared projects in a server's save, as JSON | Our own type, not trimmed; only a server fills it | |
+| `TicketStore.Load` `TicketStore.Change` `ServerDatabase.Legacy` `DiscordAlerts.Post` | `IL2026` | A server's tickets, its older files and its messages to Discord, as JSON | Our own types, not trimmed; only a server uses them | |
 | `FeedbackActivity.LoadUnlocked` `FeedbackActivity.SaveUnlocked` | `IL2026` | The list of feedback the player sent, as JSON | Our own type, not trimmed | |
 | `EconomyMonitor.BuildJson` `GdpReport.Command` | `IL2026` | A dedicated server's economy report | Our own types, not trimmed; never made in singleplayer | |
 | `ChatChannelsFile.Reload` `ChatChannelsFile.Save` `HubChatChannels.ListRcon` `ModerationFile` | `IL2026` | A server's chat channels and bans, as JSON | Our own types, not trimmed | |

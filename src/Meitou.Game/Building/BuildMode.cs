@@ -773,7 +773,7 @@ sealed class BuildMode(PlayerInterface player)
         var nextBoxes = Boxes(old.Building, position, rotation);
         int nextFloor = floor?.Floor ?? old.Floor;
         string? nextParent = floor?.Parent ?? old.Parent;
-        bool nextOutside = floor is not null ? !floor.Covered : old.Outside;
+        bool nextOutside = floor is not null ? floor.Outside : old.Outside;
         BuildQueue[index] = new QueuedGhost(old.Building, position, rotation, nextFloor, nextHull, nextParent, nextOutside)
         {
             Boxes = nextBoxes,
@@ -1974,6 +1974,7 @@ sealed class BuildMode(PlayerInterface player)
         _facingArrows.Clear();
         if (Active)
         {
+            bool ruined = player.LevelEditorPanel.LevelBuild && player.LevelEditorPanel.PlaceAsRuin;
             for (int i = 0; i < BuildQueue.Count; i++)
             {
                 var queued = BuildQueue[i];
@@ -1983,7 +1984,7 @@ sealed class BuildMode(PlayerInterface player)
                         ? WorldObjectRenderer.GhostState.Invalid
                         : WorldObjectRenderer.GhostState.QueuedSelected)
                     : WorldObjectRenderer.GhostState.Queued;
-                draws.Add(new(host.PartsAt(queued.Building.Id, queued.Position), World(queued.Position, queued.Rotation), state));
+                draws.Add(new(host.PreviewPartsAt(queued.Building.Id, queued.Position, ruined), World(queued.Position, queued.Rotation), state));
             }
 
             var sites = player.Session.CurrentSnapshot.Buildings;
@@ -2010,9 +2011,9 @@ sealed class BuildMode(PlayerInterface player)
     string? GhostParent => Ghost?.On?.Parent ?? _ghostSnappedOn?.Parent;
 
     /// <summary>
-    /// Whether the held building sits outside a covered interior (open roof or exterior snap attachment).
+    /// Whether the held building sits outside a covered interior (<see cref="GhostFloor.Outside"/>, or an exterior snap attachment).
     /// </summary>
-    bool GhostOutside => Ghost is { } g && (g.On is { Covered: false } || (g.On is null && _ghostSnappedOn is not null));
+    bool GhostOutside => Ghost is { } g && (g.On is { Outside: true } || (g.On is null && _ghostSnappedOn is not null));
 
     /// <summary>
     /// The preview at the cursor and any wall pieces along the current line.
@@ -2042,8 +2043,9 @@ sealed class BuildMode(PlayerInterface player)
     void DrawHeld(BuildServices host, List<WorldObjectRenderer.GhostDraw> draws, QueuedGhost held, PlacementFailure failure, GhostFloor? floor,
         bool offTerrain, Func<string, bool>? passThrough, int slot)
     {
+        bool ruined = player.LevelEditorPanel.LevelBuild && player.LevelEditorPanel.PlaceAsRuin;
         var state = failure == PlacementFailure.None ? WorldObjectRenderer.GhostState.Valid : WorldObjectRenderer.GhostState.Invalid;
-        draws.Add(new(host.PartsAt(held.Building.Id, held.Position), World(held.Position, held.Rotation), state));
+        draws.Add(new(host.PreviewPartsAt(held.Building.Id, held.Position, ruined), World(held.Position, held.Rotation), state));
 
         _useNodeMarkers.AddHeld(host, held, floor, offTerrain, passThrough, slot, BuildQueue, player.Session.CurrentSnapshot.Buildings, draws);
         AddFacingArrow(held.Building, held.Position, held.Rotation);
@@ -2373,14 +2375,8 @@ sealed class BuildMode(PlayerInterface player)
 
             case SiteMoveEdit site:
                 player.Say(undo
-                    ? new MoveBuilding(site.SiteId, site.BeforePos, site.BeforeRot, site.BeforeFloor, site.BeforeParent, site.BeforeOutside)
-                    {
-                        Tick = player.Session.CommandTick,
-                    }
-                    : new MoveBuilding(site.SiteId, site.AfterPos, site.AfterRot, site.AfterFloor, site.AfterParent, site.AfterOutside)
-                    {
-                        Tick = player.Session.CommandTick,
-                    });
+                    ? Gizmo.MakeMoveCommand(site.SiteId, site.BeforePos, site.BeforeRot, site.BeforeFloor, site.BeforeParent, site.BeforeOutside)
+                    : Gizmo.MakeMoveCommand(site.SiteId, site.AfterPos, site.AfterRot, site.AfterFloor, site.AfterParent, site.AfterOutside));
                 break;
 
             case LevelMoveEdit level:
@@ -2802,12 +2798,13 @@ sealed class BuildMode(PlayerInterface player)
 
         // A tilted site's collision stands with its whole turn, as the original's shapes hang on the building's node: picked by it alone, the
         // upright prism around the footprint not holding it (#1334: a wall ramp placed at a slope).
-        if (bounds is not null && WorldPicking.Tilted(site.Rotation) && player.Picking.TiltedBuildingRayT(ray, site.Record, site.Position, site.Rotation) is { } t)
+        if (bounds is not null && WorldPicking.Tilted(site.Rotation)
+            && player.Picking.TiltedBuildingRayT(ray, site.Record, site.Position, site.Rotation, site.Destroyed) is { } t)
             return t;
 
         return bounds is { } footprint
             ? player.Picking.BuildingRayT(ray, footprint.Place(site.Position, yaw), footprint.YMin, footprint.YMax, site.Record, site.Position,
-                site.Position.Y, yaw)
+                site.Position.Y, yaw, site.Destroyed)
             : host.Placement.Plot(site.Record) is { } plot
                 ? WorldPicking.PlotT(ray, plot.Place(site.Position, yaw), terrain, site.Parent is null ? null : site.Position.Y)
                 : WorldPicking.RaySegment(ray.Origin, ray.Direction, site.Position, site.Position + new Vector3(0, 16, 0), 12);
@@ -2960,7 +2957,17 @@ sealed class BuildMode(PlayerInterface player)
     void AddMachineVerbs(List<(string, Action)> verbs, BuildingSnapshot site, IReadOnlyList<CharacterId> selection,
         Simulation.Production.MachineSnapshot machine, bool own)
     {
-        if (IsPlayerShopCounter(site)) verbs.Add(("Trade", () => OpenShopCounter(site)));
+        if (IsPlayerShopCounter(site))
+        {
+            verbs.Add(("Trade", () => OpenShopCounter(site)));
+            if (own && selection.Count > 0)
+            {
+                verbs.Add(("Man Counter", () => player.Say(player.SlowModifier
+                    ? (SimCommand)new Simulation.Production.AddJob(selection, Data.Gameplay.Ai.TaskType.OperateMachinery, site.Id)
+                        { Tick = player.Session.CommandTick }
+                    : new Simulation.Production.OperateOrder(selection, site.Id) { Tick = player.Session.CommandTick })));
+            }
+        }
 
         if (machine.IsStorageBuilding || machine.Furnace is not null)
             // Order 124: one haul trip, with Shift the Hauling to job (FUN_1407fa650; FurnaceBuilding inherits StorageBuilding so vfunc 0x2f8 holds).
@@ -3123,6 +3130,15 @@ sealed class BuildMode(PlayerInterface player)
         _sitePending = null;
         if (IsPlayerShopCounter(pending.Site))
         {
+            if (player.SlowModifier && pending.Site.Complete && pending.Site.Owner == player.Viewer.Faction && player.SelectedIds().Count > 0)
+            {
+                player.Say(new Simulation.Production.AddJob(player.SelectedIds(), Data.Gameplay.Ai.TaskType.OperateMachinery, pending.Site.Id)
+                {
+                    Tick = player.Session.CommandTick,
+                });
+                return;
+            }
+
             OpenShopCounter(pending.Site);
             return;
         }

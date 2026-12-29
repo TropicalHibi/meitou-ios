@@ -381,7 +381,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// </summary>
     internal void TopUpShopper(World world, Squad squad, ServerScaling server)
     {
-        if (!server.DailyNpcWages && server.NpcShoppingAllowance <= 0) return;
+        if (!server.DailyNpcWages && server.NpcShoppingAllowanceFor(world.Players.Mode) <= 0) return;
         if (PlayersSquad(world, squad) || squad.Shop is not null || TemplateOf(squad.TemplateId) is not null) return;
 
         _wages.TopUp(world, squad, server);
@@ -901,8 +901,15 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// The cats <paramref name="shop"/> of <paramref name="squad"/> has for the trades of <paramref name="purse"/>: with the server's per-player
     /// vendor cats its share (<see cref="Shop.PurseFor"/>), else the squad's <see cref="Squad.Money"/>.
     /// </summary>
-    long ShopMoney(World world, Squad squad, Shop shop, PlayerFaction purse) =>
-        PerPlayerPurse(world, squad) ? shop.PurseFor(purse.Index, squad.Money) : squad.Money;
+    long ShopMoney(World world, Squad squad, Shop shop, PlayerFaction purse)
+    {
+        // The saved purse excludes the tier allowance. Trades can spend either part, including a player's private share.
+        int bonus = squad.TownOwn && !PlayersSquad(world, squad) ? world.Projects.VendorBonus(world, squad.Town) : 0;
+        long balance = squad.Money + bonus;
+        if (PerPlayerPurse(world, squad)) return shop.PurseFor(purse.Index, balance);
+
+        return Math.Max(0, balance);
+    }
 
     /// <summary>
     /// Pays <paramref name="amount"/> cats of a trade of <paramref name="purse"/> into <paramref name="shop"/> of <paramref name="squad"/>
@@ -1474,6 +1481,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
         // (only an open container window in the building still waits, so looted containers are not cleared under an open window).
         if (shop.Fills > 0 && (world.DailyRestock ? ContainerOpenIn(world, squad.HomeBuilding.Key) : squad.HomeInteriorShown)) return false;
 
+        template = world.Projects.Stock(world, squad.Town, template);
         var usable = OpenBoxes(world, boxes, template, shop.Terms.Faction);
         bool clearAll = world.ShopRestockClearFix && shop.Fills > 0;
         if (clearAll) ClearBoxes(world, boxes);
@@ -1619,11 +1627,10 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// <summary>
     /// Despawns and respawns a boss home building's stock containers when its boss respawns: clears every item (including uniques), ends any
     /// running home-refill clock, refills regular stock and special items from its template, and restores any missing town artifacts and specials
-    /// for the building. Skips player-owned, emptied, ruined, shop or occupied buildings.
+    /// for the building. The caller checks for shops and open containers.
     /// </summary>
     internal void ResetBossHome(World world, int site, Meitou.Data.World.TownBuilding home)
     {
-        if (PlayerAt(world, home.Key) || world.Squads.All.Any(s => s.Shop?.Building == home.Key)) return;
         if (world.Fixtures.IsEmptied(home.Key) || world.Fixtures.IsDestroyed(home)) return;
 
         var boxes = StockBoxes(world, home, out bool all);
@@ -1649,14 +1656,14 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     }
 
     /// <summary>
-    /// Fills a due home again; false while it waits: a player character is in or on the building, a player has one of its containers open, or a
+    /// Fills a due home again; false while it waits: a player has one of its containers open or a
     /// squad trades from its containers. Every stock container is emptied of all but its unique items, whatever a player left there, and the
     /// template's vendor lists are rolled and spread again as a home's first fill is (<see cref="StockHome"/>), without its special items, for the
     /// faction owning the containers and with no squad needed: a home whose residents are dead fills too.
     /// </summary>
     bool RefillHome(World world, Meitou.Data.World.TownBuilding home, int site, List<StockBox> boxes, SquadTemplate template)
     {
-        if (PlayerAt(world, home.Key) || world.Squads.All.Any(s => s.Shop?.Building == home.Key)) return false;
+        if (StockInUse(world, home.Key)) return false;
 
         ClearBoxes(world, boxes);
         int faction = boxes[0].Fixture!.Owner;
@@ -1690,15 +1697,15 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     }
 
     /// <summary>
-    /// Whether a player is at <paramref name="building"/>: a player character stands in or on it, or a player's window is open on one of its
-    /// containers. Nothing is put into its containers meanwhile (<see cref="RefillHome"/>, <see cref="UniqueRespawn"/>).
+    /// Server loot respawns can run with players inside. An open container window or a shop using the building's stock prevents a reset.
     /// </summary>
-    internal bool PlayerAt(World world, string building) => _playerBuildings.Contains(building) || ContainerOpenIn(world, building);
+    internal static bool StockInUse(World world, string building) =>
+        ContainerOpenIn(world, building) || world.Squads.All.Any(s => s.Shop?.Building == building);
 
     /// <summary>
     /// Whether a player's window is open on a container of <paramref name="building"/>.
     /// </summary>
-    static bool ContainerOpenIn(World world, string building)
+    internal static bool ContainerOpenIn(World world, string building)
     {
         foreach (var seat in world.Players.Seats)
         {
@@ -2702,7 +2709,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
     /// trader of the player's faction (a code mod's faction shop). With the robbed character known (<see cref="StolenMark.KnowsOwner"/>): 1 when it is
     /// gone or out of the world, or of the seller's own squad, and its faction now is the one tested. Of another faction than the shop's: 1 for a
     /// shop that buys stolen goods (<see cref="Fences"/>) and for a bandit or adventurer faction;
-    /// 1.1 (never caught) when the shop's faction is not allied to it and the owner's squad's home town is not the town the trader stands in (an item
+    /// 1.1 (never caught) when the shop's faction is not allied to it and the owner's squad's home town is not the trader's status town (an item
     /// with no known owner has no home town). Else <see cref="FenceChance"/>, halved for the shop's faction and again for the shop's own squad.
     /// </summary>
     float FenceOdds(World world, float thievery, ItemInstance item, int seller, int trader, Squad shopSquad, Trader terms)
@@ -2712,6 +2719,7 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
         var table = world.Characters;
         int from = item.StolenFrom;
         CampaignTown? home = null;
+        Squad? ownerSquad = null;
 
         if (item.Mark.KnowsOwner)
         {
@@ -2719,17 +2727,26 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
             if (item.OwnerSquad == table.Cold(seller)!.SquadId) return 1;
 
             from = owner.Faction;
-            home = world.Squads.Find(owner.SquadId) is { Town: >= 0 } squad ? CampaignTown.OfSite(squad.Town) : CampaignTown.None;
+            ownerSquad = world.Squads.Find(owner.SquadId);
+            home = ownerSquad is not null ? SquadTown.OwnedHome(world, ownerSquad) : CampaignTown.None;
         }
 
         int shopFaction = shopSquad.Faction;
 
         if (from != shopFaction && from >= 0)
         {
-            if (!Fences(item, shopSquad, terms)
-                || _data.Relations.Record(from).FundamentalType is FundamentalType.Bandit or FundamentalType.Adventurer)
+            if (!Fences(item, shopSquad, terms)) return 1;
+
+            var traderTown = AiSystem.HeldStatusTown(_data, world, trader);
+            if (ownerSquad is not null
+                && Crime.CrimeSystem.IsProtectedTownShop(world, _data.Relations, _data, ownerSquad, traderTown, shopFaction))
+            {
+                return FenceChance(thievery, stolenFromShopFaction: true);
+            }
+
+            if (_data.Relations.Record(from).FundamentalType is FundamentalType.Bandit or FundamentalType.Adventurer)
                 return 1;
-            if (!Allied(shopFaction, from) && home != AiSystem.TownAt(_data, world, table.Next[trader].Position))
+            if (!Allied(shopFaction, from) && home != traderTown)
                 return NeverCaught;
         }
 
@@ -2881,7 +2898,8 @@ public sealed class TradeSystem : ITickSystem, ITradeSource
             : section == "backpack_content" ? root.Backpack?.Contents
             : null;
 
-        if (grid is not null && x >= 0 && y >= 0 && x + copy.Width <= grid.Width && y + copy.Height <= grid.Height && units <= grid.LimitOf(copy)
+        if (grid is not null && copy.Width > 0 && copy.Height > 0 && x >= 0 && y >= 0
+            && x <= grid.Width - copy.Width && y <= grid.Height - copy.Height && units <= grid.LimitOf(copy)
             && grid.IsFree(section, x, y, copy.Width, copy.Height))
         {
             copy.Section = section;

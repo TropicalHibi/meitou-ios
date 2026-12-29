@@ -33,7 +33,8 @@ public sealed partial class UiPainter : IDisposable
     internal const string LineType = "Line", LineFrom = "LineFrom", LineTo = "LineTo", LineWidth = "LineWidth";
 
     /// <summary>
-    /// The type of the control that stands for the world map's roads in the painting order: drawn by <see cref="MapRoads"/>, inside its clip.
+    /// The type of the control that stands for the world map's roads and the code mods' lines in the painting order: drawn by
+    /// <see cref="MapRoads"/>, inside its clip.
     /// </summary>
     internal const string MapRoadsType = "MapRoads";
 
@@ -55,7 +56,7 @@ public sealed partial class UiPainter : IDisposable
     readonly DebugOverlay _overlay;
 
     /// <summary>
-    /// Queues the world map's roads on the overlay, for a <see cref="MapRoadsType"/> control.
+    /// Queues the world map's roads and the code mods' lines on the overlay, for a <see cref="MapRoadsType"/> control.
     /// </summary>
     internal Action<DebugOverlay>? MapRoads { get; init; }
 
@@ -141,6 +142,11 @@ public sealed partial class UiPainter : IDisposable
     /// The Interface scale setting (1 = 100%): every size taken from the window's height is times this.
     /// </summary>
     public float InterfaceScale { get; set; } = 1;
+
+    /// <summary>
+    /// The painted control's own interface scale (<see cref="UiControl.InterfaceScale"/>); null: <see cref="InterfaceScale"/>.
+    /// </summary>
+    float? _controlScale;
 
     /// <summary>
     /// The game files the fonts were found at, by name (null: not found).
@@ -378,6 +384,16 @@ public sealed partial class UiPainter : IDisposable
         string Align, UiRect TextArea, string Text, IReadOnlyList<string> Lines, float[] Widths, bool Wrap);
 
     /// <summary>
+    /// Screen positions of the Faithful chat's last painted color runs, indexed in the caption without markup.
+    /// </summary>
+    readonly List<(UiRect Bounds, int Start)> _chatRuns = [];
+
+    /// <summary>
+    /// Only match hover text to the exact caption we painted.
+    /// </summary>
+    string? _chatCaption;
+
+    /// <summary>
     /// The edit boxes the last <see cref="Draw"/> laid out: where each one's text starts and how it was measured, for <see cref="EditCaretAt"/>.
     /// </summary>
     readonly List<EditBoxLayout> _editBoxes = [];
@@ -555,6 +571,23 @@ public sealed partial class UiPainter : IDisposable
     /// </summary>
     void PaintControl(UiControl c, int width, int height, Vector2 mouse, string? active, float minimumTextPixels, DebugOverlay.OverlayPass pass)
     {
+        _controlScale = c.InterfaceScale;
+        try
+        {
+            if (c.InterfaceScale is not null && minimumTextPixels > 0) minimumTextPixels = StandardTextPixels(height);
+            PaintControlParts(c, width, height, mouse, active, minimumTextPixels, pass);
+        }
+        finally
+        {
+            _controlScale = null;
+        }
+    }
+
+    /// <summary>
+    /// <see cref="PaintControl"/> at the control's own scale.
+    /// </summary>
+    void PaintControlParts(UiControl c, int width, int height, Vector2 mouse, string? active, float minimumTextPixels, DebugOverlay.OverlayPass pass)
+    {
         var b = c.Bounds;
         string widgetState = c.Properties.GetValueOrDefault("State") ?? DefaultWidgetState(c, b, mouse);
         bool selected = IsSelected(c, active);
@@ -578,6 +611,13 @@ public sealed partial class UiPainter : IDisposable
         {
             _paintVolatile = true;   // the map pans and zooms without the control changing
             MapRoads?.Invoke(_overlay);
+            _overlay.Flush(width, height, clip, pass);
+            return;
+        }
+
+        if (c.Type == Multiplayer.ServerShield.ControlType)
+        {
+            Multiplayer.ServerShield.Draw(b, c.Background with { W = c.Background.W * Alpha(c.Properties) }, _overlay.Triangle);
             _overlay.Flush(width, height, clip, pass);
             return;
         }
@@ -772,12 +812,12 @@ public sealed partial class UiPainter : IDisposable
     /// The UI scale on a viewport <paramref name="height"/> lines high: the height over the 1080 lines the layouts' pixel sizes are made for, times
     /// <see cref="InterfaceScale"/>.
     /// </summary>
-    float Scale(int height) => height / 1080f * InterfaceScale;
+    float Scale(int height) => height / 1080f * (_controlScale ?? InterfaceScale);
 
     /// <summary>
     /// <see cref="Scale"/> with the height's part kept within half and one and a half (the standard font's caption scale).
     /// </summary>
-    float ClampedScale(int height) => Math.Clamp(height / 1080f, 0.5f, 1.5f) * InterfaceScale;
+    float ClampedScale(int height) => Math.Clamp(height / 1080f, 0.5f, 1.5f) * (_controlScale ?? InterfaceScale);
 
     /// <summary>
     /// The skin's image parts in the widget's state (MyGUI's SubSkin, MainSkin and TileRect); <paramref name="on"/>: selected
@@ -1108,6 +1148,13 @@ public sealed partial class UiPainter : IDisposable
     /// </summary>
     void PaintCaptionLines(UiControl c, TextLayout laid, CaptionFrame frame, float y, string align)
     {
+        bool chat = c.Name == Multiplayer.FaithfulChatPanel.LinesBox;
+        if (chat)
+        {
+            _chatCaption = c.Caption;
+            _chatRuns.Clear();
+        }
+
         var (text, runs, lines) = (laid.Text, laid.Runs, laid.Lines);
         var (font, scale, textColour) = (frame.Font, frame.Scale, frame.TextColour);
         int cursor = 0;
@@ -1118,9 +1165,10 @@ public sealed partial class UiPainter : IDisposable
             float x = UiTextLayout.LineLeft(frame.TextArea, textWidth, align);
             if (new UiRect(x, y, textWidth, font.LineHeight * scale).Intersect(frame.TextClip).Width > 0)
             {
-                if (c.Properties.GetValueOrDefault("TextShadow") == "true") font.TextScaled(line, x + 1, y + 1, new(0, 0, 0, textColour.W), scale);
+                if (c.Properties.GetValueOrDefault("TextShadow") == "true")
+                    font.TextScaled(line, x + 1, y + 1, new(0, 0, 0, textColour.W), scale, shadow: true);
                 if (runs.Count == 0) font.TextScaled(line, x, y, textColour, scale);
-                else DrawRuns(font, text, line, ref cursor, runs, x, y, textColour, scale);
+                else DrawRuns(font, text, line, ref cursor, runs, x, y, textColour, scale, chat ? _chatRuns : null);
             }
             else if (runs.Count > 0 && text.IndexOf(line, cursor, StringComparison.Ordinal) is >= 0 and int at) cursor = at + line.Length;
             y += font.LineHeight * scale;
@@ -1191,7 +1239,7 @@ public sealed partial class UiPainter : IDisposable
     /// text, then past it; a line not found there (shortened) starts at it.
     /// </summary>
     static void DrawRuns(DebugOverlay font, string text, string line, ref int cursor, IReadOnlyList<TextColourRun> runs, float x, float y,
-        Vector4 colour, float scale)
+        Vector4 colour, float scale, List<(UiRect Bounds, int Start)>? hits)
     {
         int at = text.IndexOf(line, cursor, StringComparison.Ordinal);
         if (at < 0) at = cursor;
@@ -1203,10 +1251,24 @@ public sealed partial class UiPainter : IDisposable
             int end = run + 1 < runs.Count ? Math.Clamp(runs[run + 1].Start - at, start + 1, line.Length) : line.Length;
             string piece = line[start..end];
             font.TextScaled(piece, x, y, run < 0 ? colour : new(runs[run].Colour, colour.W), scale);
-            x += font.MeasureText(piece, scale);
+            float width = font.MeasureText(piece, scale);
+            hits?.Add((new(x, y, width, font.LineHeight * scale), at + start));
+            x += width;
             start = end;
             while (run + 1 < runs.Count && runs[run + 1].Start <= at + start) run++;
         }
+    }
+
+    /// <summary>
+    /// Offset of the wrapped run under the pointer. The caller checks the widget's visible bounds first.
+    /// </summary>
+    internal int? ChatRunAt(string caption, Vector2 mouse)
+    {
+        if (_chatCaption != caption) return null;
+        foreach (var run in _chatRuns)
+            if (run.Bounds.Contains(mouse.X, mouse.Y)) return run.Start;
+
+        return null;
     }
 
     /// <summary>

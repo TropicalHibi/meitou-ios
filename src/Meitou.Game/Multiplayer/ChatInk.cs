@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Meitou.Data.Ui;
+using Meitou.Simulation.Progression;
 using Meitou.Simulation.Replication.Protocol;
 
 namespace Meitou.Game.Multiplayer;
@@ -46,9 +47,37 @@ static class ChatInk
     /// admin, yellow for a player carrying a Meitou-grade weapon (<see cref="MeitouHolder"/>), else <see cref="Name"/>.
     /// </summary>
     public static string NameOf(ChatEntry entry) => entry.IsServer ? ServerName
-        : entry.IsAdmin ? AdminTag
+        : entry.IsAdmin && !entry.PlainAdminName ? AdminTag
         : entry.HasMeitou ? MeitouHolder
-        : Name;
+        : BadgeInk(entry.BadgeStyle);
+
+    /// <summary>
+    /// Only approved player colors. Zero keeps the unmodified name color.
+    /// </summary>
+    internal static string BadgeInk(byte style) => ChatBadge.Id(style) switch
+    {
+        ChatBadge.Veteran => "0.44 0.87 0.95",
+        ChatBadge.Distinguished => "1 0.69 0.36",
+        _ => RentalInk(ChatBadge.Ink(style)),
+    };
+
+    /// <summary>
+    /// Colors a rental can choose.
+    /// </summary>
+    static string RentalInk(int ink) => ink switch
+    {
+        1 => "0.95 0.62 0.56",
+        2 => "0.78 0.65 0.92",
+        3 => "0.56 0.81 0.71",
+        4 => "0.92 0.65 0.79",
+        5 => "0.91 0.89 0.78",
+        _ => Name,
+    };
+
+    /// <summary>
+    /// Faction banner mark or service award. A rank name never appears in the chat line.
+    /// </summary>
+    internal static string Insignia(int badge) => Rendering.Ui.BadgeGlyphs.Prefix(badge);
 
     /// <summary>
     /// The tooltip of the name of <paramref name="entry"/>'s sender, which says why it is coloured (<see cref="NameOf"/>): an admin, a player
@@ -58,8 +87,59 @@ static class ChatInk
     {
         string? admin = entry.IsAdmin && !entry.IsServer ? Loc.Tr("This player is an admin of this server") : null;
         string? meitou = entry.HasMeitou ? Loc.Tr("This player is carrying a Meitou weapon") : null;
+        string? who = admin is not null && meitou is not null ? admin + "\n" + meitou : admin ?? meitou;
+        int badge = ChatBadge.Id(entry.BadgeStyle);
+        if (badge is > 0 and <= ChatBadge.Distinguished && !entry.IsServer && !(entry.IsOwn && entry.Channel == ChatChannel.Whisper))
+        {
+            string title = BadgeTooltip(entry, badge);
+            who = who is null ? title : who + "\n" + title;
+        }
 
-        return admin is not null && meitou is not null ? admin + "\n" + meitou : admin ?? meitou;
+        if (TranslationTooltip(entry) is not { } translated) return who;
+
+        return who is null ? translated : who + "\n" + translated;
+    }
+
+    /// <summary>
+    /// Explain the badge and its color without crediting it for a higher-priority admin or Meitou highlight.
+    /// </summary>
+    static string BadgeTooltip(ChatEntry entry, int badge)
+    {
+        string title = ProjectMenu.Name(badge);
+        bool award = ChatBadge.IsAward(badge);
+        string reason = award ? Loc.Tr("Awarded by a server admin.") : Loc.Tr("Rented faction title.");
+        if (entry.IsAdmin && !entry.PlainAdminName || entry.HasMeitou || NameOf(entry) == Name) return title + "\n" + reason;
+
+        string color = award ? Loc.Tr("This title sets the name color.") : Loc.Tr("The player chose this name color.");
+        return title + "\n" + reason + "\n" + color;
+    }
+
+    /// <summary>
+    /// The sender's name as a line starts with it: "name: ", "name (translated): " for a translated line, or "To/From name: " for whispers.
+    /// </summary>
+    public static string NameLabel(ChatEntry entry)
+    {
+        string sender = Insignia(entry.BadgeStyle) + entry.Sender;
+        if (entry.Channel == ChatChannel.Whisper)
+        {
+            if (entry.IsOwn) return Loc.Tr("To {1}: ", entry.Recipient);
+
+            return entry.Original is null ? Loc.Tr("From {1}: ", sender) : Loc.Tr("From {1} (translated): ", sender);
+        }
+
+        return entry.Original is null ? sender + ": " : Loc.Tr("{1} (translated): ", sender);
+    }
+
+    /// <summary>
+    /// For a line the server translated (<see cref="ChatEntry.Original"/>), who translated it and the line as its sender wrote it; null otherwise.
+    /// </summary>
+    public static string? TranslationTooltip(ChatEntry entry)
+    {
+        if (entry.Original is not { } original) return null;
+
+        string by = entry.TranslatedBy == Meitou.Translation.TranslatorKind.Google ? Loc.Tr("Translated by Google Translate. Original: {1}", original)
+            : Loc.Tr("Machine translated. Original: {1}", original);
+        return by;
     }
 
     /// <summary>
@@ -113,6 +193,11 @@ static class ChatInk
     const string CoalitionTag = "0.831 0.651 0.353";
 
     /// <summary>
+    /// The Whisper channel's tag and soft-tinted body colour (magenta-lavender, distinct from all public channels).
+    /// </summary>
+    const string WhisperTag = "0.92 0.56 0.88", WhisperText = "0.94 0.78 0.92";
+
+    /// <summary>
     /// Rotating accent colours for custom chat channels, picked deterministically from the channel id.
     /// </summary>
     static readonly string[] CustomTags =
@@ -148,6 +233,7 @@ static class ChatInk
         ChatChannel.Faction => FactionTag,
         ChatChannel.Coalition => CoalitionTag,
         ChatChannel.Custom => CustomTags[0],
+        ChatChannel.Whisper => WhisperTag,
         _ => PlayerInterface.MainColour,
     };
 
@@ -162,6 +248,11 @@ static class ChatInk
     /// The text of a message.
     /// </summary>
     public static string Text => PlayerInterface.MainColour;
+
+    /// <summary>
+    /// The body text colour of <paramref name="entry"/>: soft lavender-pink for whispers, else <see cref="Text"/>.
+    /// </summary>
+    public static string TextOf(ChatEntry entry) => entry.Channel == ChatChannel.Whisper ? WhisperText : Text;
 
     /// <summary>
     /// The time after a line's channel letter (<see cref="Letter"/>): its arrival as "[hh:mm:ss] " on the 24-hour clock; empty for the guide's lines

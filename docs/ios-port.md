@@ -81,8 +81,11 @@ Once the Kenshi files are ready and the checks are over, the panel offers these 
 - `Documents/launch-options.txt` adds [launch options](launch-options.md) after the app's own (`Start/GameArguments`), so they win. A word
   `MEITOU_...=value` is an environment variable, single quotes keep double ones inside (`--exec 'gfx "Grass density x" 1'`), and a line that starts
   with # is left out. It is read when the app starts.
-- A first start writes the settings file with the Potato preset, the frame limit 60, the larger interface and without Discord or tutorial hints
-  (`Start/FirstSettings`); without a file the game takes High. Restore defaults brings these back too (`GamePlatform.FirstSettings`), besides what it resets on a PC.
+- A first start writes the settings file with the Potato preset, the frame limit 60, the larger interface and without Discord, tutorial hints
+  or Instant replay (`Start/FirstSettings`); without a file the game takes High. Restore defaults brings these back too
+  (`GamePlatform.FirstSettings`), besides what it resets on a PC; it leaves Instant replay as it is, on a PC too.
+- Instant replay, on by default on a PC, records every tick into up to 256 MB ([replay](replay.md#capture)). `ReplaySettings` also turns it off once in
+  settings from before v0.54.0, which don't have it.
   The harness's check "Restore defaults" compares the two over stand-ins for the graphics settings, also after a restart; the step `defaults` does so
   with the real ones.
 - `--fps-limit <n>` in that file is the [frame limit](#the-platforms-parts) at the start, 0 for none; the game saves it like one chosen

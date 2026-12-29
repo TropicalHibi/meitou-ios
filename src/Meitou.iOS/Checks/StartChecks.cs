@@ -31,6 +31,7 @@ internal static class StartChecks
             FrameLimitFitsTheScreen(folder);
             FramesFollowTheTicks();
             FirstSettingsAreRead(folder);
+            InstantReplayStartsOff(folder);
             FeedbackPageIsFilledIn(log);
         }
         finally
@@ -191,10 +192,28 @@ internal static class StartChecks
 
         UserConfig settings = UserConfig.Load(file);
         EngineChecks.Require(QualityTiers.SavedPresetIndex(settings) == QualityTiers.PotatoPreset, "The preset is " + settings.GraphicsPreset + ".");
-        EngineChecks.Require(settings is { MeitouMainMenu: true, DiscordPresence: false, Tutorials: false, FpsLimit: 60, InterfaceScale: 1.5f },
-            "The menu, Discord, the tutorial hints, the frame limit or the interface's scale is set otherwise.");
+        EngineChecks.Require(settings is { MeitouMainMenu: true, DiscordPresence: false, Tutorials: false, InstantReplay: false, FpsLimit: 60, InterfaceScale: 1.5f },
+            "The menu, Discord, the tutorial hints, Instant replay, the frame limit or the interface's scale is set otherwise.");
 
         File.WriteAllText(file, "{}");
         EngineChecks.Require(!FirstSettings.WriteIfMissing(file) && File.ReadAllText(file) == "{}", "The player's settings were replaced.");
+    }
+
+    /// <summary>
+    /// Instant replay is turned off in settings from before Meitou had it, once: what the player chooses afterwards stays, and so does the rest.
+    /// </summary>
+    private static void InstantReplayStartsOff(string folder)
+    {
+        string file = Path.Combine(folder, "older", UserConfig.FileName);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, """{"fpsLimit": 40}""");
+        EngineChecks.Require(ReplaySettings.TurnOffOnce(file), "Instant replay was not turned off in older settings.");
+
+        UserConfig settings = UserConfig.Load(file);
+        EngineChecks.Require(settings is { InstantReplay: false, FpsLimit: 40 }, "Instant replay is on, or the frame limit was lost.");
+
+        settings.InstantReplay = true;
+        settings.Save();
+        EngineChecks.Require(!ReplaySettings.TurnOffOnce(file) && UserConfig.Load(file).InstantReplay, "The player's Instant replay was turned off.");
     }
 }

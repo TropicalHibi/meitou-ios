@@ -217,6 +217,26 @@ public enum DoorMotion : byte
 }
 
 /// <summary>
+/// What becomes of a door opened for somebody who only passes it, a visitor leaving a frozen base or an inn tenant, once they are through
+/// (<see cref="CloseBehindDoors"/>). Engine choice, not in the original.
+/// </summary>
+public enum ShutBehind : byte
+{
+    /// <summary>
+    /// Nothing: the door stays as it is left.
+    /// </summary>
+    None = 0,
+    /// <summary>
+    /// It shuts again.
+    /// </summary>
+    Shut = 1,
+    /// <summary>
+    /// It shuts and locks again: it was locked before.
+    /// </summary>
+    Lock = 2
+}
+
+/// <summary>
 /// The lock object of docs/game/locks.md "Lock object": one structure for doors, lockable buildings, cages and shackles. The pick timer lives on the
 /// lock, as in the original; <see cref="Rolls"/> counts the rolls made on it, the counter of its stateless random stream.
 /// </summary>
@@ -350,6 +370,12 @@ public sealed class Fixture
     /// The town site it was registered with, and the owner faction (a position in the data's factions; -1 none).
     /// </summary>
     public int Site { get; init; } = -1;
+
+    /// <summary>
+    /// The registration order of this fixture's building, stable when earlier buildings leave the registry.
+    /// </summary>
+    internal long BuildingOrder { get; set; }
+
     /// <summary>
     /// The owner faction (a position in the data's factions; -1 none; see <see cref="Site"/>).
     /// </summary>
@@ -363,6 +389,10 @@ public sealed class Fixture
     /// camp piece as the nest that made it (the building factory's town argument, <c>FUN_140930120</c> -> <c>FUN_14057cc70</c>).
     /// </summary>
     public int Wild { get; set; } = -1;
+    /// <summary>
+    /// A camp's piece that stands on its residents' building (<see cref="NestPiece.OnHome"/>), so inside another building.
+    /// </summary>
+    internal bool OnHome { get; set; }
     /// <summary>
     /// Backing fields for <see cref="Position"/>, <see cref="Yaw"/> and <see cref="Rotation"/> so a moved player building updates its fixtures in
     /// place (<see cref="MoveTo"/>).
@@ -454,6 +484,11 @@ public sealed class Fixture
     /// Doors: <c>wants lock</c>.
     /// </summary>
     public bool WantsLock { get; set; }
+    /// <summary>
+    /// Doors: whether the door shuts, and locks, behind whoever it was opened for, until it is shut. Kept apart from <see cref="WantsLock"/>, the
+    /// owner's own setting. Saved as <c>meitou shut behind&lt;i&gt;</c>.
+    /// </summary>
+    public ShutBehind ShutBehind { get; set; }
     /// <summary>
     /// Doors: the door's own construction progress (Building +0x164, as a fraction of <see cref="DoorTarget"/>, 1 when whole; docs/game/locks.md
     /// "Bash door"): blows take it down, at 0 or below the door breaks (the breaking blow's excess stays). Saved as <c>construction progress&lt;i&gt;</c>
@@ -680,6 +715,7 @@ public sealed class Fixture
             h.Add(OpenAmount);
             h.Add(DoorBroken);
             h.Add(WantsLock);
+            if (ShutBehind != ShutBehind.None) h.Add((int)ShutBehind);
             if (DoorProgress != 1) h.Add(DoorProgress);
         }
 

@@ -179,6 +179,10 @@ internal sealed class HudBanners
             canvas.DrawCenteredText(label, r, fontPx, canvas.Tokens.BrassLight, 1.0f * s, uppercase: true);
             cursorY += h + 8f * s;
         }
+        else if (HasDormantCharacter(player))
+        {
+            cursorY = DrawDormantNavmesh(canvas, player, centerX, cursorY, viewportW, s, pausedBounds);
+        }
 
         if (player.ChristmasNotice is { } noticeCard && noticeCard.Visible(player))
             cursorY = DrawChristmas(canvas, noticeCard, centerX, cursorY, viewportW, s, pausedBounds);
@@ -227,6 +231,70 @@ internal sealed class HudBanners
             DrawNotice(canvas, notice, Math.Clamp(player.MessageRoller.NoticeAlpha, 0f, 1f), centerX, cursorY, viewportW, s, pausedBounds);
 
         canvas.Scale = prevScale;
+    }
+
+    /// <summary>
+    /// Whether the viewer's active character is dormant in an unloaded zone (waiting for its navmesh): any selected character of the viewer, or
+    /// all of the viewer's characters when none is selected.
+    /// </summary>
+    internal static bool HasDormantCharacter(PlayerInterface player)
+    {
+        bool anySelected = false, anyOwn = false, allOwnDormant = true;
+        foreach (var c in player.Session.CurrentSnapshot.Characters)
+        {
+            if (!player.IsViewers(c)) continue;
+
+            anyOwn = true;
+            if (!c.Dormant) allOwnDormant = false;
+            if (!c.Selected) continue;
+
+            anySelected = true;
+            if (c.Dormant) return true;
+        }
+
+        return !anySelected && anyOwn && allOwnDormant;
+    }
+
+    /// <summary>
+    /// The detail line explaining why a character is dormant while waiting for its zone's navmesh.
+    /// </summary>
+    internal static string DormantDetail(Host.ClientSession session) => session.HasWorld
+        ? Loc.Tr("Your character is dormant while the navmesh is being built. Please wait.")
+        : Loc.Tr("Your character is dormant while the server rebuilds the navmesh. Please wait.");
+
+    /// <summary>
+    /// Draws the click-through plate explaining that the player's character is dormant while the navmesh rebuilds.
+    /// </summary>
+    static float DrawDormantNavmesh(KitCanvas canvas, PlayerInterface player, float centerX, float cursorY, float viewportW, float s, UiRect avoid)
+    {
+        string title = Loc.Tr("Character dormant");
+        string detail = DormantDetail(player.Session);
+        float padX = 18f * s, padY = 9f * s, lineGap = 3f * s;
+        float titlePx = 11.5f * s, detailPx = 12f * s;
+        float maxW = MathF.Min(viewportW * 0.72f, 540f * s);
+        var lines = canvas.Renderer.WrapText(detail, MathF.Max(120f * s, maxW - padX * 2f), detailPx);
+        float titleW = canvas.Renderer.MeasureText(title, titlePx, 0.9f * s, uppercase: true);
+        float detailW = lines.Count > 0 ? lines.Max(line => canvas.Renderer.MeasureText(line, detailPx)) : 0f;
+        float w = MathF.Min(maxW, MathF.Max(titleW, detailW) + padX * 2f);
+        float titleH = canvas.Renderer.LineHeight(titlePx);
+        float detailH = canvas.Renderer.LineHeight(detailPx);
+        float h = padY * 2f + titleH + (lines.Count > 0 ? lineGap + lines.Count * detailH : 0f);
+
+        cursorY = ClearOf(cursorY, w, h, centerX, avoid, 8f * s);
+        var r = new UiRect(centerX - w * 0.5f, cursorY, w, h);
+        canvas.Plate(r, 4f, tileOffset: new Vector2(-18f, 10f));
+
+        float rimAlpha = 0.28f + 0.14f * canvas.Motion.Pulse(0.45f);
+        var innerRimR = new UiRect(r.X + 2.5f * s, r.Y + 2.5f * s, r.Width - 5f * s, r.Height - 5f * s);
+        canvas.Renderer.Rect(innerRimR, Vector4.Zero, 3f * s, canvas.Tokens.BrassLight with { W = rimAlpha }, 1f);
+
+        float y = r.Y + padY;
+        canvas.DrawCenteredText(title, new UiRect(r.X, y, r.Width, titleH), titlePx, canvas.Tokens.BrassLight, 0.9f * s, uppercase: true);
+        y += titleH + lineGap;
+        for (int i = 0; i < lines.Count; i++)
+            canvas.DrawCenteredText(lines[i], new UiRect(r.X, y + i * detailH, r.Width, detailH), detailPx, canvas.Tokens.PaperLight);
+
+        return cursorY + h + 8f * s;
     }
 
     /// <summary>
@@ -836,7 +904,7 @@ internal sealed class HudBanners
 
         if (press == OfferPress.Close) _dismissedInvites.Add((invite.From, invite.Expires));
         else if (press == OfferPress.Decline) player.Say(new ClanDeclineCommand(invite.From) { Tick = player.Session.CommandTick });
-        else if (press == OfferPress.Accept) player.FactionWindow.Clans.AcceptInvite(snap, invite, player.Session.CommandTick);
+        else if (press == OfferPress.Accept) player.FactionWindow.Clans.AcceptInvite(snap, invite);
 
         return nextY;
     }
@@ -925,7 +993,7 @@ internal sealed class HudBanners
     {
         var snap = player.Session.CurrentSnapshot;
         if (_dismissedCarryOffers.Count > 0) _dismissedCarryOffers.RemoveWhere(k => k.Expires <= snap.Tick);
-        if (_announcedCarryOffers.Count > 0) _announcedCarryOffers.RemoveWhere(k => k.Expires <= snap.Tick);
+        CarryOfferBanner.PruneAnnounced(snap, _announcedCarryOffers);
 
         int shown = 0;
         foreach (var offer in player.CarryOffers.Visible(snap))
@@ -950,7 +1018,7 @@ internal sealed class HudBanners
     {
         var (title, detail) = player.CarryOffers.Describe(snap, offer);
         var (action, canDecline) = CarryOfferBanner.Actions(snap, offer);
-        var banner = new OfferBanner(title, detail, action, canDecline, player.CarryOffers.Remaining(snap, offer));
+        var banner = new OfferBanner(title, detail, action, canDecline, player.CarryOffers.Remaining(snap, offer), Closeable: !offer.IsActiveSpar());
         var (press, nextY) = DrawOfferBanner(canvas, banner, CarryOfferScope, index, centerX, cursorY, viewportW, s, avoid);
 
         if (press == OfferPress.Close) _dismissedCarryOffers.Add((offer.Carrier, offer.Target, offer.Expires, offer.Sparring));

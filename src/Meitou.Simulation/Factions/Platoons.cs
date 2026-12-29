@@ -167,8 +167,8 @@ public sealed class Platoon
     /// </summary>
     public bool MovedOut { get; set; }
     /// <summary>
-    /// A save's wild platoon (a nest's or a homeless one, <see cref="Origin"/> -1): it never travels and counts against its wild site, not a town's
-    /// pool.
+    /// A save's wild platoon (a nest's or a homeless one, <see cref="Origin"/> -1): it travels only for a code mod and counts against its
+    /// wild site, not a town's pool; one a code mod drafted (<see cref="ModDrafted"/>) counts against neither.
     /// </summary>
     public bool Wild => Saved?.Wild is not null;
     /// <summary>
@@ -198,6 +198,20 @@ public sealed class Platoon
     /// the campaign off screen toward <see cref="CampaignGoal"/>, out of the roaming pools; loaded, its members act out its phase package's goals.
     /// </summary>
     public CampaignInstance? Campaign { get; set; }
+    /// <summary>
+    /// The human faction whose world states its squad was planned with, when it was made for a campaign against that faction; -1 for any other
+    /// platoon, one a campaign drafted too, whose squad is made by the shared states. Saved with the campaign's platoons
+    /// (<see cref="Saving.WarSave"/>).
+    /// </summary>
+    public int PlannedAgainst { get; set; } = -1;
+    /// <summary>
+    /// Created to fill a server raid's ranks, eligible for retirement after release.
+    /// </summary>
+    internal bool RaidReinforcement { get; set; }
+    /// <summary>
+    /// Game hour the squad left its campaign. Negative until first release.
+    /// </summary>
+    internal double RaidReleaseHour { get; set; } = -1;
     /// <summary>
     /// The platoon's intact flag (+0x100, <c>FUN_1407ac7b0</c>): the squad-intact rule, refreshed while loaded and kept as it was at unload; saved as
     /// <c>intact</c> (<b>Verified</b>, <c>FUN_1407ed0f0</c>). Hashed while false.
@@ -344,9 +358,15 @@ public sealed class Platoon
     internal bool ToldLoaded { get; set; }
     /// <summary>
     /// Made by a code mod (<c>PopulationSystem.SpawnPlatoon</c>): kept off screen whatever the keep switches say, saved also before it first loads,
-    /// and a roaming platoon again after a load (saved as <see cref="Saving.ModPlatoonSave.SpawnKey"/>).
+    /// and a roaming platoon again after a load (saved as <see cref="Saving.ModPlatoonSave.SpawnKey"/>). Set too on a homeless squad a code mod
+    /// drafted (<see cref="ModDrafted"/>), which a load brings back as a homeless one.
     /// </summary>
     public bool ModSpawned { get; set; }
+    /// <summary>
+    /// A homeless squad a code mod drafted (<c>PopulationSystem.DraftSquad</c>), told from a mod's spawn, which always has a home town, by having
+    /// none. Off screen it goes only where a mod sends it or, hired and let go, after its employer, and its characters go along through a save.
+    /// </summary>
+    internal bool ModDrafted => ModSpawned && Origin < 0;
     /// <summary>
     /// The most members a code mod's spawn may have (<c>PopulationSystem.SpawnPlatoon</c>'s <c>maxMembers</c>; 0: the template's full plan): its
     /// plan is cut to it whenever its squad is made (<see cref="Factions.SquadPlan.Capped"/>). Saved as <see cref="Saving.ModPlatoonSave.CapKey"/>
@@ -660,6 +680,13 @@ public sealed class PlatoonRegistry
             h.Add(p.UnloadAtTick);
             if (p.Held) h.Add(0x48656C64);   // only when held, so worlds without code mods hash as before
             if (p.Guest) h.Add(0x47756573);   // only for a guest, so worlds without town overrides hash as before
+
+            if (p.RaidReinforcement)
+            {
+                h.Add(0x52616964);
+                h.Add(p.RaidReleaseHour);
+            }
+
             HashMod(ref h, p);
             if (p.Job != Ai.PlatoonJob.None || p.Point is not null)
             {
@@ -701,6 +728,7 @@ public sealed class PlatoonRegistry
                 h.Add(campaign.Id);
                 h.Add(p.CampaignGoal ?? default);
             }
+            if (p.PlannedAgainst >= 0) h.Add(p.PlannedAgainst);   // only a squad made against a human faction, likewise
             if (p.Saved is { } saved)
             {
                 // Only for a save's platoons, so worlds without them hash as before.

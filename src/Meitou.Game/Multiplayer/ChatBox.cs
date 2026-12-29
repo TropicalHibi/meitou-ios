@@ -1,9 +1,15 @@
 using System.Numerics;
 using System.Text;
+using Meitou.Data.Fcs;
+using Meitou.Data.Ui;
 using Meitou.Game.Host.Input;
 using Meitou.Game.Host.Replica;
+using Meitou.Simulation;
+using Meitou.Simulation.Combat;
+using Meitou.Simulation.Items;
 using Meitou.Simulation.Replication.Hub;
 using Meitou.Simulation.Replication.Protocol;
+using Meitou.Simulation.Trading;
 using EngineKey = Meitou.Game.Host.Input.Key;
 
 namespace Meitou.Game.Multiplayer;
@@ -25,6 +31,11 @@ sealed class ChatBox(PlayerInterface player)
     /// The message being typed.
     /// </summary>
     readonly StringBuilder _draft = new();
+
+    /// <summary>
+    /// Last server award flags, for notifying a player about a new title.
+    /// </summary>
+    int _awards;
 
     /// <summary>
     /// Where the caret is in the draft (a UTF-16 index, never inside a surrogate pair).
@@ -56,6 +67,21 @@ sealed class ChatBox(PlayerInterface player)
     /// Tab completion of <c>@</c> names in the draft.
     /// </summary>
     readonly ChatCompletion _completion = new();
+
+    /// <summary>
+    /// Item links currently embedded in <see cref="_draft"/>, kept in sync as the draft is edited.
+    /// </summary>
+    readonly List<ChatItemLink> _draftLinks = [];
+
+    /// <summary>
+    /// Item links currently embedded in <see cref="Draft"/>.
+    /// </summary>
+    public IReadOnlyList<ChatItemLink> DraftLinks => _draftLinks;
+
+    /// <summary>
+    /// Whether the chat panel is currently pausing scroll because the pointer is hovering over an item link.
+    /// </summary>
+    internal bool ScrollPaused { get; set; }
 
     /// <summary>
     /// The lines.
@@ -287,6 +313,7 @@ sealed class ChatBox(PlayerInterface player)
         if (ViewTopic is { } view && !IsTopicAvailable(view)) SetViewTopic(null);
 
         Log.Poll(connection);
+        ShowAwards(player.Viewer.Projects?.Awards ?? 0);
         int arrived = Log.Received - before;
         if (arrived > 0)
         {
@@ -309,8 +336,19 @@ sealed class ChatBox(PlayerInterface player)
         int arrivedVisible = CountNewMatching(arrived, ViewTopic);
         VisibleReceived += arrivedVisible;
         if (_scrollLimit is { } limit) _scrollLimit = limit + arrivedVisible;
-        if (_scroll > 0) ScrollBy(arrivedVisible);
+        if (!ScrollPaused && _scroll > 0) ScrollBy(arrivedVisible);
         if (Typing && !CanType) Close();
+    }
+
+    /// <summary>
+    /// Tell the recipient how to equip an award. The selected badge stays their choice.
+    /// </summary>
+    void ShowAwards(int awards)
+    {
+        if (_awards == awards) return;
+
+        if ((awards & ~_awards) != 0) Log.Notice(Loc.Tr("A new title is available in /titles."));
+        _awards = awards;
     }
 
     /// <summary>
@@ -320,6 +358,7 @@ sealed class ChatBox(PlayerInterface player)
     {
         _roster = new(ChatServerFlags.GlobalJoined, []);
         _optOutsSyncedConnection = null;
+        _awards = 0;
         _joinedCustom.Clear();
         _globalWasJoined = true;
         _sawHiddenCustom = false;
@@ -335,6 +374,7 @@ sealed class ChatBox(PlayerInterface player)
     void ApplyRoster(ReplicaConnection connection, ChatChannelRoster roster)
     {
         _roster = roster;
+        Log.ServerTranslates(roster.ServerFlags);
         bool globalNow = GlobalJoined;
         if (_globalWasJoined && !globalNow)
         {
@@ -468,6 +508,7 @@ sealed class ChatBox(PlayerInterface player)
             ChatChannel.Global => GlobalJoined,
             ChatChannel.Faction => faction >= 0 && Ui.SquadPanel.HumanMembersOf(snapshot, faction) > 1,
             ChatChannel.Coalition => faction >= 0 && Ui.DiplomacySection.CoalitionOf(snapshot, faction) is not null,
+            ChatChannel.Whisper => false,
             _ => true,
         };
     }
@@ -653,7 +694,11 @@ sealed class ChatBox(PlayerInterface player)
         _high = char.IsHighSurrogate(value) ? value : null;
         if (char.IsHighSurrogate(value) || char.IsControl(value)) return;
 
-        if (!char.IsLowSurrogate(value)) Insert(value.ToString());
+        if (!char.IsLowSurrogate(value))
+        {
+            Insert(value.ToString());
+            if (value == ' ') TrySwitchChannelFromDraft();
+        }
         else if (high is { } first) Insert(string.Concat(first, value));
     }
 
@@ -678,6 +723,7 @@ sealed class ChatBox(PlayerInterface player)
     {
         (Typing, _scroll, _scrollLimit, _caret) = (false, 0, null, 0);
         _draft.Clear();
+        _draftLinks.Clear();
         _completion.Reset();
     }
 
@@ -695,10 +741,10 @@ sealed class ChatBox(PlayerInterface player)
                 Submit();
                 break;
             case EngineKey.Tab:
-                if (!_completion.Complete(_draft, ref _caret, shift, Connection)) Cycle(shift);
+                if (!CompleteDraft(shift)) Cycle(shift);
                 break;
             case EngineKey.Down or EngineKey.Up:
-                _completion.Complete(_draft, ref _caret, key == EngineKey.Up, Connection);
+                CompleteDraft(key == EngineKey.Up);
                 break;
             case EngineKey.PageUp:
                 ScrollBy(ChatLog.ShownLines - 1);
@@ -716,6 +762,35 @@ sealed class ChatBox(PlayerInterface player)
     }
 
     /// <summary>
+    /// Runs <see cref="ChatCompletion.Complete"/> on <see cref="_draft"/> and shifts any following <see cref="_draftLinks"/> by the length delta.
+    /// </summary>
+    bool CompleteDraft(bool backwards)
+    {
+        int beforeLen = _draft.Length, beforeCaret = _caret;
+        if (!_completion.Complete(_draft, ref _caret, backwards, Connection)) return false;
+
+        int delta = _draft.Length - beforeLen;
+        if (delta != 0) ShiftDraftLinksOnInsert(beforeCaret, delta);
+        return true;
+    }
+
+    /// <summary>
+    /// Opens the typing line prefilled to whisper <paramref name="sender"/> (<c>/w &lt;sender&gt; </c>).
+    /// </summary>
+    public void WhisperReply(string sender)
+    {
+        if (string.IsNullOrWhiteSpace(sender)) return;
+
+        OpenPrefilled(FormatWhisperPrefill(sender));
+    }
+
+    /// <summary>
+    /// Formats a <c>/w &lt;recipient&gt; </c> draft prefix, quoting names that contain spaces.
+    /// </summary>
+    static string FormatWhisperPrefill(string recipient) =>
+        recipient.Contains(' ') ? $"/w \"{recipient}\" " : $"/w {recipient} ";
+
+    /// <summary>
     /// Opens the typing line prefilled with <paramref name="prefill"/> (used when joining a password-protected channel from the popup).
     /// </summary>
     public void OpenPrefilled(string prefill)
@@ -725,8 +800,111 @@ sealed class ChatBox(PlayerInterface player)
         ChannelsPopupOpen = false;
         (Typing, _scroll, _scrollLimit, _swallowChar, _high) = (true, 0, null, false, null);
         _draft.Clear();
+        _draftLinks.Clear();
         _caret = 0;
         Insert(prefill);
+    }
+
+    /// <summary>
+    /// The visible chat panel's screen-space bounds from the last frame, or empty when chat is hidden.
+    /// </summary>
+    internal UiRect VisiblePanelBounds()
+    {
+        if (!Shown) return default;
+
+        return player.NativeMeitouHud && player.HudComposer is { } hud
+            ? hud.ChatDropBounds
+            : player.ChatPanel.LastBounds;
+    }
+
+    /// <summary>
+    /// Takes any drop on the visible chat panel so the item goes back even when chat cannot accept a link. Opens the draft if needed and inserts
+    /// the link at the caret.
+    /// </summary>
+    internal bool TryDropHeldAt(Vector2 p, HeldItemView held)
+    {
+        if (!VisiblePanelBounds().Contains(p.X, p.Y)) return false;
+        if (!CanType || _draftLinks.Count >= HubProtocol.MaxChatItemLinks) return true;
+
+        if (!Typing)
+        {
+            // UiEditing includes chat itself, so only check for another editor when opening the draft.
+            if (player.UiEditing) return true;
+
+            ChannelsPopupOpen = false;
+            (Typing, _scroll, _scrollLimit, _swallowChar, _high) = (true, 0, null, false, null);
+        }
+
+        var item = held.Tooltip ?? FallbackItemView(held);
+        string label = FormatItemLink(item);
+        InsertItemLink(item, label);
+        return true;
+    }
+
+    /// <summary>
+    /// Builds a minimal <see cref="InventoryItemView"/> from <paramref name="held"/> when <see cref="HeldItemView.Tooltip"/> is unavailable.
+    /// </summary>
+    static InventoryItemView FallbackItemView(HeldItemView held) =>
+        new(-1, held.Record, held.Name, "", 0, 0, held.Width, held.Height, held.Quantity, 0f, 1f)
+        {
+            Material = held.Material,
+            Rotated = held.Rotated,
+            BagItems = held.BagItems,
+            Tags = held.Tags,
+        };
+
+    /// <summary>
+    /// Formats <paramref name="item"/> as a bracketed chat link with its quality in front of its name (e.g. <c>[Masterwork Samurai Armour]</c> or
+    /// <c>[Edge Type 2 Falling Sun]</c>, or <c>[Foodcube]</c> for ungraded items).
+    /// </summary>
+    string FormatItemLink(InventoryItemView item)
+    {
+        var record = player.TooltipRuntime.ItemRecordOf?.Invoke(item.Record);
+        var type = record?.Type;
+        var research = item.Company.Length > 0
+            && player.TooltipRuntime.ItemRecordOf?.Invoke(item.Company) is { Type: FcsRecordType.Research } r
+            ? r
+            : null;
+        string name = research?.ShownName() ?? player.ShownItemName(item.Record, item.Name, item.Tags);
+        if (string.IsNullOrWhiteSpace(name)) name = item.Name;
+
+        string? quality = null;
+        if (research is null)
+        {
+            if (type == FcsRecordType.Weapon)
+            {
+                quality = item.Material.Length > 0 && player.RecordName?.Invoke(item.Material) is { Length: > 0 } model
+                    ? model
+                    : ShopQuality.WeaponGradeName(ShopQuality.WeaponGrade(item.Level));
+            }
+            else if (type is FcsRecordType.Armour or FcsRecordType.Crossbow or FcsRecordType.LimbReplacement)
+            {
+                quality = Loc.Tr(ArmourTooltip.GradeNames[ArmourTooltip.GradeOf(item.Level)]);
+            }
+        }
+
+        string clean = HubProtocol.Flatten(quality is { Length: > 0 } ? quality + " " + name : name);
+        return "[" + clean + "]";
+    }
+
+    /// <summary>
+    /// Inserts <paramref name="label"/> into <see cref="_draft"/> at <see cref="_caret"/> (with separating spaces when needed) and records the
+    /// matching <see cref="ChatItemLink"/> in <see cref="_draftLinks"/>.
+    /// </summary>
+    void InsertItemLink(InventoryItemView item, string label)
+    {
+        bool needBefore = _caret > 0 && !char.IsWhiteSpace(_draft[_caret - 1]);
+        bool needAfter = _caret >= _draft.Length || !char.IsWhiteSpace(_draft[_caret]);
+        int needed = label.Length + (needBefore ? 1 : 0);
+        if (_draft.Length + needed > HubProtocol.MaxChatChars) return;
+
+        if (needBefore) Insert(" ");
+        int start = _caret;
+        Insert(label);
+        if (needAfter && _draft.Length < HubProtocol.MaxChatChars) Insert(" ");
+
+        _draftLinks.Add(ChatItemLink.FromItem(item, start, label.Length));
+        _draftLinks.Sort(static (a, b) => a.Start.CompareTo(b.Start));
     }
 
     /// <summary>
@@ -800,6 +978,14 @@ sealed class ChatBox(PlayerInterface player)
     }
 
     /// <summary>
+    /// Keeps a scrolled-back position steady when unpausing after <paramref name="skipped"/> new entries arrived during item-link hover.
+    /// </summary>
+    internal void AdjustScrollOnResume(int skipped)
+    {
+        if (skipped > 0 && Typing && _scroll > 0) ScrollBy(skipped);
+    }
+
+    /// <summary>
     /// Scrolls the scrollback by <paramref name="lines"/> (back for more than 0), within the lines kept and the drawing panel's limit.
     /// </summary>
     void ScrollBy(int lines)
@@ -816,18 +1002,234 @@ sealed class ChatBox(PlayerInterface player)
     /// </summary>
     void Submit()
     {
-        string text = Draft.Trim();
+        string raw = Draft;
+        var links = _draftLinks.Count > 0 ? new List<ChatItemLink>(_draftLinks) : null;
         Close();
-        if (text.Length == 0 || Command(text)) return;
+
+        int lead = 0;
+        while (lead < raw.Length && char.IsWhiteSpace(raw[lead])) lead++;
+        string text = raw.Trim();
+        if (text.Length == 0) return;
+
+        if (TryHandleShortcutOrWhisper(text, lead, links, Connection)) return;
+        if (Command(text)) return;
         if (!IsTopicAvailable(Topic)) Topic = DefaultSendTopic();
 
-        string filled = ChatLocation.Fill(text, player.Session.Camera.Current.Target);
+        ShiftLinks(links, lead, text.Length);
+        string filled = ChatLocation.Fill(text, player.Session.Camera.Current.Target, links);
         if (Connection is not { } conn) return;
 
         if (HubChat.IsQuickCommand(text, out var asked)) Log.AskedQuick(asked);
-        if (Topic.IsCustom) conn.SendCustomChat(Topic.CustomId, filled);
-        else conn.SendChat(Topic.Channel, filled);
+        if (Topic.IsCustom) conn.SendCustomChat(Topic.CustomId, filled, links);
+        else conn.SendChat(Topic.Channel, filled, links);
     }
+
+    /// <summary>
+    /// Switches the active sending channel immediately when the player finishes typing a channel shortcut (e.g. <c>/l </c>) or expands
+    /// <c>/r </c> into <c>/w &lt;lastSender&gt; </c>.
+    /// </summary>
+    void TrySwitchChannelFromDraft()
+    {
+        if (_caret != _draft.Length || _draftLinks.Count > 0 || _draft.Length < 3 || _draft[0] != '/') return;
+
+        string word = _draft.ToString(0, _draft.Length - 1);
+        if (TryParseChannelShortcut(word, out var channel))
+        {
+            _draft.Clear();
+            _caret = 0;
+            if (IsChannelAvailable(channel)) Topic = new ChatTopic(channel);
+            else Log.Notice(ChannelUnavailableText(channel));
+            return;
+        }
+
+        if ((word.Equals("/r", StringComparison.OrdinalIgnoreCase) || word.Equals("/reply", StringComparison.OrdinalIgnoreCase))
+            && Log.LastWhisperFrom is { Length: > 0 } last)
+        {
+            _draft.Clear();
+            _draft.Append(FormatWhisperPrefill(last));
+            _caret = _draft.Length;
+        }
+    }
+
+    /// <summary>
+    /// Handles channel switch shortcuts (<c>/a</c>, <c>/g</c>, <c>/l</c>, <c>/f</c>, <c>/c</c>) and private whisper commands
+    /// (<c>/w</c>, <c>/whisper</c>, <c>/tell</c>, <c>/r</c>, <c>/reply</c>) on submit; returns true when consumed.
+    /// </summary>
+    bool TryHandleShortcutOrWhisper(string text, int lead, List<ChatItemLink>? links, ReplicaConnection? conn)
+    {
+        if (!text.StartsWith('/')) return false;
+
+        int cmdEnd = 0;
+        while (cmdEnd < text.Length && !char.IsWhiteSpace(text[cmdEnd])) cmdEnd++;
+        string cmd = text[..cmdEnd];
+        int restStart = cmdEnd;
+        while (restStart < text.Length && char.IsWhiteSpace(text[restStart])) restStart++;
+
+        if (TryParseChannelShortcut(cmd, out var channel))
+        {
+            if (!IsChannelAvailable(channel))
+            {
+                Log.Notice(ChannelUnavailableText(channel));
+                return true;
+            }
+
+            Topic = new ChatTopic(channel);
+            if (restStart >= text.Length) return true;
+
+            string body = text[restStart..];
+            ShiftLinks(links, lead + restStart, body.Length);
+            string filled = ChatLocation.Fill(body, player.Session.Camera.Current.Target, links);
+            conn?.SendChat(channel, filled, links);
+            return true;
+        }
+
+        if (cmd.Equals("/w", StringComparison.OrdinalIgnoreCase)
+            || cmd.Equals("/whisper", StringComparison.OrdinalIgnoreCase)
+            || cmd.Equals("/tell", StringComparison.OrdinalIgnoreCase))
+        {
+            if (restStart >= text.Length || !TryParseWhisperTarget(text, restStart, out string recipient, out int bodyStart)
+                || bodyStart >= text.Length)
+            {
+                Log.Notice(Loc.Tr("Usage: /w player message"));
+                return true;
+            }
+
+            SendWhisper(recipient, text[bodyStart..], lead + bodyStart, links, conn);
+            return true;
+        }
+
+        if (cmd.Equals("/r", StringComparison.OrdinalIgnoreCase) || cmd.Equals("/reply", StringComparison.OrdinalIgnoreCase))
+        {
+            if (Log.LastWhisperFrom is not { Length: > 0 } last)
+            {
+                Log.Notice(Loc.Tr("No one has whispered you yet."));
+                return true;
+            }
+
+            if (restStart >= text.Length)
+            {
+                Log.Notice(Loc.Tr("Usage: /r message"));
+                return true;
+            }
+
+            SendWhisper(last, text[restStart..], lead + restStart, links, conn);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Parses the target player name starting at <paramref name="argStart"/> in <paramref name="text"/>, supporting quoted names, multi-word
+    /// online player names, and single-word tokens; sets <paramref name="bodyStart"/> to the message start.
+    /// </summary>
+    bool TryParseWhisperTarget(string text, int argStart, out string recipient, out int bodyStart)
+    {
+        recipient = "";
+        bodyStart = text.Length;
+        if (text[argStart] == '"')
+        {
+            int close = text.IndexOf('"', argStart + 1);
+            if (close <= argStart + 1) return false;
+
+            recipient = text[(argStart + 1)..close].Trim();
+            int after = close + 1;
+            while (after < text.Length && char.IsWhiteSpace(text[after])) after++;
+            bodyStart = after;
+            return recipient.Length > 0;
+        }
+
+        string? matched = LongestOnlineMatch(text, argStart);
+        if (matched is not null)
+        {
+            recipient = matched;
+            int after = argStart + matched.Length;
+            while (after < text.Length && char.IsWhiteSpace(text[after])) after++;
+            bodyStart = after;
+            return true;
+        }
+
+        int space = argStart;
+        while (space < text.Length && !char.IsWhiteSpace(text[space])) space++;
+        recipient = text[argStart..space];
+        int next = space;
+        while (next < text.Length && char.IsWhiteSpace(text[next])) next++;
+        bodyStart = next;
+        return recipient.Length > 0;
+    }
+
+    /// <summary>
+    /// Returns the longest online player seat name matching <paramref name="text"/> at <paramref name="argStart"/> followed by whitespace, or null.
+    /// </summary>
+    string? LongestOnlineMatch(string text, int argStart)
+    {
+        string? best = null;
+        foreach (var seat in ChatPings.HeldSeats(Connection))
+        {
+            string name = seat.Name;
+            if (name.Length <= (best?.Length ?? 0) || argStart + name.Length >= text.Length) continue;
+            if (!text.AsSpan(argStart, name.Length).Equals(name, StringComparison.OrdinalIgnoreCase)) continue;
+            if (char.IsWhiteSpace(text[argStart + name.Length])) best = name;
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// Shifts <paramref name="links"/>, fills <c>@location</c>, and sends a private whisper to <paramref name="recipient"/>.
+    /// </summary>
+    void SendWhisper(string recipient, string body, int bodyOffset, List<ChatItemLink>? links, ReplicaConnection? conn)
+    {
+        ShiftLinks(links, bodyOffset, body.Length);
+        string filled = ChatLocation.Fill(body, player.Session.Camera.Current.Target, links);
+        conn?.SendWhisper(recipient, filled, links);
+    }
+
+    /// <summary>
+    /// Shifts draft item link offsets by <paramref name="offset"/> and drops any link outside [0, <paramref name="length"/>].
+    /// </summary>
+    static void ShiftLinks(List<ChatItemLink>? links, int offset, int length)
+    {
+        if (links is null) return;
+
+        for (int i = 0; i < links.Count; i++) links[i] = links[i] with { Start = links[i].Start - offset };
+        links.RemoveAll(l => l.Start < 0 || l.Length <= 0 || l.Start + l.Length > length);
+    }
+
+    /// <summary>
+    /// Maps a channel switch slash command (<c>/a</c>, <c>/g</c>, <c>/l</c>, <c>/f</c>, <c>/c</c> and full names) to its channel.
+    /// </summary>
+    static bool TryParseChannelShortcut(string cmd, out ChatChannel channel)
+    {
+        switch (cmd.ToLowerInvariant())
+        {
+            case "/a" or "/all" or "/g" or "/global":
+                channel = ChatChannel.Global;
+                return true;
+            case "/l" or "/local":
+                channel = ChatChannel.Local;
+                return true;
+            case "/f" or "/faction":
+                channel = ChatChannel.Faction;
+                return true;
+            case "/c" or "/coalition":
+                channel = ChatChannel.Coalition;
+                return true;
+            default:
+                channel = default;
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// Localized notice shown when a player tries to switch to a built-in channel that is currently unavailable.
+    /// </summary>
+    static string ChannelUnavailableText(ChatChannel channel) => channel switch
+    {
+        ChatChannel.Coalition => Loc.Tr("Join a coalition to speak in Coalition chat."),
+        ChatChannel.Faction => Loc.Tr("Faction chat requires another player in your faction."),
+        _ => Loc.Tr("You are not in that channel."),
+    };
 
     /// <summary>
     /// Handles client-side chat commands and custom channel slash commands; false when the text should be sent as a chat line.
@@ -841,6 +1243,20 @@ sealed class ChatBox(PlayerInterface player)
         string rest = parts.Length > 1 ? parts[1] : "";
         switch (cmd)
         {
+            case "/granttitle" or "/revoketitle":
+                if (Connection is not { IsAdmin: true } admin) Log.Notice(Loc.Tr("Only the server's host and its admins can do this."));
+                else if (player.Viewer.Projects is not { Titles: true }) Log.Notice(Loc.Tr("Disabled"));
+                else
+                {
+                    var kind = cmd == "/granttitle" ? HostRequestKind.GrantTitle : HostRequestKind.RevokeTitle;
+                    if (!admin.SendHostRequest(kind, rest)) Log.Notice(Loc.Tr("Disabled"));
+                }
+                return true;
+            case "/hub":
+            case "/titles":
+                if (player.Viewer.Projects is { } view) new ProjectMenu(player, view).Open(cmd);
+                else Log.Notice(Loc.Tr("Disabled"));
+                return true;
             case "/players":
                 player.Players.Open();
                 return true;
@@ -854,6 +1270,9 @@ sealed class ChatBox(PlayerInterface player)
                 player.Frontend.RequestUnstuck();
                 return true;
             case "/help":
+                if (player.Viewer.Projects is { Hub: true }) Log.Guide(Loc.Tr("/hub opens the restoration board."));
+                if (player.Viewer.Projects is { Titles: true }) Log.Guide(Loc.Tr("/titles opens chat badges."));
+                if (player.Viewer.Projects is { Titles: true } && Connection?.IsAdmin == true) Log.Guide(ChatLog.TitleUsage);
                 foreach (string line in ChatHelp.Lines(Connection?.IsAdmin == true)) Log.Guide(line);
                 return true;
             case "/ignore" when rest.Length > 0:
@@ -1085,8 +1504,11 @@ sealed class ChatBox(PlayerInterface player)
     /// </summary>
     void Erase(int start, int end)
     {
+        if (end <= start) return;
+
         _draft.Remove(start, end - start);
         _caret = start;
+        ShiftDraftLinksOnErase(start, end);
     }
 
     /// <summary>
@@ -1097,8 +1519,38 @@ sealed class ChatBox(PlayerInterface player)
         int take = Fit(text, HubProtocol.MaxChatChars - _draft.Length);
         if (take <= 0) return;
 
-        _draft.Insert(_caret, text.AsSpan(0, take));
+        int pos = _caret;
+        _draft.Insert(pos, text.AsSpan(0, take));
         _caret += take;
+        ShiftDraftLinksOnInsert(pos, take);
+    }
+
+    /// <summary>
+    /// Shifts <see cref="_draftLinks"/> after inserting <paramref name="delta"/> characters at <paramref name="pos"/>, dropping any link split in
+    /// the middle.
+    /// </summary>
+    void ShiftDraftLinksOnInsert(int pos, int delta)
+    {
+        for (int i = _draftLinks.Count - 1; i >= 0; i--)
+        {
+            var link = _draftLinks[i];
+            if (pos > link.Start && pos < link.Start + link.Length) _draftLinks.RemoveAt(i);
+            else if (link.Start >= pos) _draftLinks[i] = link with { Start = link.Start + delta };
+        }
+    }
+
+    /// <summary>
+    /// Shifts <see cref="_draftLinks"/> after erasing [<paramref name="start"/>, <paramref name="end"/>), dropping any link overlapped by the erase.
+    /// </summary>
+    void ShiftDraftLinksOnErase(int start, int end)
+    {
+        int removed = end - start;
+        for (int i = _draftLinks.Count - 1; i >= 0; i--)
+        {
+            var link = _draftLinks[i];
+            if (link.Start < end && link.Start + link.Length > start) _draftLinks.RemoveAt(i);
+            else if (link.Start >= end) _draftLinks[i] = link with { Start = link.Start - removed };
+        }
     }
 
     /// <summary>

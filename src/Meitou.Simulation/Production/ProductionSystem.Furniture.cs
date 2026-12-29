@@ -167,7 +167,7 @@ public sealed partial class ProductionSystem
         float gap = Gap(n.Position, spot.At);
         if (gap <= DirectSpotReach) return true;
 
-        if (cold.PathFailed || !cold.OperateWalkSent || (n.Flags & (ushort)MoveFlags.AnyPath) != 0) return false;
+        if (cold.PathFailed || !cold.OperateWalkSent || (n.Flags & (ushort)MoveFlags.OnItsWay) != 0) return false;
 
         var goal = new Vector2(spot.At.X, spot.At.Z);
         return Vector2.DistanceSquared(n.Goal, goal) < WalkGoalMatchSq && gap < m.Data.UseRange * 2;
@@ -180,9 +180,9 @@ public sealed partial class ProductionSystem
     /// </summary>
     static bool InWorkRoom(World world, BuildSite site, Vector3 worker, Vector3 spot)
     {
-        string? spotInterior = world.Walkability.InteriorNear(spot, RoomFaceReach);
+        string? spotInterior = world.Walkability.InteriorNear(spot, SiteReach.RoomFaceReach);
         if (spotInterior is not null)
-            return string.Equals(world.Walkability.InteriorNear(worker, RoomFaceReach), spotInterior, StringComparison.Ordinal);
+            return string.Equals(world.Walkability.InteriorNear(worker, SiteReach.RoomFaceReach), spotInterior, StringComparison.Ordinal);
 
         return world.Sight.InRoomOfSite(site, world.Sight.PlaceAt(worker));
     }

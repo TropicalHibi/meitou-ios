@@ -303,10 +303,16 @@ public sealed class SaveBuilder
     #region Platoon names
 
     /// <summary>
-    /// How many platoons carry each name, for <see cref="IsPlatoonNameTaken"/>; null until first asked. Kept in step by <see cref="AddPlatoon"/> and
-    /// <see cref="RemovePlatoon"/>, the only places a capture adds or removes a platoon.
+    /// How many platoons carry each name (case-insensitively), for <see cref="IsPlatoonNameTaken"/>; null until first asked. Kept in step by
+    /// <see cref="AddPlatoon"/> and <see cref="RemovePlatoon"/>, the only places a capture adds or removes a platoon.
     /// </summary>
     Dictionary<string, int>? _platoonNames;
+
+    /// <summary>
+    /// How many platoons map to each platoon file path (case-insensitively, matching <see cref="SaveFolder"/> and slash-stripping in
+    /// <see cref="SaveFolder.PlatoonName"/>); kept in step with <see cref="_platoonNames"/> so two platoons never overwrite each other's file.
+    /// </summary>
+    Dictionary<string, int>? _platoonFiles;
 
     /// <summary>
     /// How many platoons <see cref="_platoonNames"/> was last made from or kept in step with: a platoon list changed any other way is noticed here and
@@ -315,36 +321,51 @@ public sealed class SaveBuilder
     int _platoonNamesCount;
 
     /// <summary>
-    /// Whether a platoon of the save has <paramref name="name"/>: a lookup, where a scan of every platoon for each new platoon's name made a capture
-    /// quadratic in its platoons.
+    /// Whether a platoon of the save already uses <paramref name="name"/> or its file path (<see cref="SaveFolder.PlatoonName"/>), compared
+    /// case-insensitively to match <see cref="SaveFolder"/> and case-insensitive filesystems.
     /// </summary>
     public bool IsPlatoonNameTaken(string name)
     {
         if (_platoonNames is null || _platoonNamesCount != Game.Platoons.Count) IndexPlatoonNames();
 
-        return _platoonNames!.ContainsKey(name);
+        return _platoonNames!.ContainsKey(name) || _platoonFiles!.ContainsKey(SaveFolder.PlatoonName(name));
     }
 
     /// <summary>
-    /// Makes <see cref="_platoonNames"/> from the save's platoons.
+    /// Makes <see cref="_platoonNames"/> and <see cref="_platoonFiles"/> from the save's platoons.
     /// </summary>
     void IndexPlatoonNames()
     {
-        _platoonNames = new Dictionary<string, int>(Game.Platoons.Count * 2, StringComparer.Ordinal);
-        foreach (var platoon in Game.Platoons) CountPlatoonName(platoon.Name, 1);
+        _platoonNames = new Dictionary<string, int>(Game.Platoons.Count * 2, StringComparer.OrdinalIgnoreCase);
+        _platoonFiles = new Dictionary<string, int>(Game.Platoons.Count * 2, StringComparer.OrdinalIgnoreCase);
+        foreach (var platoon in Game.Platoons) CountPlatoon(platoon, 1);
 
         _platoonNamesCount = Game.Platoons.Count;
     }
 
     /// <summary>
-    /// Adds <paramref name="by"/> to the platoons named <paramref name="name"/>; a name no platoon has leaves the index.
+    /// Adds <paramref name="by"/> to the counts for <paramref name="platoon"/>'s name and file path.
     /// </summary>
-    void CountPlatoonName(string name, int by)
+    void CountPlatoon(SavePlatoon platoon, int by)
     {
-        var names = _platoonNames!;
-        int count = names.GetValueOrDefault(name) + by;
-        if (count > 0) names[name] = count;
-        else names.Remove(name);
+        CountKey(_platoonNames!, platoon.Name, by);
+        CountKey(_platoonFiles!, PlatoonFileKey(platoon), by);
+    }
+
+    /// <summary>
+    /// The normalised platoon file path of <paramref name="platoon"/>.
+    /// </summary>
+    static string PlatoonFileKey(SavePlatoon platoon) =>
+        (platoon.FileName ?? SaveFolder.PlatoonName(platoon.Name)).Replace('\\', '/');
+
+    /// <summary>
+    /// Adds <paramref name="by"/> to <paramref name="counts"/> for <paramref name="key"/>; a key with no remaining entries is removed.
+    /// </summary>
+    static void CountKey(Dictionary<string, int> counts, string key, int by)
+    {
+        int count = counts.GetValueOrDefault(key) + by;
+        if (count > 0) counts[key] = count;
+        else counts.Remove(key);
     }
 
     /// <summary>
@@ -354,7 +375,7 @@ public sealed class SaveBuilder
     {
         if (_platoonNames is null || _platoonNamesCount != Game.Platoons.Count - by) return;
 
-        CountPlatoonName(platoon.Name, by);
+        CountPlatoon(platoon, by);
         _platoonNamesCount += by;
     }
 
@@ -476,6 +497,7 @@ public sealed class SaveBuilder
     static FcsRecord AddState(SaveFile file, FcsInstance instance, FcsRecordType type, string recordName = "0")
     {
         var r = new FcsRecord { Type = (int)type, Name = recordName };
+        // The body writer reserves the STATS and MEDICAL_STATE tables when it fills them, off the tick thread for a server.
         ReserveState(r, type);
         AssignId(file, r, "");
         file.Records.Add(r);
@@ -492,8 +514,6 @@ public sealed class SaveBuilder
         switch (type)
         {
             case FcsRecordType.GamestateCharacter: r.Reserve(ints: 40, floats: 5, bools: 8, strings: 3); break;
-            case FcsRecordType.MedicalState: r.Reserve(ints: 2, floats: 56, bools: 5, strings: 8); break;
-            case FcsRecordType.Stats: r.Reserve(floats: 42); break;
             case FcsRecordType.CharacterAppearance: r.Reserve(floats: 44, bools: 2, strings: 5); break;
         }
     }
@@ -624,11 +644,17 @@ public sealed class SaveBuilder
     /// inventory keeps its record's id and place in the file (and a container its contents' state), so an inventory that did not change is written
     /// back the same.
     /// </summary>
-    public void SetInventory(SavePlatoon platoon, SaveCharacter character, IReadOnlyList<SaveItem> items)
+    public void SetInventory(SavePlatoon platoon, SaveCharacter character, IReadOnlyList<SaveItem> items) =>
+        SetInventory(platoon, character, items, null);
+
+    /// <summary>
+    /// Replaces the inventory, optionally holding back item fields until <see cref="PendingItemFields.Finish"/> runs.
+    /// </summary>
+    public void SetInventory(SavePlatoon platoon, SaveCharacter character, IReadOnlyList<SaveItem> items, PendingItemFields? pending)
     {
         var file = platoon.File ?? throw new InvalidOperationException("The platoon has no file.");
         var inventory = character.Inventory ?? throw new InvalidOperationException("The character has no INVENTORY_STATE.");
-        SaveInventory.Replace(file, inventory, items, n => $"{n}--INGAME");
+        SaveInventory.Replace(file, inventory, items, n => $"{n}--INGAME", pending);
     }
 
     #endregion

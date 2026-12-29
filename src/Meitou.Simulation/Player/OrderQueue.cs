@@ -207,6 +207,11 @@ public sealed class OrderEntry(TaskType row, IOrderOwner owner)
     internal SquadRoute? SquadRoute { get; set; }
 
     /// <summary>
+    /// The group the character shares its route with on this move; null: none.
+    /// </summary>
+    internal Movement.GroupTravel.RouteGroup? RouteGroup { get; set; }
+
+    /// <summary>
     /// Pace shared only while running this move. Independent of the HUD's persistent speed mode.
     /// </summary>
     internal int RunGroup { get; set; } = -1;
@@ -390,6 +395,13 @@ public sealed class OrderQueue : IReadOnlyList<OrderEntry>
     /// Removes the front order.
     /// </summary>
     internal void PopFront() => _entries.RemoveAt(0);
+    /// <summary>
+    /// Removes every queued order after the front one, keeping the running front order intact.
+    /// </summary>
+    internal void ClearAfterFront()
+    {
+        if (_entries.Count > 1) _entries.RemoveRange(1, _entries.Count - 1);
+    }
     /// <summary>
     /// The first order whose start ran and that names <paramref name="site"/> (null: none): the one a task handler starting a walk to the site
     /// belongs to.
@@ -637,6 +649,12 @@ public static class PlayerOrders
         NeedsNoThreat(row) && world.SystemOf<Combat.CombatSystem>() is { } combat && CharacterFacts.ImmediateThreat(combat, world, slot);
 
     /// <summary>
+    /// Whether the war rules between human factions keep the character from its running order now (<see cref="Factions.ClanShield.Refusal"/>): they
+    /// let it start, and its walk left the PvP zone or a war ended since.
+    /// </summary>
+    internal static bool Shielded(World world, int slot, OrderEntry order) => Factions.ClanShield.Refusal(world, slot, order) is not null;
+
+    /// <summary>
     /// Whether the front order started and its task still runs: the task's provenance is an order's for it (<see cref="RunningTask.Runs"/>; a move's
     /// walk is the order's move) and its handler has more to do, or its owner's act-out is between two steps of its plan
     /// (<see cref="IOrderSteps.Between"/>).
@@ -849,8 +867,8 @@ public static class PlayerOrders
     /// <summary>
     /// The decision step's source 1 before it is asked (<c>checkOrders</c> pops the front when done, or when its desire x finder is 0; serial): a
     /// front whose task ended leaves, gone ones leave; a running front whose row needs no melee threat (<see cref="NeedsNoThreat"/>) ends when one
-    /// comes, or whose start conditions fail (<see cref="IOrderOwner.StillHolds"/>), and waits unstarted (its plan fails, so the character falls
-    /// through: S3, the turret gunner). A Loot order's threat test is its task's,
+    /// comes, or whose start conditions fail (<see cref="IOrderOwner.StillHolds"/>, <see cref="Shielded"/>), and waits unstarted (its plan fails,
+    /// so the character falls through: S3, the turret gunner). A Loot order's threat test is its task's,
     /// once at the body (<c>CarrySystem.HoldWindow</c>), not the walk's.
     /// </summary>
     internal static void Prepare(World world, int slot)
@@ -871,7 +889,7 @@ public static class PlayerOrders
                     Settle(world, slot);
                     continue;
                 }
-                bool unmet = !front.Owner.StillHolds(world, slot, front);
+                bool unmet = Shielded(world, slot, front) || !front.Owner.StillHolds(world, slot, front);
                 if (unmet || Threatened(world, slot, front.Row))
                 {
                     front.Started = false;   // waits in the queue: its end below is not the order's
@@ -927,15 +945,19 @@ public static class PlayerOrders
 
     /// <summary>
     /// Whether the front order leaves at this AI update (<see cref="PopDone"/>'s tests; serial, it records <see cref="OrderEntry.RowRuns"/>): the
-    /// decision step asks it of every character with a front on every tick it steps, as the original's order step runs on every AI update.
+    /// decision step asks it of every character with a front on every tick it steps, as the original's order step runs on every AI update. The
+    /// desire of Attack All (16) runs its finder over all the character senses, so it is asked only on the think's turn (<paramref name="turn"/>),
+    /// the engine's stand-in for one AI update (<see cref="DecisionSystem.ThinkSeconds"/>).
     /// </summary>
-    internal static bool PopsNow(World world, int slot) =>
-        world.Characters.Cold(slot)!.OrderQueue.Front is not null && Step(world, slot) is not null;
+    internal static bool PopsNow(World world, int slot, bool turn) =>
+        world.Characters.Cold(slot)!.OrderQueue.Front is { } front
+            && Step(world, slot, weighs: turn || front.Row != TaskType.AttackEnemies) is not null;
 
     /// <summary>
     /// The front's pop, if it leaves now: whether it ends its running task with it (the plan step's) or only leaves the queue (the order step's).
+    /// Without <paramref name="weighs"/> its desire is not asked.
     /// </summary>
-    static (OrderEntry Front, bool EndsTask)? Step(World world, int slot)
+    static (OrderEntry Front, bool EndsTask)? Step(World world, int slot, bool weighs = true)
     {
         var q = world.Characters.Cold(slot)!.OrderQueue;
         if (q.Front is not { } front || front.Started && !Runs(world, slot, front)) return null;
@@ -945,7 +967,7 @@ public static class PlayerOrders
             || FollowerSelfDefence.Ends(world, slot, front));
         if (ends) return (front, true);
 
-        bool leaves = OrderDesire.Of(world, slot, front) is <= 0 || !running && ListTests.OrderDone(world, slot, front, false);
+        bool leaves = weighs && OrderDesire.Of(world, slot, front) is <= 0 || !running && ListTests.OrderDone(world, slot, front, false);
         if (leaves) return (front, false);
 
         return null;

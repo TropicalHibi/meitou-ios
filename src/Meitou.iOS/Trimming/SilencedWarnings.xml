@@ -39,6 +39,55 @@
     </attribute>
   </assembly>
   <assembly fullname="Meitou.Simulation">
+    <!-- JSON of our own record, which is not trimmed; reflection is kept on. Only a server's clans fill it. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Simulation.Progression.ClanProjects.Capture</property>
+    </attribute>
+    <!-- JSON of our own record, which is not trimmed; reflection is kept on. Only a server's clans fill it. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Simulation.Progression.ClanProjects.Load(System.String)</property>
+    </attribute>
+    <!-- JSON of our own record, which is not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Simulation.Replays.ReplayReader.ReadMetadataJson(System.IO.BinaryReader)</property>
+    </attribute>
+    <!-- JSON of our own record, which is not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Simulation.Replays.ReplayReader.RewriteWithName(System.String,System.String,System.String)</property>
+    </attribute>
+    <!-- JSON of our own record, which is not trimmed; reflection is kept on. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Simulation.Replays.ReplayWriter.Finish(Meitou.Simulation.Replays.ReplayMetadata)</property>
+    </attribute>
+    <!-- JSON of our own records, which are not trimmed; reflection is kept on. Only a server opens it. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Simulation.Replication.Hub.TicketStore.Load</property>
+    </attribute>
+    <!-- JSON of our own records, which are not trimmed; reflection is kept on. Only a server opens it. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Simulation.Replication.Hub.TicketStore.Change(Meitou.Simulation.Replication.Protocol.TicketAction,System.String,System.String,System.Boolean,System.Int32,System.String)</property>
+    </attribute>
     <!-- JSON of our own record, which is not trimmed; reflection is kept on. Only a server's admin fills it. -->
     <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
       <argument>Trimming</argument>
@@ -234,6 +283,20 @@
     </attribute>
   </assembly>
   <assembly fullname="MeitouClient">
+    <!-- JSON of our own records, which are not trimmed; reflection is kept on. Only a server opens it. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Game.Administration.ServerDatabase.Legacy``1(System.String,System.Text.Json.JsonSerializerOptions)</property>
+    </attribute>
+    <!-- A message to a server's Discord, as JSON: our own types, which are not trimmed. Only a server sends it. -->
+    <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
+      <argument>Trimming</argument>
+      <argument>IL2026</argument>
+      <property name="Scope">member</property>
+      <property name="Target">M:Meitou.Game.Host.DiscordAlerts.Post(System.String,System.Object)</property>
+    </attribute>
     <!-- JSON by reflection of our own type, which is not trimmed; reflection is kept on. The list of feedback the player sent. -->
     <attribute fullname="System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute">
       <argument>Trimming</argument>

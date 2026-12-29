@@ -94,13 +94,16 @@ sealed class InfrastructureMaintenance
     {
         if (world.Settings.Server is not { } rules) return;
 
-        if (rules.AbandonedHouseReclaimDays > 0 && world.SystemOf<PopulationSystem>()?.Data is { } data)
-            ReclaimAbandonedHouses(world, data, now, rules.AbandonedHouseReclaimDays);
+        var mode = world.Players.Mode;
+        float houseReclaimDays = rules.AbandonedHouseReclaimFor(mode);
+        if (houseReclaimDays > 0 && world.SystemOf<PopulationSystem>()?.Data is { } data)
+            ReclaimAbandonedHouses(world, data, now, houseReclaimDays);
 
-        if (rules.AbandonedBuildingDismantleDays > 0)
-            DismantleAbandonedBuildings(world, now, rules.AbandonedBuildingDismantleDays);
+        float dismantleDays = rules.AbandonedBuildingDismantleFor(mode);
+        if (dismantleDays > 0)
+            DismantleAbandonedBuildings(world, now, dismantleDays);
 
-        if (rules.RemoveEmptyOutposts)
+        if (rules.RemoveEmptyOutpostsFor(mode))
             RemoveEmptyOutposts(world, now);
     }
 
@@ -112,10 +115,14 @@ sealed class InfrastructureMaintenance
     {
         if (world.Settings.Server is not { } rules) return;
 
-        bool gates = rules.NpcGateRepairHours > 0;
-        bool doors = rules.NpcDoorRepair;
-        bool buildings = rules.NpcBuildingRepairHours > 0;
-        bool turrets = rules.NpcTurretRepairHours > 0;
+        var mode = world.Players.Mode;
+        float gateHours = rules.NpcGateRepairFor(mode);
+        bool doors = rules.NpcDoorRepairFor(mode);
+        float buildingHours = rules.NpcBuildingRepairFor(mode);
+        float turretHours = rules.NpcTurretRepairFor(mode);
+        bool gates = gateHours > 0;
+        bool buildings = buildingHours > 0;
+        bool turrets = turretHours > 0;
         if (!gates && !doors && !buildings && !turrets) return;
 
         double now = world.GameHours;
@@ -129,10 +136,10 @@ sealed class InfrastructureMaintenance
         double dtHours = Math.Max(0, now - _lastGameHours);
         _lastGameHours = now;
 
-        if (gates) RepairNpcGates(world, now, rules.NpcGateRepairHours);
+        if (gates) RepairNpcGates(world, now, gateHours);
         if (doors) RepairNpcDoorsOvernight(world, now);
-        if (buildings && dtHours > 0) RepairNpcBuildings(world, dtHours, rules.NpcBuildingRepairHours, turrets);
-        if (turrets) RepairNpcTurrets(world, now, rules.NpcTurretRepairHours);
+        if (buildings && dtHours > 0) RepairNpcBuildings(world, dtHours, buildingHours, turrets);
+        if (turrets) RepairNpcTurrets(world, now, turretHours);
     }
 
     #endregion
@@ -248,10 +255,9 @@ sealed class InfrastructureMaintenance
             }
             else if (site.Destroyed && site.Progress > 0)
             {
-                site.Destroyed = false;
-                site.Ruined = false;
+                StandUp(world, site);
                 site.Complete = true;
-                world.Buildings.Changed();
+                world.Buildings.ChangedSite(site);
             }
             else
             {
@@ -296,16 +302,28 @@ sealed class InfrastructureMaintenance
     {
         site.Progress = site.Target;
         site.Complete = true;
-        site.Destroyed = false;
-        site.Ruined = false;
-        world.Buildings.Changed();
+        StandUp(world, site);
+        world.Buildings.ChangedSite(site);
     }
 
     /// <summary>
-    /// Whether <paramref name="site"/> is an NPC-owned completed or destroyed site needing repair.
+    /// Ends a site's ruin; a town building's rebuild site gets its doors and indoor sight back, as when a player's builders start on it.
+    /// </summary>
+    static void StandUp(World world, BuildSite site)
+    {
+        bool shell = site.Destroyed && site.LevelPlacement is not null;
+        site.Destroyed = false;
+        site.Ruined = false;
+        if (shell) world.Fixtures.RestoreTownShell(world, site);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="site"/> is an NPC-owned completed or destroyed site needing repair, or a town house an earlier owner left half
+    /// rebuilt.
     /// </summary>
     static bool NeedsNpcRepair(World world, BuildSite site) =>
-        site.Owner >= 0 && world.Players.Of(site.Owner) is null && site.NeedsWork && (site.Destroyed || site.Complete);
+        site.Owner >= 0 && world.Players.Of(site.Owner) is null && site.NeedsWork
+        && (site.Destroyed || site.Complete || site.LevelPlacement is not null);
 
     /// <summary>
     /// Whether <paramref name="record"/> defines a turret building (cached per record id).

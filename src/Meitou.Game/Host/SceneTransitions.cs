@@ -189,6 +189,8 @@ sealed class SceneTransitions(GameHost host)
     {
         if (ActiveSceneLoad is not null) return;
 
+        if (host.Replays.InLiveRewind) host.Replays.ExitLiveRewind();
+
         host.DebugMenu.DebugMenuOpen = false;
         ActiveSceneLoad = new() { From = host.Session.Epoch };
         // The sky arrival is a picture: a run without one (--no-gpu) loads at once.
@@ -471,7 +473,7 @@ sealed class SceneTransitions(GameHost host)
 
     /// <summary>
     /// What the host drew of the world before drops: the draw list's index and previous places, the mouse state, the menus,
-    /// the character editor's scene (a new game asked for in the editor: its bar stood in the world before, #3562).
+    /// the character editor's scene (a new game asked for in the editor: its bar stood in the world before, #3562), the mods' holds.
     /// </summary>
     void ForgetShownWorld()
     {
@@ -481,6 +483,7 @@ sealed class SceneTransitions(GameHost host)
         host.Player.Frontend.CloseFrontend();
         host.CharacterEditor.ClearEditorStage();
         host.CharacterEditor.Bar.ClearEditorBar();
+        host.Modding.Mods?.DropOldHolds();
         host.NotifyWorldSettled();
     }
 

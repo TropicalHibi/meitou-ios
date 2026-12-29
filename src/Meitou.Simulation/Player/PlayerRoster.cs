@@ -72,6 +72,16 @@ public sealed class PlayerRoster
     bool _actViewActive;
 
     /// <summary>
+    /// Moves whenever any human faction's <see cref="PlayerFaction.Dissolved"/> flag changes.
+    /// </summary>
+    internal long DissolvedRevision { get; private set; }
+
+    /// <summary>
+    /// Marks that a human faction's dissolved state changed.
+    /// </summary>
+    internal void NoteDissolved() => DissolvedRevision++;
+
+    /// <summary>
     /// The roster of <paramref name="first"/>'s seat and faction.
     /// </summary>
     internal PlayerRoster(PlayerState first)
@@ -136,9 +146,9 @@ public sealed class PlayerRoster
     /// </summary>
     internal bool HasOnlineMember(PlayerFaction faction)
     {
-        foreach (var seat in _seats)
+        foreach (var seat in SeatsPlaying(faction))
         {
-            if (seat.Id > 0 && !seat.Away && seat.Faction == faction) return true;
+            if (seat.Id > 0 && !seat.Away) return true;
         }
 
         return false;
@@ -183,9 +193,9 @@ public sealed class PlayerRoster
     public int SeatsOf(PlayerFaction faction)
     {
         int seats = 0;
-        foreach (var seat in _seats)
+        foreach (var seat in SeatsPlaying(faction))
         {
-            if (!seat.Retired && seat.Faction == faction) seats++;
+            if (!seat.Retired) seats++;
         }
 
         return seats;
@@ -197,9 +207,9 @@ public sealed class PlayerRoster
     public int HumanSeatsOf(PlayerFaction faction)
     {
         int seats = 0;
-        foreach (var seat in _seats)
+        foreach (var seat in SeatsPlaying(faction))
         {
-            if (seat.Id > 0 && !seat.Retired && seat.Faction == faction) seats++;
+            if (seat.Id > 0 && !seat.Retired) seats++;
         }
 
         return seats;
@@ -211,11 +221,7 @@ public sealed class PlayerRoster
     /// </summary>
     public int HumanMembersOf(PlayerFaction faction)
     {
-        int count = 0;
-        foreach (var seat in _seats)
-        {
-            if (seat.Id > 0 && !seat.Retired && seat.Faction == faction) count++;
-        }
+        int count = HumanSeatsOf(faction);
 
         foreach (var (playerId, bound) in _bindings)
         {
@@ -249,9 +255,9 @@ public sealed class PlayerRoster
     /// </summary>
     bool IsSeatedOn(string playerId, PlayerFaction faction)
     {
-        foreach (var seat in _seats)
+        foreach (var seat in SeatsPlaying(faction))
         {
-            if (seat.Id > 0 && seat.Faction == faction && seat.PlayerId == playerId) return true;
+            if (seat.Id > 0 && seat.PlayerId == playerId) return true;
         }
 
         return false;
@@ -269,9 +275,9 @@ public sealed class PlayerRoster
     public int PresentSeatsOf(PlayerFaction faction)
     {
         int seats = 0;
-        foreach (var seat in _seats)
+        foreach (var seat in SeatsPlaying(faction))
         {
-            if (!seat.Retired && seat.Faction == faction && !seat.Away) seats++;
+            if (!seat.Retired && !seat.Away) seats++;
         }
 
         return seats;
@@ -290,7 +296,7 @@ public sealed class PlayerRoster
     /// <summary>
     /// The characters <paramref name="command"/> orders: the ones it names (<paramref name="named"/>), else its seat's selection (a copy, so the
     /// order may change the selection), a carried one's carrier in its place for the interface's orders (<see cref="OrderGiver.ToCarriers"/>). Seat 0
-    /// (the host's and the world's own commands) orders anybody but another human faction's characters (a single player's game: anybody); another
+    /// (the host's and the world's own commands) orders anybody but another human faction's characters and squads the host stepped back from; another
     /// seat only its faction's characters (<see cref="PlayerSeat.MayOrder"/>). None for a seat not at the world.
     /// </summary>
     internal IReadOnlyList<CharacterId> Ordered(CharacterTable table, SimCommand command, IReadOnlyList<CharacterId> named)
@@ -299,16 +305,22 @@ public sealed class PlayerRoster
 
         var who = named.Count > 0 ? named : seat.Selection.ToArray();
         if (OrderGiver.Ordered(command) is not null) who = OrderGiver.ToCarriers(table, who, id => Orders(table, seat, id));
-        if (seat.Id == 0 && _factions.Count == 1) return who;
-
         return [.. who.Where(id => Orders(table, seat, id))];
     }
 
     /// <summary>
     /// Whether <paramref name="seat"/> may order the character in <paramref name="id"/>'s slot: seat 0 anybody but another human faction's
-    /// characters, another seat its own (<see cref="PlayerSeat.MayOrder"/>).
+    /// characters and those of a squad the host stepped back from (<see cref="PlayerSeat.MayControl"/>), another seat its own
+    /// (<see cref="PlayerSeat.MayOrder"/>).
     /// </summary>
-    bool Orders(CharacterTable table, PlayerSeat seat, CharacterId id) => seat.Id != 0 ? seat.MayOrder(table, id) : !OfOtherHuman(table, seat, id);
+    bool Orders(CharacterTable table, PlayerSeat seat, CharacterId id) =>
+        seat.Id != 0 ? seat.MayOrder(table, id) : !OfOtherHuman(table, seat, id) && !SteppedBack(table, seat, id);
+
+    /// <summary>
+    /// Whether the character in <paramref name="id"/>'s slot is of a squad <paramref name="seat"/>'s player stepped back from as the faction's owner.
+    /// </summary>
+    static bool SteppedBack(CharacterTable table, PlayerSeat seat, CharacterId id) =>
+        id.Slot >= 0 && id.Slot < table.HighWater && table.Cold(id.Slot) is { IsPlayer: true } c && !seat.MayControl(c.SquadId);
 
     /// <summary>
     /// Whether the character in <paramref name="id"/>'s slot is of a human faction other than <paramref name="seat"/>'s: seat 0, the host and the
@@ -481,14 +493,21 @@ public sealed class PlayerRoster
     /// <summary>
     /// Whether faction <paramref name="actorFaction"/> may use <paramref name="site"/> under <see cref="BuildSite.UseAccess"/> (and inn rentals).
     /// </summary>
-    internal bool MayUseSite(int actorFaction, Construction.BuildSite site)
-    {
-        if (InnRentals.TenantOfSite(site.Id) is >= 0 and var tenant) return actorFaction == tenant;
-        if (actorFaction == site.Owner) return true;
-        if (site.UseAccess == Data.Gameplay.AccessTier.Private) return false;
-        if (site.UseAccess == Data.Gameplay.AccessTier.Public) return true;
+    internal bool MayUseSite(int actorFaction, Construction.BuildSite site) =>
+        MayUseSite(actorFaction, site.Owner, site.UseAccess, InnRentals.TenantOfSite(site.Id));
 
-        return Relations is { } rel && rel.AllowsAccess(site.UseAccess, actorFaction, site.Owner);
+    /// <summary>
+    /// <see cref="MayUseSite(int, Construction.BuildSite)"/> for any site of faction <paramref name="owner"/> whose use is open to
+    /// <paramref name="tier"/> and that is leased to faction <paramref name="tenant"/> (-1: to none).
+    /// </summary>
+    internal bool MayUseSite(int actorFaction, int owner, Data.Gameplay.AccessTier tier, int tenant)
+    {
+        if (tenant >= 0) return actorFaction == tenant;
+        if (actorFaction == owner) return true;
+        if (tier == Data.Gameplay.AccessTier.Private) return false;
+        if (tier == Data.Gameplay.AccessTier.Public) return true;
+
+        return Relations is { } rel && rel.AllowsAccess(tier, actorFaction, owner);
     }
 
     /// <summary>
@@ -524,16 +543,23 @@ public sealed class PlayerRoster
         || IsPlayed(ownerFaction) && Relations is { } rel && rel.IsTacticalAlly(actorFaction, ownerFaction);
 
     /// <summary>
+    /// Ally access advertised to clients and used for placement. Freezing the owner suspends permission without changing the saved setting.
+    /// </summary>
+    internal Construction.OutpostBuildAccess BuildAccess(World world, Construction.PlayerTown town) =>
+        town.AllyBuildAccess != Construction.OutpostBuildAccess.Off && IsPlayed(town.Owner) && !world.Offline.Frozen(town.Owner)
+            ? town.AllyBuildAccess
+            : Construction.OutpostBuildAccess.Off;
+
+    /// <summary>
     /// Whether faction <paramref name="actorFaction"/> may build inside outpost <paramref name="town"/>: its own, or another played human faction's
     /// unfrozen outpost whose <see cref="Construction.PlayerTown.AllyBuildAccess"/> permits permanent treaty allies or coalition mates.
     /// </summary>
     internal bool MayBuildInTown(World world, Construction.PlayerTown town, int actorFaction)
     {
         if (town.Owner == actorFaction) return true;
-        if (town.AllyBuildAccess == Construction.OutpostBuildAccess.Off) return false;
-        if (!IsPlayed(town.Owner) || world.Offline.Frozen(town.Owner) || Relations is not { } rel) return false;
+        if (Relations is not { } rel) return false;
 
-        return town.AllyBuildAccess switch
+        return BuildAccess(world, town) switch
         {
             Construction.OutpostBuildAccess.Ally => rel.Treaty(actorFaction, town.Owner) == Data.Gameplay.FactionTreaty.Allied,
             Construction.OutpostBuildAccess.Coalition => rel.IsTacticalAlly(actorFaction, town.Owner),
@@ -586,14 +612,7 @@ public sealed class PlayerRoster
     /// <summary>
     /// The first seat playing <paramref name="faction"/>, or seat 0 when it has none.
     /// </summary>
-    internal PlayerSeat SeatOrFirst(PlayerFaction faction)
-    {
-        foreach (var seat in _seats)
-        {
-            if (seat.Faction == faction) return seat;
-        }
-        return _seats[0];
-    }
+    internal PlayerSeat SeatOrFirst(PlayerFaction faction) => SeatsPlaying(faction) is { Count: > 0 } seats ? seats[0] : _seats[0];
 
     /// <summary>
     /// Whether <paramref name="c"/> is of a human faction's side (<see cref="OfCharacter"/>).
@@ -638,11 +657,7 @@ public sealed class PlayerRoster
         var faction = OfCharacter(c);
         if (faction is null) return null;
 
-        foreach (var seat in _seats)
-        {
-            if (seat.Faction == faction) return seat;
-        }
-        return null;
+        return SeatsPlaying(faction) is { Count: > 0 } seats ? seats[0] : null;
     }
 
     /// <summary>
@@ -932,6 +947,20 @@ public sealed class PlayerRoster
     }
 
     /// <summary>
+    /// Replaces <paramref name="oldPlayerId"/>'s binding with <paramref name="newPlayerId"/> on <paramref name="faction"/> without touching
+    /// <see cref="PlayerFaction.Roles"/> (used when transferring an account's membership and roles together).
+    /// </summary>
+    internal void ReplaceBinding(string oldPlayerId, string newPlayerId, PlayerFaction faction)
+    {
+        _bindings.RemoveAll(b => b.PlayerId == newPlayerId);
+        int at = _bindings.FindIndex(b => b.PlayerId == oldPlayerId);
+        if (at < 0) _bindings.Add((newPlayerId, faction));
+        else _bindings[at] = (newPlayerId, faction);
+
+        Membership++;
+    }
+
+    /// <summary>
     /// Forgets the binding of <paramref name="playerId"/> and their role in that faction: they next join as a new player.
     /// </summary>
     internal void Unbind(string playerId)
@@ -952,15 +981,57 @@ public sealed class PlayerRoster
     internal int RolesChecked { get; set; }
 
     /// <summary>
+    /// The seats by the faction they play and by member, as of one <see cref="Membership"/>; the seats of a faction are in seat order.
+    /// </summary>
+    sealed record SeatIndex(int Membership, Dictionary<PlayerFaction, List<PlayerSeat>> ByFaction,
+        Dictionary<(PlayerFaction, string), PlayerSeat> ByMember);
+
+    /// <summary>
+    /// The last index made (<see cref="SeatsByFaction"/>).
+    /// </summary>
+    volatile SeatIndex? _seatIndex;
+
+    /// <summary>
+    /// The index of the seats as they are now. Any thread while no seat changes: two that find it out of date each make the same one.
+    /// </summary>
+    SeatIndex SeatsByFaction()
+    {
+        if (_seatIndex is { } known && known.Membership == Membership) return known;
+
+        var index = new SeatIndex(Membership, [], []);
+        foreach (var seat in _seats)
+        {
+            if (seat.Retired) continue;
+            if (!index.ByFaction.TryGetValue(seat.Faction, out var playing)) index.ByFaction[seat.Faction] = playing = [];
+
+            playing.Add(seat);
+            if (seat.Id > 0) index.ByMember.TryAdd((seat.Faction, seat.MemberKey), seat);
+        }
+
+        return _seatIndex = index;
+    }
+
+    /// <summary>
+    /// The seats that play <paramref name="faction"/>, seat 0 and retired ones included, in seat order. Any thread while no seat changes.
+    /// </summary>
+    internal IReadOnlyList<PlayerSeat> SeatsPlaying(PlayerFaction faction) => SeatsByFaction().ByFaction.TryGetValue(faction, out var seats) ? seats : [];
+
+    /// <summary>
+    /// The first remote seat (1 and up) on <paramref name="faction"/> of the member <paramref name="key"/>; null for none. Any thread while no seat
+    /// changes.
+    /// </summary>
+    internal PlayerSeat? RemoteSeatOf(PlayerFaction faction, string key) => SeatsByFaction().ByMember.GetValueOrDefault((faction, key));
+
+    /// <summary>
     /// The member keys of <paramref name="faction"/>'s players (<see cref="PlayerSeat.MemberKey"/>): its seats' that a player plays or may come back
     /// to (the host's seat 0 only when <paramref name="hostPlays"/>: not a dedicated server's), then the player ids bound to it, each once.
     /// </summary>
     internal List<string> MembersOf(PlayerFaction faction, bool hostPlays)
     {
         var keys = new List<string>();
-        foreach (var seat in _seats)
+        foreach (var seat in SeatsPlaying(faction))
         {
-            if (seat.Faction == faction && (seat.Id > 0 || hostPlays) && !keys.Contains(seat.MemberKey)) keys.Add(seat.MemberKey);
+            if ((seat.Id > 0 || hostPlays) && !keys.Contains(seat.MemberKey)) keys.Add(seat.MemberKey);
         }
 
         foreach (var (playerId, bound) in _bindings)
@@ -976,9 +1047,9 @@ public sealed class PlayerRoster
     /// </summary>
     internal bool HasSeatOn(PlayerFaction faction, string key, bool hostPlays)
     {
-        foreach (var seat in _seats)
+        foreach (var seat in SeatsPlaying(faction))
         {
-            if (seat.Faction == faction && (seat.Id > 0 || hostPlays) && seat.MemberKey == key) return true;
+            if ((seat.Id > 0 || hostPlays) && seat.MemberKey == key) return true;
         }
 
         return false;

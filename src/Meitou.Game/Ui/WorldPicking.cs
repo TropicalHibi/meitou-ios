@@ -610,6 +610,20 @@ sealed class WorldPicking(PlayerInterface player)
     }
 
     /// <summary>
+    /// The ground item that ends a left click at the pixel, away from its name label: the one <see cref="PickAt"/> takes with no character nearer, or
+    /// the one whose name the pointer is on its way to (<see cref="GroundItemPicks.KeptNameAt"/>). Such a click does nothing at all: the original's
+    /// walk ends on the item (<c>FUN_140800250</c>), whose handler knows the right button only (<c>FUN_1407fc440</c>).
+    /// </summary>
+    internal int? ClickedItem(Vector2 p)
+    {
+        var body = PickWhereAt(p, _ => true);
+        if (player.GroundItemPicks.KeptNameAt(p, covered: body is not null) is { } kept) return kept;
+        if (PickAt(p).Kind != Picked.GroundItem || player.GroundItemPicks.PickGroundItemAt(p) is not { } item || body?.T < item.T) return null;
+
+        return item.Id;
+    }
+
+    /// <summary>
     /// Where a ground item is drawn (<see cref="GroundItemPicks.GroundItemShape"/>), else where it lies; null when it is gone.
     /// </summary>
     Vector3? ItemAt(int id)
@@ -779,24 +793,29 @@ sealed class WorldPicking(PlayerInterface player)
     /// Where the ray meets building record <paramref name="record"/>'s collision placed at <paramref name="position"/> with its whole
     /// <paramref name="rotation"/>; null when it has none or the ray misses it.
     /// </summary>
-    internal float? TiltedBuildingRayT((Vector3 Origin, Vector3 Direction) ray, string record, Vector3 position, Quaternion rotation)
+    internal float? TiltedBuildingRayT((Vector3 Origin, Vector3 Direction) ray, string record, Vector3 position, Quaternion rotation,
+        bool destroyed = false)
     {
-        var mesh = CollisionMeshOf(record, destroyed: false);
+        var mesh = CollisionMeshOf(record, destroyed);
         return mesh.Count == 0 ? null : RayMesh(ray, mesh, position, rotation);
     }
 
     /// <summary>
     /// Where the ray meets a building: its hull prism first (null: no hit), then, when the record has collision triangles, the nearest of those
-    /// (null: the ray passes through the prism without touching the building). <paramref name="y"/> is the building's base height.
+    /// (null: the ray passes through the prism without touching the building). <paramref name="y"/> is the building's base height. A
+    /// <paramref name="destroyed"/> one is met by its ruin's collision: a click where a lost wall stood goes on past it.
     /// </summary>
     internal float? BuildingRayT((Vector3 Origin, Vector3 Direction) ray, Vector2[] hull, float yMin, float yMax, string? record, Vector3 position,
-        float y, Quaternion rotation)
+        float y, Quaternion rotation, bool destroyed = false)
     {
         if (BuildMode.RayPrism(ray.Origin, ray.Direction, hull, y + yMin, y + yMax) is not { } prism) return null;
         if (record is null) return prism;
 
-        var mesh = CollisionMeshOf(record, destroyed: false);
-        return mesh.Count == 0 ? prism : RayMesh(ray, mesh, new Vector3(position.X, y, position.Z), rotation);
+        var mesh = CollisionMeshOf(record, destroyed);
+        if (mesh.Count > 0) return RayMesh(ray, mesh, new Vector3(position.X, y, position.Z), rotation);
+
+        // A ruin that keeps none of its collision is met nowhere.
+        return destroyed && CollisionMeshOf(record, destroyed: false).Count > 0 ? null : prism;
     }
 
     /// <summary>

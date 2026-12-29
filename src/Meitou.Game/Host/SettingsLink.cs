@@ -26,6 +26,7 @@ static class SettingsLink
         menu.AudioDeviceChanged = host.Sound.AudioDeviceChanged;
         menu.AudioInputDevices = host.Sound.AudioInputDevices;
         menu.AudioInputDeviceChanged = host.Sound.AudioInputDeviceChanged;
+        menu.VoiceOutputDeviceChanged = host.Sound.VoiceOutputDeviceChanged;
         menu.SkinRaceList = host.Scene.Database is { } raceDb ? CharacterRenderer.PersonRaces(raceDb) : [];
         menu.SkinRacesChanged = () => { if (host.ActiveCharacters is { } chars) chars.SkinRaces = host.Config.SkinRaces; };
         menu.CameraRotateSpeedChanged = speed => ApplyCameraRotateSpeed(host, speed);
@@ -86,6 +87,10 @@ static class SettingsLink
         [nameof(UserConfig.AnimalsPickUp)] = host =>
             EachSystem<Simulation.Player.PlayerSystem>(host, players => players.AnimalsPickUp = host.Config.AnimalsPickUp),
         [nameof(UserConfig.GroundItemLimit)] = host => host.Session.GroundItemLimit = host.Config.GroundItemLimit,   // from the next drop on
+        [nameof(UserConfig.GroupTravel)] = host =>
+        {
+            if (host.LocalWorld is { } world) world.GroupTravel = host.Config.GroupTravel;
+        },
     };
 
     /// <summary>
@@ -193,6 +198,18 @@ static class SettingsLink
         player.InterfaceScale = Math.Clamp(host.Config.InterfaceScale, UserConfig.MinInterfaceScale, UserConfig.MaxInterfaceScale);
         (player.MovementMarker, player.RotationMarker) = (host.Config.MovementMarker == true, host.Config.RotationMarker == true);
         player.TutorialWindow.ConfigureTutorials(host.Saves.Tutorials);
+    }
+
+    /// <summary>
+    /// Writes display choices that changed during the run into <paramref name="config"/> and updates the saved baseline, leaving command-line
+    /// overrides (<c>--no-vsync</c>, <c>--fps-limit</c>, <c>--windowed</c>, <c>--headless</c>) for this run alone.
+    /// </summary>
+    internal static void SaveDisplayChoices(UserConfig config, bool vsync, ref bool savedVSync, int fpsLimit, ref int initialFpsLimit,
+        bool fullScreen, ref bool savedFullScreen)
+    {
+        if (vsync != savedVSync) config.VSync = savedVSync = vsync;
+        if (fpsLimit != initialFpsLimit) config.FpsLimit = initialFpsLimit = fpsLimit;
+        if (fullScreen != savedFullScreen) config.FullScreen = savedFullScreen = fullScreen;
     }
 
     /// <summary>

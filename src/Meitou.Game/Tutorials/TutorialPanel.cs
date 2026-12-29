@@ -381,7 +381,7 @@ sealed class TutorialPanel(PlayerInterface player)
             ? MobileHud.NotesPlace(player, TutorialLineHeight)
             : (0f, player.Height * TutorialListHeight, player.UiScale);
         float lineHeight = MathF.Round(TutorialLineHeight * scale);
-        float width = MathF.Round(player.MobileHud ? TutorialLineWidth * scale : player.Width * TutorialListWidth);
+        float width = MathF.Round(player.MobileHud ? TutorialLineWidth * scale : player.Width * TutorialListWidth * player.InterfaceScale);
         for (int k = active.Count - 1; k >= 0; k--)
         {
             int id = active[k];

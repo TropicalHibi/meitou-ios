@@ -14,9 +14,23 @@ namespace Meitou.Game.DevTools.Agents;
 sealed class AgentChannel(GameHost host)
 {
     /// <summary>
-    /// The whole interface hidden (F7, or the <c>hud hide</c> console command).
+    /// The player's own switch of the interface (F7, or the <c>hud hide</c> console command); photo mode hides it with this one too.
     /// </summary>
-    internal bool InterfaceHidden;
+    internal bool HiddenByPlayer;
+
+    /// <summary>
+    /// The whole interface hidden, by the player or by a mod (<see cref="Modding.ModInterface.HoldHidden"/>). Showing it is the player's word: it
+    /// drops the mods' holds.
+    /// </summary>
+    internal bool InterfaceHidden
+    {
+        get => HiddenByPlayer || host.Modding.Mods?.HiddenHolds.Any == true;
+        set
+        {
+            HiddenByPlayer = value;
+            if (!value) host.Modding.Mods?.HiddenHolds.Drop();
+        }
+    }
 
     /// <summary>
     /// The optional loopback listener.
@@ -976,6 +990,13 @@ sealed class AgentChannel(GameHost host)
         if (args.Count != 1)
         {
             con.Error("usage: ui-open settings[:<page>]");
+            return;
+        }
+
+        if (args[0] is "hub" or "titles" && host.Player.Viewer.Projects is { } projects)
+        {
+            new Multiplayer.ProjectMenu(host.Player, projects).Open("/" + args[0]);
+            PrintData(con, JsonSerializer.Serialize(projects));
             return;
         }
 

@@ -37,6 +37,17 @@ public sealed class ServersPage : UserControl
     static readonly Geometry StarGeometry = Geometry.Parse("M8,1.5 L9.9,5.6 L14.4,6.1 L11.1,9.1 L12,13.6 L8,11.3 L4,13.6 L4.9,9.1 L1.6,6.1 L6.1,5.6 Z");
 
     /// <summary>
+    /// Vector icon (16x16 coordinate space) for password-protected servers.
+    /// </summary>
+    static readonly Geometry LockGeometry = Geometry.Parse("M4.5,7 V5 A3.5,3.5 0 0 1 11.5,5 V7 M3,7 H13 V14 H3 Z");
+
+    /// <summary>
+    /// Shield with a check cut out, matching the game's vector badge.
+    /// </summary>
+    static readonly Geometry ShieldGeometry = Geometry.Parse(
+        "M9,1 L16,3.5 V8 L15,11.5 L13,14 L9,17 L5,14 L3,11.5 L2,8 V3.5 Z M8,12 L13.5,6.5 L12,5 L8,9 L6,7 L4.5,8.5 Z");
+
+    /// <summary>
     /// Brass gold for an active star.
     /// </summary>
     static readonly IBrush ActiveIconBrush = SolidColorBrush.Parse("#d9b56e");
@@ -158,6 +169,8 @@ public sealed class ServersPage : UserControl
     /// </summary>
     internal void RememberServer(string address)
     {
+        var entry = _scan?.Servers.FirstOrDefault(server => server.Entry.Endpoint == address)?.Entry;
+        address = entry?.Address ?? address;
         _recent[address] = DateTime.UtcNow;
         var settings = GameSettings.Load();
         settings.RememberMultiplayerServer(address);
@@ -284,13 +297,18 @@ public sealed class ServersPage : UserControl
     }
 
     /// <summary>
-    /// Toggles favorite state for <paramref name="address"/>, persists it and refreshes rows.
+    /// Toggles favorite state for <paramref name="entry"/>, persists it and refreshes rows.
     /// </summary>
-    void ToggleFavorite(string address)
+    void ToggleFavorite(ServerEntry entry)
     {
-        if (!_favorites.Remove(address)) _favorites.Add(address);
+        entry.ToggleFavorite(_favorites.Contains, Toggle);
         SaveUserState();
         ShowServers();
+
+        void Toggle(string address)
+        {
+            if (!_favorites.Remove(address)) _favorites.Add(address);
+        }
     }
 
     #endregion
@@ -323,7 +341,8 @@ public sealed class ServersPage : UserControl
     /// <summary>
     /// When <paramref name="server"/> was last joined (UTC), or null if never joined.
     /// </summary>
-    DateTime? LastJoinedUtc(ScannedServer server) => _recent.TryGetValue(server.Entry.Address, out var utc) ? utc : null;
+    DateTime? LastJoinedUtc(ScannedServer server) =>
+        server.Entry.LastJoined(address => _recent.TryGetValue(address, out var utc) ? utc : null);
 
     /// <summary>
     /// The line beside the title: that the list is being read, why it could not be, or how many servers and players it has.
@@ -395,10 +414,9 @@ public sealed class ServersPage : UserControl
         bool fav = IsFavorite(server);
         var mods = new ServerMods(server);
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(Columns), Margin = new(12, 5) };
-        grid.Children.Add(RowIcons(server.Entry.Address, fav));
+        grid.Children.Add(RowIcons(server.Entry, fav));
 
-        var name = Cell(server.Info.Name, 1, "name");
-        ToolTip.SetTip(name, server.Entry.Address);
+        var name = NameCell(server);
         grid.Children.Add(name);
         grid.Children.Add(Cell(server.PlayersText, 2, "desc"));
         grid.Children.Add(Cell(Tr(server.ModeCaption), 3, "desc"));
@@ -418,12 +436,63 @@ public sealed class ServersPage : UserControl
     /// <summary>
     /// Favorite toggle in column 0.
     /// </summary>
-    StackPanel RowIcons(string address, bool favorite)
+    StackPanel RowIcons(ServerEntry entry, bool favorite)
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        panel.Children.Add(IconToggle(StarGeometry, favorite, favorite ? Tr("Remove favorite") : Tr("Favorite"), () => ToggleFavorite(address)));
+        panel.Children.Add(IconToggle(StarGeometry, favorite, favorite ? Tr("Remove favorite") : Tr("Favorite"), () => ToggleFavorite(entry)));
         Grid.SetColumn(panel, 0);
         return panel;
+    }
+
+    /// <summary>
+    /// Keep the address tooltip on the name and reserve space for each badge before trimming the text.
+    /// </summary>
+    static Control NameCell(ScannedServer server)
+    {
+        var panel = new DockPanel { Margin = new(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+        if (server.IsOfficial) panel.Children.Add(NameIcon(ShieldGeometry, 18, Tr(ScannedServer.OfficialTooltip), filled: true));
+        if (server.Info.PasswordRequired) panel.Children.Add(NameIcon(LockGeometry, 12, Tr("Password required"), filled: false));
+
+        var text = new TextBlock
+        {
+            Classes = { "name" },
+            Text = server.DisplayName,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        ToolTip.SetTip(text, server.Entry.Address);
+        panel.Children.Add(text);
+        Grid.SetColumn(panel, 1);
+
+        return panel;
+    }
+
+    /// <summary>
+    /// An icon before the server name with its own rectangular hover area, including the check cutout.
+    /// </summary>
+    static Control NameIcon(Geometry data, double size, string tooltip, bool filled)
+    {
+        var icon = new Avalonia.Controls.Shapes.Path
+        {
+            Data = data,
+            Width = size,
+            Height = size,
+            Stretch = Stretch.Uniform,
+            Fill = filled ? ActiveIconBrush : null,
+            Stroke = filled ? null : ActiveIconBrush,
+            StrokeThickness = filled ? 0 : 1.4,
+        };
+        var box = new Border
+        {
+            Child = icon,
+            Background = Brushes.Transparent,
+            Margin = new(0, 0, 6, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        DockPanel.SetDock(box, Dock.Left);
+        ToolTip.SetTip(box, tooltip);
+
+        return box;
     }
 
     /// <summary>
@@ -459,7 +528,7 @@ public sealed class ServersPage : UserControl
     /// <summary>
     /// Favorites lead every sort and supply the favorites filter.
     /// </summary>
-    bool IsFavorite(ScannedServer server) => _favorites.Contains(server.Entry.Address);
+    bool IsFavorite(ScannedServer server) => server.Entry.IsFavorite(_favorites.Contains);
 
     /// <summary>
     /// Click the count or info glyph to read the server's load order in a dismissible popup.

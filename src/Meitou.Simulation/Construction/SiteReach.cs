@@ -36,10 +36,10 @@ public static class SiteReach
     }
 
     /// <summary>
-    /// Within <paramref name="reach"/>, or twice it when the character has no path (it has stopped).
+    /// Within <paramref name="reach"/>, or twice it when the character has stopped (<see cref="MoveFlags.OnItsWay"/>).
     /// </summary>
     public static bool Within(in CharacterHot n, float gap, float reach) =>
-        gap < reach || ((n.Flags & (ushort)MoveFlags.AnyPath) == 0 && gap < 2 * reach);
+        gap < reach || ((n.Flags & (ushort)MoveFlags.OnItsWay) == 0 && gap < 2 * reach);
 
     /// <summary>
     /// The height difference below which a worker has arrived at a building when it is not on the building's floor (<c>AI::isWithinChoppingRange</c>,
@@ -71,6 +71,38 @@ public static class SiteReach
     /// A floor-0 site outside any building (no parent, or snapped to a building's outside): an outdoor worker is on its floor whatever the height.
     /// </summary>
     internal static bool OutdoorGround(BuildSite site) => (site.Parent is null || site.Outside) && site.Floor == 0;
+
+    /// <summary>
+    /// How far from a point its walkable face is looked for (<see cref="IWalkability.InteriorNear"/>; engine choice: a worker or a use node stands
+    /// on one).
+    /// </summary>
+    internal const float RoomFaceReach = 10;
+
+    /// <summary>
+    /// Whether a worker at <paramref name="at"/>, not in the room of the building holding <paramref name="site"/>
+    /// (<see cref="Perception.SightMap.InRoomOfSite(BuildSite, int)"/>), has its wall between them: it stands on no building's floor (a roof is
+    /// one) and outside the room also at the site's height, so the ground under a raised floor the navmesh lacks is not outside
+    /// (<see cref="Perception.SightMap.NearRoomOfSite"/>). Never for a site outside any building. Engine choice: the original's worker, within
+    /// reach of a bench through a house's wall, walked round to it by the door (docs/game/buildings-production.md "Work distance", #1180).
+    /// </summary>
+    internal static bool ThroughWall(World world, BuildSite site, Vector3 at) => InBuilding(site)
+        && !world.Sight.NearRoomOfSite(site, at with { Y = site.Position.Y }, Locks.FixtureRegistry.StoreRoomMargin)
+        && world.Walkability.InteriorNear(at, RoomFaceReach) is null;
+
+    /// <summary>
+    /// <see cref="ThroughWall(World, BuildSite, Vector3)"/> for a piece of a town house or camp, or a workplace, standing at
+    /// <paramref name="piece"/>: the building is the one whose room holds it (<see cref="Perception.SightMap.PlaceAt"/>, looked for just over its
+    /// origin, which can lie a hair under the floor); never for one outside any room, nor for a workplace whose own room that is
+    /// (<paramref name="self"/>, its building key): its walls are not round it, and its use node can stand outside.
+    /// </summary>
+    internal static bool ThroughWall(World world, Vector3 piece, Vector3 at, string? self = null)
+    {
+        var over = piece with { Y = piece.Y + RoomFloorTolerance };
+        return world.Sight.PlaceAt(over) is >= 0 and var room
+            && (self is null || world.Sight.PlaceKey(room) != self)
+            && !world.Sight.NearRoom(room, at with { Y = over.Y }, Locks.FixtureRegistry.StoreRoomMargin)
+            && world.Walkability.InteriorNear(at, RoomFaceReach) is null;
+    }
 
     #endregion
 

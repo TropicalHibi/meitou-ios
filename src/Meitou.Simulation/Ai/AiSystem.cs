@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Meitou.Data;
 using Meitou.Data.Fcs;
 using Meitou.Data.Gameplay;
@@ -450,8 +451,18 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
     /// </summary>
     void RevalidateSeats(World world, int turns, int turn)
     {
-        world.IdleSeats.StampOperators(world);
-        StampJobWork(world);
+        // Shared furniture can call mod policies while reserving nodes. Finish that pass before reading the operators back.
+        if (world.Furniture.HasSharedSeats)
+        {
+            world.IdleSeats.StampOperators(world);
+            StampJobWork(world);
+        }
+        else
+        {
+            _liveJobWork.Clear();
+            world.IdleSeats.StampOperators(world, this);
+        }
+
         _claims.RevalidateSeats(world, turns, turn);
         if (world.Furniture.HasSharedSeats) world.Furniture.RefreshSeatClocks(world);
     }
@@ -474,7 +485,7 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
             {
                 if (table.Cold(i) is not { Ai: { Squad: var squad } mind } cold || BoardOf(mind, squad) is not { } board) continue;
 
-                if (world.BossLeash.Returning(cold)) continue;
+                if (world.ResidentLeash.Returning(cold)) continue;
 
                 // Cheapest test first: most characters are not due this tick (a far character's step covers several ticks: due when its turn fell in
                 // them, as World.Turn; the think's turn is anchored at Tick + slot, the sweeps' at Tick - slot, so a slot's aggro look and its think
@@ -1229,6 +1240,7 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
         if (mind.Goal is not { } current || !PlanContext.Stepped(current)) return;
         if (Displaced(world, slot, mind)
             || current.Task.Type is TaskType.StandAtGuardNodeHomebuilding or TaskType.StandAtGuardNodeHomebuildingIndoorsOnly
+                or TaskType.StandAtGuardNodeHometownOutside
             && (mind.HomeGuardPostLost || NodeGoalFindsNothing(mind, board, current.Task.Type)))
         {
             mind.HomeGuardPostLost = false;
@@ -1972,6 +1984,8 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
     /// </summary>
     (Vector3 Centre, float Scatter) PatrolArea(World world, Squad squad, Blackboard board, Vector3 from)
     {
+        if (Progression.HubPedestrians.StreetOf(squad) is { } street) return (street.Position, PatrolScatter);
+
         var town = SquadTown.Of(world, squad, board, homeFallback: true);
         if (town.Site >= 0)
         {
@@ -2166,10 +2180,19 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
 
     /// <summary>
     /// A worker is at its workplace: within the building's work range of its marker from where the worker stands (<see cref="WorkMarker"/>,
-    /// <see cref="AtWork"/>).
+    /// <see cref="AtWork"/>), no wall between (<see cref="BehindWall"/>).
     /// </summary>
     internal bool AtWorkplace(World world, in CharacterHot n, TownBuilding b) =>
-        AtWork(in n, WorkMarker(world, b, n.Position), WorkRangeOf(b));
+        AtWork(in n, WorkMarker(world, b, n.Position), WorkRangeOf(b)) && !BehindWall(world, b, n.Position);
+
+    /// <summary>
+    /// Whether the wall of the house workplace <paramref name="b"/> stands in is between it and a worker at <paramref name="at"/>
+    /// (<see cref="Construction.SiteReach.ThroughWall(World, Construction.BuildSite, Vector3)"/>; an outpost's machine by its site).
+    /// </summary>
+    static bool BehindWall(World world, TownBuilding b, Vector3 at) =>
+        b.RuntimeKey is { } id && world.Buildings.Find(id) is { } site
+            ? Construction.SiteReach.ThroughWall(world, site, at)
+            : Construction.SiteReach.ThroughWall(world, b.Position, at, b.Key);
 
     /// <summary>
     /// A worker is within <paramref name="reach"/> of <paramref name="point"/>, or twice that once it has stopped (the original's arrival doubles
@@ -2182,6 +2205,16 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
         bool stopped = n.Velocity.X * n.Velocity.X + n.Velocity.Z * n.Velocity.Z <= 1;
         float r = stopped ? 2 * reach : reach;
         return dx * dx + dz * dz <= r * r;
+    }
+
+    /// <summary>
+    /// Whether a worker walking or standing is so near <paramref name="point"/> that it could work from there (<see cref="AtWork"/> at a standstill):
+    /// the wall between is asked for only then, not on the way across the town.
+    /// </summary>
+    static bool NearWork(in CharacterHot n, Vector3 point, float reach)
+    {
+        float dx = n.Position.X - point.X, dz = n.Position.Z - point.Z;
+        return dx * dx + dz * dz <= 4 * reach * reach;
     }
 
     /// <summary>
@@ -2312,16 +2345,20 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
         _liveJobWork.Clear();
         if (world.Machines.Count == 0) return;
 
-        Production.ProductionSystem.ForEachJobOperator(world, this, static (ai, site) => ai.CountLiveJobWork(site));
+        Production.ProductionSystem.ForEachJobOperator(world, this, static (ai, site) =>
+        {
+            ai.CountLiveJobWork(Production.ProductionSystem.WorkplaceKey(site));
+        });
     }
 
     /// <summary>
-    /// Adds one explicit operator at <paramref name="site"/> to <see cref="_liveJobWork"/> when it names a known town or outpost workplace.
+    /// Adds one explicit operator to <see cref="_liveJobWork"/> when its workplace key names a known town or outpost workplace.
     /// </summary>
-    void CountLiveJobWork(string site)
+    internal void CountLiveJobWork(string key)
     {
-        if (_townPlaces.FindWorkplace(Production.ProductionSystem.WorkplaceKey(site)) is { } b)
-            _liveJobWork[b] = _liveJobWork.GetValueOrDefault(b) + 1;
+        if (_townPlaces.FindWorkplace(key) is not { } building) return;
+
+        CollectionsMarshal.GetValueRefOrAddDefault(_liveJobWork, building, out _)++;
     }
 
     /// <summary>
@@ -3220,7 +3257,7 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
         PackageClass.Contract => package.Signal switch
         {
             12 or 15 => 1,
-            13 or 14 => 2,
+            UntilExSlaveSignal or UntilOutOfDangerSignal => 2,
             _ => 4,
         },
         _ => 4,
@@ -3461,6 +3498,12 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
 
         // It walks to the building's use node nearest it, and its reach is measured from there (getPositionMarker).
         var marker = aimed is null ? workAt : WorkMarker(world, aimed, n.Position);
+        if (aimed is not null && NearWork(in n, marker, mind.WorkRange) && BehindWall(world, aimed, n.Position))
+        {
+            GoRoundTo(world, slot, mind, marker, GiveUp.Target);
+            return;
+        }
+
         if (!ArrivedAtWork(in n, mind, marker) && !GoToSpot(world, slot, mind, Flat(marker), GiveUp.Target, SpeedMode.Walk, mind.WorkRange))
             return;
 
@@ -3733,18 +3776,23 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
     /// Walks to a workstation or training dummy it pretend-operates; true once there, then facing it. Row 221 runs <c>Task_OperateMachine</c> as 87
     /// does, so it stands as a town worker at a workplace (docs/game/buildings-production.md "Work distance"): it walks to the piece's use node
     /// nearest it (the piece's origin without one) and is there within the functionality's <c>use range</c> of it, twice that once stopped, at the
-    /// piece's height; not on the origin, where it stood in a campfire (#1151).
+    /// piece's height and with no wall between (<see cref="ReachesPiece"/>); not on the origin, where it stood in a campfire (#1151).
     /// </summary>
     bool AtPiece(World world, int slot, AiMind mind, HomeSpot piece)
     {
         ref var n = ref world.Characters.Next[slot];
-        var marker = _work.PieceMarkerOf(piece, n.Position, world.Walkability);
-        float reach = _work.PieceRangeOf(piece);
-        bool level = MathF.Abs(n.Position.Y - marker.Y) < Construction.SiteReach.HeightLimit(false, piece.Piece is not null);
+        if (!ReachesPiece(world, in n, piece))
+        {
+            var marker = _work.PieceMarkerOf(piece, n.Position, world.Walkability);
+            float reach = _work.PieceRangeOf(piece);
+            if (NearWork(in n, marker, reach) && Construction.SiteReach.ThroughWall(world, piece.Position, n.Position))
+            {
+                GoRoundTo(world, slot, mind, marker, GiveUp.Seat);
+                return false;
+            }
 
-        bool there = level && AtWork(in n, marker, reach)
-            || GoToSpot(world, slot, mind, Flat(marker), GiveUp.Seat, SpeedMode.Walk, reach, marker.Y, reach);
-        if (!there) return false;
+            if (!GoToSpot(world, slot, mind, Flat(marker), GiveUp.Seat, SpeedMode.Walk, reach, marker.Y, reach)) return false;
+        }
 
         mind.Walking = false;
         mind.FailedWalks = 0;
@@ -3752,6 +3800,26 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
         if (face.X * face.X + face.Z * face.Z > 1e-4f) n.Yaw = StrictMathF.Atan2(face.X, face.Z);
         return true;
     }
+
+    /// <summary>
+    /// Whether a character is where it pretend-operates <paramref name="piece"/> from: within the piece's reach of its marker (<see cref="AtWork"/>),
+    /// at the piece's height, and not outside the wall of the house it stands in
+    /// (<see cref="Construction.SiteReach.ThroughWall(World, Vector3, Vector3)"/>).
+    /// </summary>
+    bool ReachesPiece(World world, in CharacterHot n, HomeSpot piece)
+    {
+        var marker = _work.PieceMarkerOf(piece, n.Position, world.Walkability);
+        return MathF.Abs(n.Position.Y - marker.Y) < Construction.SiteReach.HeightLimit(false, piece.Piece is not null)
+            && AtWork(in n, marker, _work.PieceRangeOf(piece))
+            && !Construction.SiteReach.ThroughWall(world, piece.Position, n.Position);
+    }
+
+    /// <summary>
+    /// Walks a worker outside a house's wall to <paramref name="marker"/> inside, onto the spot itself: a walk that may end anywhere within the
+    /// work reach would end at the wall. One that ended short of the spot counts as failed (<see cref="GoToSpot"/>).
+    /// </summary>
+    void GoRoundTo(World world, int slot, AiMind mind, Vector3 marker, GiveUp giveUp) =>
+        GoToSpot(world, slot, mind, Flat(marker), giveUp, SpeedMode.Walk, height: marker.Y, reach: MovementSystem.SpotArrive);
 
     /// <summary>
     /// A turret guard: runs to the gun of the turret its squad claimed for it, facing its way; without one it stands. The move-task start
@@ -3830,7 +3898,8 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
             return (mind.Squad.HomeCentre, true, null, null, false);
         }
 
-        // 157 Static town guard: the post of its town it holds (ClaimTownPosts).
+        // 157 Static town guard: the post of its town it holds (ClaimTownPosts). One that just took the goal has none until the next claims and
+        // makes for its home's nodes meanwhile (engine choice).
         if (type == TaskType.StandAtGuardNodeHometownOutside && !mind.HomeUnreachable && mind.TownPost is { Spot: var post })
             return (Flat(post.Position), true, post.Position.Y, post.Yaw, true);
 
@@ -3975,11 +4044,12 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
     /// Whether a node goal finds no node: the character has no home building, or its home has none of the goal's type (a guard post retries with
     /// general nodes, nothing else does; 38 / 268 also find none when every guard and general node of the home is held by others, so
     /// <c>FUN_14099e920</c> returns null and <c>FUN_14050f800</c> refuses the plan). A character whose home is out of reach keeps its post. 157
-    /// Static town guard is left out: it draws a post of any building of its town (<see cref="TownPlaceClaims.ClaimTownPosts"/>), not of its home.
+    /// Static town guard looks in its town, not its home (<see cref="TownGuardFindsNothing"/>).
     /// </summary>
     bool NodeGoalFindsNothing(AiMind mind, Blackboard board, TaskType type)
     {
-        if (!IsNodeGoal(type) || type == TaskType.StandAtGuardNodeHometownOutside || mind.HomeUnreachable) return false;
+        if (type == TaskType.StandAtGuardNodeHometownOutside) return TownGuardFindsNothing(mind, board);
+        if (!IsNodeGoal(type) || mind.HomeUnreachable) return false;
         if (board.Home is not { } home) return true;
         if (GuardsGatePost(board, type)) return mind.GatePost is null && board.GatePostsFree <= 0;
         if (type is TaskType.StandAtGuardNodeHomebuilding or TaskType.StandAtGuardNodeHomebuildingIndoorsOnly)
@@ -3988,6 +4058,15 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
         var kind = type == TaskType.StandAtShopkeeperNode ? HomeSpotKind.Shopkeeper : HomeSpotKind.General;
         return Pick(home, kind, 0) is null;
     }
+
+    /// <summary>
+    /// Whether 157 Static town guard finds no post (<c>FUN_14099f1a0</c>): the character holds none, of its town or of its home gate, and its town
+    /// has none free, as a town whose buildings have no doors (a Hive Village: its soldiers went home on 157 instead of patrolling, #4126).
+    /// </summary>
+    bool TownGuardFindsNothing(AiMind mind, Blackboard board) =>
+        mind.TownPost is null
+        && GateSpot(board, mind, TaskType.StandAtGuardNodeHometownOutside) is null
+        && !_claims.HasFreePost(_townPlaces.Of(board.HomeTown).Posts);
 
     /// <summary>
     /// The <paramref name="index"/>-th spot of a kind (null: any node, <see cref="HomeSpot.IsNode"/>, shopkeeper nodes left out with
@@ -4301,7 +4380,7 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
 
     /// <summary>
     /// Sends it walking (or running) to a point, unless it is going there already (<see cref="TaskStart.StartOwn"/>, as <see cref="Become"/>). A
-    /// walk out of a building shut by locked doors it has no way through is not planned (state 60, <see cref="Locks.LockSystem.CanLeave"/>): it
+    /// walk out of a building shut to it that it has no way out of is not planned (state 60, <see cref="Locks.LockSystem.CanLeave"/>): it
     /// stands, the walk neither arrived nor failed, so the next act-out asks again.
     /// </summary>
     internal static void WalkTo(World world, int slot, Vector2 to, byte mode)
@@ -4314,7 +4393,7 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
 
         ref var n = ref world.Characters.Next[slot];
         if (n.Task == (byte)CharacterTask.GoTo && Vector2.DistanceSquared(n.Goal, to) < 1
-            && ((n.Flags & (ushort)MoveFlags.AnyPath) != 0 || world.Characters.Cold(slot)?.DoorWay is not null))
+            && (n.Flags & (ushort)MoveFlags.OnItsWay) != 0)
         {
             n.Mode = mode;
             return;
@@ -4772,10 +4851,10 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
         if (board.BarWaits) _rules.RetryTable(board);
 
         // A contract that ended: its leader says the package's contract end talk to the employer (event 30, FUN_14026a110).
-        if (board.TakeEnded() is { Package.ContractEndTalk: { } talk, Target: var employer } && !squad.Leader.IsNone)
+        if (board.TakeEnded() is { Package: { ContractEndTalk: { } talk } ended, Target: var employer } && !squad.Leader.IsNone)
         {
             world.Defer(new Dialogue.DialogueEvent(squad.Leader, employer, Dialogue.DialogueSystem.ContractJobEnded, talk)
-                { Tick = world.Tick + 1 });
+                { Tick = world.Tick + 1, EndedContract = ended.Id });
         }
 
         board.Crowd.Clear();
@@ -5417,7 +5496,14 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
         // keeps its residents' record (#1567: a Mercenary guild squad's template on Blister Hill's bar refused its beds).
         if (given && home is not null && template is not null)
         {
-            if (NeedsNote(world, home.Key, template)) world.Fixtures.NoteAssigned(home.Key, template);
+            if (world.Fixtures.RecordOf(home.Key) is { Template: { } stamped } && squad.Town >= 0
+                && world.Fixtures.IsHousemateOf(data, squad.Town, home.Key, stamped, template))
+            {
+                // Repair saves written before 2963fbb90 where a housemate squad overwrote its host resident's designation and template (#3447).
+                world.Fixtures.NoteMade(home.Key, template);
+                world.Fixtures.NoteAssigned(home.Key, template);
+            }
+            else if (NeedsNote(world, home.Key, template)) world.Fixtures.NoteAssigned(home.Key, template);
             else world.Fixtures.NoteHoused(home.Key, template);
         }
 
@@ -5619,10 +5705,12 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
     }
 
     /// <summary>
-    /// Whether a human faction's ownership keeps a resident of another faction out of building <paramref name="key"/> of town <paramref name="town"/>
-    /// (<see cref="FixtureRegistry.HumansKeepResidentsOut"/>).
+    /// Whether building <paramref name="key"/> of town <paramref name="town"/> is no home for a town's squad: a human faction's ownership keeps a
+    /// resident of another faction out (<see cref="FixtureRegistry.HumansKeepResidentsOut"/>), or a code mod took it over or ruined it
+    /// (<see cref="FixtureRegistry.IsLostToMod"/>).
     /// </summary>
-    bool KeepsResidentsOut(World world, int town, string key) => world.Fixtures.HumansKeepResidentsOut(world, data, town, key);
+    bool KeepsResidentsOut(World world, int town, string key) =>
+        world.Fixtures.IsLostToMod(key) || world.Fixtures.HumansKeepResidentsOut(world, data, town, key);
 
     /// <summary>
     /// Whether building <paramref name="key"/> is for sale to a faction a human plays (<see cref="FixtureRegistry.SalePrice"/>).
@@ -5651,13 +5739,19 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
     }
 
     /// <summary>
-    /// The packages and template <see cref="Attach"/> gives a squad: a debug spawn's group (<see cref="Squad.DebugPatrol"/>) its patrol package at
-    /// slot 0 with no template (so no faction fallback), when the data has it; else its template's (<see cref="TemplateOf"/>).
+    /// A debug group or a Hub street resident uses its walking package at slot zero without a faction fallback, including after a load.
+    /// Other squads use their own template.
     /// </summary>
-    (IReadOnlyList<SlottedPackage> Packages, SquadTemplate? Template) PackagesOf(Squad squad) =>
-        squad.DebugPatrol && data.Ai.Package(DebugPatrolPackage) is { } patrol
-            ? ([new SlottedPackage(0, patrol)], null)
-            : TemplateOf(squad.TemplateId);
+    (IReadOnlyList<SlottedPackage> Packages, SquadTemplate? Template) PackagesOf(Squad squad)
+    {
+        if (squad.DebugPatrol && data.Ai.Package(DebugPatrolPackage) is { } patrol)
+            return ([new SlottedPackage(0, patrol)], null);
+
+        if (Progression.HubPedestrians.StreetOf(squad) is not null && data.Ai.Package(Progression.HubPedestrians.Walk) is { } walk)
+            return ([new SlottedPackage(0, walk)], null);
+
+        return TemplateOf(squad.TemplateId);
+    }
 
     /// <summary>
     /// The squad's own building: the one its town gave it (<see cref="Squad.HomeBuilding"/>, docs/game/factions-squads-towns.md "Town residents");
@@ -5673,13 +5767,13 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
         bool players = world.Players.IsPlayed(squad.Faction);
         if (squad.HomeBuilding is { } given)
         {
+            bool lostToMod = world.Fixtures.IsLostToMod(given.Key);
             if (players || !KeepsResidentsOut(world, squad.Town, given.Key)) return given;
 
-            // Bought before the squad came into the world, or in a save from before a bought house's squads moved out; taken over by a code mod, it is
-            // given another house as Evict gives one.
-            bool takenOver = world.Fixtures.IsTakenOver(given.Key);
-            Rehome(world, squad, takenOver ? HouseForSale(world, squad, given.Key) : null);
-            if (takenOver) Trading.TradeSystem.LoseBuilding(world, given.Key);
+            // Bought before the squad came into the world, or in a save from before a bought house's squads moved out; taken over or ruined by a code
+            // mod, it is given another house as Evict gives one.
+            Rehome(world, squad, lostToMod ? HouseForSale(world, squad, given.Key) : null);
+            if (lostToMod) Trading.TradeSystem.LoseBuilding(world, given.Key);
             return squad.HomeBuilding;
         }
 
@@ -5791,7 +5885,8 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
 
     /// <summary>
     /// The home a squad moving out of a building a code mod took over or ruined is given (engine API, not in the original): one of its town's houses
-    /// that is for sale (<see cref="Locks.FixtureRegistry.SalePrice"/>), at random, never <paramref name="leaving"/>; null when there is none.
+    /// that is for sale (<see cref="Locks.FixtureRegistry.SalePrice"/>), at random, never <paramref name="leaving"/>, one a mod took over, a ruin or
+    /// one still being rebuilt; null when there is none.
     /// The original's purchase looks for one too and never finds it: its finder (<c>FUN_14099e6e0</c> through <c>FUN_1409fc2e0</c>) takes the house
     /// function's number 19 as a bit mask and so asks for BF_ANY, MINE and REFINERY, and a house, function 19 also without a functionality, is
     /// in none of them (<b>Verified</b>, docs/game/ui-screens.md).
@@ -5799,8 +5894,9 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
     TownBuilding? HouseForSale(World world, Squad squad, string leaving)
     {
         if ((uint)squad.Town >= (uint)data.Sites.Count) return null;
+        var fixtures = world.Fixtures;
         var houses = data.Sites[squad.Town].Buildings
-            .Where(b => b.Key != leaving && ForSaleToPlayers(world, b.Key)).ToList();
+            .Where(b => b.Key != leaving && !fixtures.IsLostToMod(b.Key) && !fixtures.RuinOrUnfinished(b) && ForSaleToPlayers(world, b.Key)).ToList();
 
         if (houses.Count == 0) return null;
         ulong roll = Rng.Hash(world.Seed, (ulong)squad.Id, RngPurpose.Think, SeedSalts.AiRehome ^ (ulong)world.Tick << 8);
@@ -5918,6 +6014,9 @@ public sealed partial class AiSystem(PopulationData data, AiSettings? settings =
             PackageClass.Refugee => _system.RefugeeFinished(_world, _squad, board),
             PackageClass.WarBase or PackageClass.WarAssault or PackageClass.WarAssaultCannibal => _system.OutOfCampaign(_world, _squad),
             PackageClass.CampaignDefend => _system.CampaignDefendFinished(_world, board),
+            PackageClass.Contract when board.Contract == package && package.Signal == UntilExSlaveSignal => SlavesAreFree(_world, _squad),
+            PackageClass.Contract when board.Contract == package && package.Signal == UntilOutOfDangerSignal =>
+                _system.OutOfDanger(_world, _squad, board),
             _ => false,
         };
 

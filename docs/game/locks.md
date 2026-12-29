@@ -201,8 +201,9 @@ Same targets as picking; Task_CutLock / Task_BruteForceLock share the shackle ta
   - Meitou ([simulation](../simulation.md#cages-beds-and-locks)): `DoorPlan` runs this search for NPC attackers whose target is shut in.
   - **Animals**: an animal's attack 227 (0x20) needs 59 too (**Verified**, row table), but the only provider of 59, row 85, is registered 0x41, so
     no plan of its attack bashes a house door, although 81 / 226 / 287 (0x21) are in its repertoire. Gates are another chain (90: 122, 121, 123, all with
-    0x20). Not checked in the running original. Meitou (engine choice): an NPC animal bashes a house door as a person does. Played with the row table's
-    rule, four Bonedogs stood at their place in the fight for as long as the door held.
+    0x20). Not checked in the running original. Meitou (engine choice): an NPC animal bashes a locked house door as a person does. Played with the row table's
+    rule, four Bonedogs stood at their place in the fight for as long as the door held. A closed unlocked door it neither opens nor bashes, as in the
+    original (`DoorPlan.BashDesire`): it gives the target behind it up.
   - **Gates** (123/290 Bashing gate, [table](ai-tasks.md)). Every walk row (1, 29, 67, 82, 163, 199) needs
     `DESTINATION_NOT_BLOCKED_BY_FORTIFICATIONS` (90; **Verified**, registered by name in the condition table `FUN_140610250`, evaluator
     `FUN_140597160` via `FUN_1405a28a0`): true when the walker's gate code (`amInsideTownWalls`, slot 0x118) equals the destination's, or
@@ -242,6 +243,9 @@ damaged one (`DoorView.Damaged`: progress below 1, not broken) Repair before Unl
 
 ## Doors
 
+- **Verified** against the intact base-game collision meshes with `BuildingFootprints.MeshDoors`. Door 0 faces local +X
+  on the Bughouse and L-House. It faces +Z on the Storm House, Longhouse, Watchtower, Y-House, Stephouse, Snailhouse
+  and Stationhouse. The Storm House and Snailhouse entrances are offset toward negative X.
 - Door object fields (**Verified**: save writer `DoorStuff` slot 148 / reader 149): `state` (+0x380: 0 closed, 1 open,
   2 opening, 3 closing; this is not the DoorState enum), `doa` open amount (+0x37c, 0..1), `broken` (+0x3ec), `gatecode` (+0x378, written only:
   the reader sets the code to -1, [gate codes](pathfinding.md#gate-codes)), `wants lock` (+0x384), and the lock (`lock lvl`, `locked`, `broken`,
@@ -292,6 +296,8 @@ damaged one (`DoorView.Damaged`: progress below 1, not broken) Repair before Unl
   **Verified** (1.0.68, [task rows](ai-tasks.md) and repertoire selection `FUN_14060e840`): 84/85 and 74/72 register for 0x41, excluding
   the animal repertoire (0x20). Walking through a shut door cannot open it for an animal. Bash rows 81/226/287 include animals (0x21).
   Meitou checks row 72 in `LockSystem.ScanWalker` and `WayThrough`, including at gates and inn doors (#3372).
+  Meitou's paths know locked doors only, so an animal's path may lead through a closed unlocked house door: `ScanWalker` stops it there as at a
+  locked one, and a closed house counts as shut to it for its fights and orders (`LockSystem.IsShutTo`, #4207). At a gate it is only held by the leaf.
   Meitou's accessibility checks and navmesh share `FixtureRegistry.BlocksPaths`: a locked leaf already open to the threshold permits passage.
   **Observed** (#1512 save, headless): the player shop's door was fully open with its lock still set. Lord Nagata stayed inside before the fix
   and walked out toward his bed with the shared check.
@@ -310,17 +316,24 @@ damaged one (`DoorView.Damaged`: progress below 1, not broken) Repair before Unl
   weapon drawn); else the plan fails, and a player's move order (B list !24, !83, 60, 90, 59: the leaving test first) shows 59's text "I can't get
   there." (`FUN_140610250`). 185 Cutting shackles has list A !114 (shackles), so it never serves a door (**Verified**, row table), and the context menu offers it only on locked shackles: a door's, container's or cage's Use Tools is 285 (**Verified**, `FUN_1407a6bc0`: 0xb9 only for a locked armour item and a character wearing one, 0x11d for the door, container and cage locks). `isObjectMine` (`FUN_1405a3c10`): the door's building has the walker's platoon among its
   resident squads, or the walker's faction owns it (faction `+0x80`), or the door's faction is the walker's (a player cage of the walker's own
-  faction is excluded); no alliance term. So a walker whose door it is unlocks it (0.3 per second) and opens it; anyone else stays in, or out,
+  faction is excluded); no alliance term. So a walker whose door it is unlocks it (0.3 per second) and opens it, but 80's desire is 0 for the
+  player's faction (`FUN_140599100`, **Verified**), so the player's people stay in a house the player has locked until its door is unlocked, by the
+  player or by one of them who comes in from outside (78, 1.0). **Observed** (1.0.68, no mods, a base with two of its people in a locked house): both
+  stayed there, one "Aimless" with an Engineer job, and its move order gave "I can't get out of here."; a third, ordered in from outside, walked to the door, unlocked
+  it and went in, and then the first walked out and took up its job. Anyone else stays in, or out,
   unless the bash desire is above 0 (not in its home town: a bandit, a hostile, or a non-trader, non-civilian faction); a plan with no row of
   desire above 0 fails (**Verified**, [planner](ai-tasks.md#planner)). A player's move order (29) lists 60 too, and an order whose plan fails
   shows the failing state's text ([planner](ai-tasks.md#planner)): 60's is "I can't get out of here." (condition table `FUN_140610250`). Meitou
   (`LockSystem.WayThrough`: `WayOut` / `WayIn`, `CanLeave`, `CanEnter`, `StartDoorWay`): a walk out of a shut building without a way is not
   started (the AI stands; a player's move order waits with that text), nor a player's move into another shut building without a way in ("I can't
   get there."); a walker stopped at a locked door, or standing in a shut building with a walk leading out (`LeaveSweep`), walks to the
-  building's door on its side (the paths stop at the shut doors), as does an NPC on its way into a shut house of its own, or to a post on
-  its roof, from wherever it is (`LockSystem.HouseOnTheWay`: its path ends at the reachable point nearest its goal, for a bed upstairs perhaps on
-  the town wall beside the house; a shut gate in between comes first, `LockSystem.GateOnTheWay`; until it is at the lock, others may work it),
-  unlocks its own (3.3 s), bashes another's (Burglary booked, the blows of the
+  building's door on its side (the paths stop at the shut doors), as does anyone on the way into a shut house of their own, or to a post on
+  its roof, from wherever they are (`LockSystem.HouseOnTheWay`: the path ends at the reachable point nearest the goal, for a bed upstairs perhaps on
+  the town wall beside the house; a shut gate in between comes first, `LockSystem.GateOnTheWay`; until they are at the lock, others may work it).
+  The door comes before the path is searched (`LockSystem.DoorFirst`); the walk keeps its goal, only its path leads to the door first
+  (`CharacterCold.DoorSpot`, `MovementSystem.LegGoal`), and a task that asks for its walk again meanwhile, a builder's or a medic's, waits for the
+  door (`LockSystem.KeepsWay`). Someone held at a door is still on its way (`MoveFlags.OnItsWay`): the doubled reach of one that has stopped is not
+  theirs, which would serve them through the wall. The walker unlocks its own (3.3 s), bashes another's (Burglary booked, the blows of the
   attackers' bash; never a gate, which its own rows bash, [gates](#doors)) or, on its way in where the restricted rows are offered (an NPC, a
   player's character on an order: `LockSystem.Restricted`), cuts (`Lockpicking.CutLock`) or picks it (`Lockpicking.Step`, the pick's clip and
   floaters), and walks on once it is open; anyone else stops at the door ("It's locked." for the player), except a lift's or a talk's own walk
@@ -681,7 +694,7 @@ Meitou registers them as outdoor fixtures using their level placement and bed ma
 
 ### Building record
 
-The house keeps, from the squads housed in it (**Verified**, decompile): designation `+0xc4`, public byte `+0xc8` and the squad template `+0xf0`. `FUN_14057f1f0` (house setup for a template) writes the template's `building designation` only while the house has none and its `public day` every time (the last setup wins); `FUN_14057f4c0` (a platoon made at the building) writes the designation over any value, a 0 included; `FUN_140553210` (a squad assigned) stores its template every time and the designation while none is set; `FUN_140792570` (a saved platoon's home handle at load) writes the designation while none is set. Readers: the bar, shop and public tests of the town places, `FUN_140330ab0` (bed cost: `public beds` and `bed usage cost` of the stored template, the stored designation for the bar exception). Meitou: `FixtureRegistry.RecordOf` (`BuildingRecord`), written by `PopulationSystem.Spawn` / `SpawnSquad` and `AiSystem.Attach` (a squad's given home only: a bar squad or roamer has none in the original, so the building Meitou picks for one leaves the record alone; a saved record holding a template no squad given that home has is such a squad's stamp from older Meitou saves and is repaired by the residents attaching, engine choice; #1567: a Mercenary guild squad's template on Blister Hill's bar, whose `Shop bar holy large` has `public beds` and BD_BAR, made its beds answer "This isn't mine"; **Observed**: the issue's save holds that record, UWE's record those fields), hashed with the registry, saved into the building's state of a registered building as `meitou designation`, `meitou template` and `is public day` (the player's toggle wins). A building with no record (a town not made yet, a save from before) falls back to its level data's residents template.
+The house keeps, from the squads housed in it (**Verified**, decompile): designation `+0xc4`, public byte `+0xc8` and the squad template `+0xf0`. `FUN_14057f1f0` (house setup for a template) writes the template's `building designation` only while the house has none and its `public day` every time (the last setup wins); `FUN_14057f4c0` (a platoon made at the building) writes the designation over any value, a 0 included; `FUN_140553210` (a squad assigned) stores its template every time and the designation while none is set; `FUN_140792570` (a saved platoon's home handle at load) writes the designation while none is set. Readers: the bar, shop and public tests of the town places, `FUN_140330ab0` (bed cost: `public beds` and `bed usage cost` of the stored template, the stored designation for the bar exception). Meitou: `FixtureRegistry.RecordOf` (`BuildingRecord`), written by `PopulationSystem.Spawn` / `SpawnSquad` and `AiSystem.Attach` (a squad's given home only: a bar squad or roamer has none in the original, so the building Meitou picks for one leaves the record alone; a saved record holding a template no squad given that home has is such a squad's stamp from older Meitou saves and is repaired by the residents attaching, engine choice; #1567: a Mercenary guild squad's template on Blister Hill's bar, whose `Shop bar holy large` has `public beds` and BD_BAR, made its beds answer "This isn't mine"; **Observed**: the issue's save holds that record, UWE's record those fields; a housemate squad leaves an owning resident's template and designation in place, `AiSystem.Attach` repairs housemate stamps written before #3447's fix, and `BedSystem.Cost` resolves housemate templates via `FixtureRegistry.HostResidentOf`), hashed with the registry, saved into the building's state of a registered building as `meitou designation`, `meitou template` and `is public day` (the player's toggle wins). A building with no record (a town not made yet, a save from before) falls back to its level data's residents template.
 
 ## Torture racks
 

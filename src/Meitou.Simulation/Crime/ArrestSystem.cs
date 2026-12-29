@@ -53,8 +53,10 @@ public sealed record ArrestSettings
     /// <summary>
     /// Fixes option (Meitou, on by default): an arrest order does not lift its downed target while no cage is free for it or while another
     /// character of the guard's faction carries it (<see cref="ArrestSystem.LiftHeld"/>, #339), and no goal lifts a body the character has no goal
-    /// to take anywhere (<see cref="Kidnap.TownGoals.NowhereToTake"/>, #3443), and a member that lifted its squad's leader does not lay them down
-    /// for a goal goal 142 would interrupt to lift them again (<see cref="Ai.TierRungs"/>, #3605). Off: it lifts either way, as the game does.
+    /// to take anywhere (<see cref="Kidnap.TownGoals.NowhereToTake"/>, #3443), and a member that lifted its squad's leader or a kidnap victim does
+    /// not lay them down for a goal that 142 or 254 would interrupt to lift them again (<see cref="Ai.TierRungs"/>, #3605, #4202), and no kidnapper
+    /// lifts a victim while the cages it would go to are all full (<see cref="Kidnap.KidnapSystem.NowhereToTake"/>). Off: it lifts either
+    /// way, as the game does.
     /// </summary>
     public bool LiftFix { get; init; } = true;
     /// <summary>
@@ -1600,10 +1602,10 @@ public sealed partial class ArrestSystem(CrimeSystem crimes, GameConstants const
     /// <summary>
     /// The town duties, resolved on first use.
     /// </summary>
-    Kidnap.TownDutySystem? TownDuties(World world) => _townDuties ??= world.SystemOf<Kidnap.TownDutySystem>();
+    internal Kidnap.TownDutySystem? TownDuties(World world) => _townDuties ??= world.SystemOf<Kidnap.TownDutySystem>();
 
     /// <summary>
-    /// Readies a server's arrest look round on the tick thread (<see cref="ArrestGoals"/>): what its finders resolve or make on first use, the town
+    /// Readies the arrest look round on the tick thread (<see cref="ArrestGoals"/>): what its finders resolve or make on first use, the town
     /// duties, the senses and the cage list.
     /// </summary>
     internal void PrepareLookRound(World world)

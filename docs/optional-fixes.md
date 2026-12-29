@@ -183,6 +183,18 @@ original's behaviour), or is to get one.
 - **Fix** (Fixes setting "Freed prisoners always thank you", `World.FreedThanksFix`, on by default): event 13 goes through the cut-in
   (`DialogueSystem.ThanksCutIn`, `CutIn`), which ends the freed character's own conversation still running and then fires the event.
 
+## A raid led by a prisoner (#4000)
+
+- **Original** (**Observed**, read in the decompile of 1.0.68 `kenshi_x64.exe`, not played): a campaign starts when one of its `special leader`s is
+  alive and free (`FUN_1409c4ed0`), but the gathering takes the first one in the list who is in the world (`FUN_1409c5040`), without asking whether
+  he is a prisoner, and makes the new squads at his place (`FUN_1409c4150`). `HN Assault (Phoenix kidnap) valtena alive` lists Seta before
+  Valtena, so with Seta in the player's cage and Valtena free the raid appears round the cage, inside closed walls, and follows whoever carries
+  Seta ([campaigns](game/factions-squads-towns.md#campaigns)).
+- **Fix** (Fixes setting "Prisoners don't lead raids", `World.CaptiveLeaderFix`, on by default): `PopulationSystem.GatherLeader` passes over a
+  leader whose unique state is 2 (imprisoned), the state the world states read, and the next one leads. With nobody left the squads gather as for
+  a campaign without a special leader. A raid already gathered keeps its leader, also when he is captured on the way. Off keeps the
+  original's choice.
+
 ## Slave hunger flickers at the floor (#756, #1931)
 
 - **Original** (**Verified**, decompile of `FUN_14088a8f0` and `FUN_14064da70`, and in-game harness on 1.0.65,
@@ -318,3 +330,61 @@ original's behaviour), or is to get one.
   truncated int bonus across all fitted arm and leg prosthetics, and `DamageFormulas.Unarmed` adds it to the fist blow's total before clamping to 1,
   splitting cut and blunt, and applying multipliers (used by combat hits, executions, door bashes and the HUD damage figure). Off leaves the bonus
   unused, as in the game.
+
+## Removing a prosthetic leg knocks the character out
+
+- **Original** (**Verified**, decompile of `FUN_140649320` and `FUN_1405c7e20`, [cut-off and leg loss](game/character-stats.md#cut-off-and-leg-loss)):
+  whenever a standing character (`PS_NORMAL`, posture 0) has a leg at collapse stage > 0 (stump, crushed or under the KO point), `reassessCollapseMode`
+  transitions posture 0 to 2 and `setProneState` unconditionally writes 3.0 to `knockoutTimer`. Unequipping a fitted prosthetic leg leaves a stump
+  while posture is still 0, so the next medical tick knocks the character unconscious for 3 s; waking near enemies with no conscious ally enters
+  playing dead, and ordering get-up after refitting the leg pays Toughness XP repeatedly without taking a hit.
+- **Fix** (Fixes setting "Removing a prosthetic leg doesn't knock you out", `World.ProstheticLegKoFix`, on by default): `MedicalState.RemoveReplacement`
+  marks a removed leg (`MedicalContext.NoProstheticLegKo`) so `MedicalState.LegCollapse` transitions straight to crawling (posture 2) without writing
+  the 3 s knock-out timer, including when a standing character swaps in a damaged prosthetic leg. Combat blows, dismemberment, wounds and rack damage
+  to a leg still apply the 3 s knock-out. Off keeps the original 3 s knock-out on prosthetic leg removal.
+
+## Dogs run off with limbs (#3726, #3935)
+
+- **Original** (**Verified**, decompile of 1.0.68 `kenshi_x64.exe`): a dog with a severed limb in its mouth plays in random legs of 1000 to 1400
+  from where it is (`Task_DogLimbRunningPlay`, update `FUN_140336820`), with nothing that holds it near its squad, and neither the fetching
+  (`FUN_1409993a0`) nor the play's nor the chase's desire (`FUN_140599720`, `FUN_140599800`) reads the Hold order. The Bonedog race lists the three
+  goals as urgent, which the chooser weighs before orders and jobs ([dogs' limb play](simulation.md)). So the player's young dogs (age up to 0.95;
+  grown ones only fetch a limb to eat when hungry) run far off with limbs, on Hold too.
+- **Fix** (Fixes setting "Player dogs play near their squad and obey Hold", `World.DogPlayLeashFix`, on by default): a player's dog plays in legs of
+  80 to 180 round its nearest awake squad mate (`CaptiveSystem.StepPlay`), and on Hold it fetches no limb, does not play and chases no other dog
+  (`HeldFromPlay`). Animals of others always keep the original's rules. Off keeps them for the player's too.
+
+## A leftover that does not fit stops a bench (#3932)
+
+- **Original** (**Observed**, read in the decompile of 1.0.68 `kenshi_x64.exe`, not played): a worker at a bench whose output is full empties it by
+  `Task_EmptyMachine` (`FUN_14033cd10`): of the finished item and the leftover ingredients it takes the first one a storage of the town wants. With no
+  room for that one the task fails (`FUN_14050c890`, `+0x26d`) and is planned again the same way (`FUN_14050d080`). So with no storage for the
+  finished item, a storage for the leftover and a pack too full for the leftover, the worker never takes the finished item, though that would
+  fit, and the bench stands still ([bench take](game/buildings-production.md)).
+- **Fix** (Fixes setting "Workers skip leftovers that don't fit", `World.LeftoverSkipFix`, on by default): `ProductionSystem.TakeWanted`
+  passes over a wanted item the worker has no room for and, with none left it can take, takes the finished item before another leftover, so the
+  bench gets room. Off keeps the original's choice.
+
+## Town guards ignore resident shops of another faction
+
+- **Original** (**Verified**, merged base data `rebirth.mod` and decompile/simulation rules): `mini robot workshop adv` (Mongrel, `95790-rebirth.mod`)
+  and `mini robot workshop expensive` (Heng and Heft, `64665-rebirth.mod`) spawn with `faction = Skeletons` (`42088-rebirth.mod`) and a single
+  `Skeleton Doctor` with no shop guards. `Skeletons` has relation 0 with `Mongrel` and `United Cities`, `fundamental type = 9` (`Adventurer`), no
+  `legal system`, and `offers bounties = false`. Because the shop is not allied (`< 50`) with the host town, guards ignore theft, looting, fencing
+  and kidnapping against it (`CrimeSystem.React`, `cares = Friendly(wf, vf)`), alarm investigators skip its suspects (`CrimeSystem.LookForSuspects`),
+  `Protect allies` (`15`/`288`) does not defend it (`AiSystem.ScanAllies`), and neighbouring shops in the same town bypass the fence roll
+  (`TradeSystem.FenceOdds`, `FundamentalType.Adventurer` returning 100% fence chance before the same-town check). Neutral guest shops such as
+  Tech Hunters' `Adventure shop` (`64655-rebirth.mod`) in Shek and United Cities towns are similarly unprotected by city guards.
+- **Fix** (Fixes setting "Town guards protect resident shops", `World.TownProtectsShopsFix`, on by default): `CrimeSystem.IsProtectedTownShop`
+  treats any housed, non-hostile, non-bandit, real resident trader squad that does not buy stolen goods as protected by its own town. Town guards
+  (`LawEnforcement` or `Military` standing in their own home town) witness crimes against those shops (`CrimeSystem.React`), answer alarms
+  against their thieves (`CrimeSystem.LookForSuspects`) and defend them under `Protect allies` (`AiSystem.ScanAllies`), and neighbouring
+  non-fence shops in the same town apply the same-faction fence penalty (`TradeSystem.FenceOdds`) instead of the `Adventurer` bypass. Off keeps
+  the original faction-only checks.
+
+## Groups split up and leave slow members behind
+
+- **Original** (**Observed** in play): each character of a move order searches for itself, so a group can take different ways round an obstacle.
+  In Group speed all are given the slowest one's top speed, but a race with a low acceleration (Garru) reaches it much later and stays behind.
+- **Fix** (Fixes settings "Groups keep to one route", "Groups wait for slow members" and "Everyone starts and turns alike",
+  `UserConfig.GroupTravel`, on by default, not on servers): [group travel](game/group-travel.md).

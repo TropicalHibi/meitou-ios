@@ -272,7 +272,7 @@ The turning parts are the BUILDING_PART records with `rotation function` 5 (ROTA
 3 `Harpoon_Turret`, fcs.def default 3) and sets the `Weapons` switch on the building's object to that name; a shot (`FUN_14043a730`) posts `Attack`
 on the building's object. **Unknown:** the
 idle behaviour of a manned turret without a target. **Meitou:** the simulation fires turrets and publishes who mans which turret and its aim point (`CharacterSnapshot.Turret`, outside the hash).
-`TurretAudio` keeps a display-only copy of each manned turret's parts within 4000 units (stretched by the Sound range, [hearing range](#hearing-range)), turned toward that aim point by the rule above in game time at efficiency 1 (`TurretSounds`, `TurretRig`),
+`TurretAudio` keeps a display-only copy of each manned turret's parts within 4000 units (stretched by the Sound range, [hearing range](#hearing-range)), turned toward that aim point by the rule above in game time at efficiency 1, the turret taken as upright (engine choice: a lean changes only how long the sound runs) (`TurretSounds`, `TurretRig`),
 and posts the two events on an object of its own at the turret (a start beyond 3000 units from the eye is dropped; **engine choice**). The gun mesh turns with the simulation's angles ([render-objects](render-objects.md#turrets)). A shot
 (`SoundKind.TurretShot`) posts `Attack` with `Weapons` set from the gun's `shoot sound` on a pooled object at the muzzle (**engine choice**);
 a GUN_DATA's `meitou shoot sound` and code mods' filters can replace it ([shot sounds](modding.md#shot-sounds)).
@@ -304,7 +304,8 @@ through one helper (`FUN_1405c9a70(char, event, maxSqDist)`): **dropped when the
   An event named exactly `Footsteps` with no override first sets `Armor_Worn` to the body armour's `material type` (Cloth, Leather, Chain, Plate; the heaviest body-slot item, `FUN_1405d28b0`).
 - **Surface** (`CharMovement::vfunc_11` calls `FUN_14065df80` while a character moves; `FUN_1405cafc0` sets the switch, `FUN_140a08c70` names it). **Verified** unless marked. GroundType 0..8 names Sand, Grass,
   Concrete, Wood, Metal, Water, Mud, Snow, Dirt; a RACE with `barefoot` and no boots uses `BFoot_Sand`, `BFoot_Grass`, `BFoot_Wood`, `BFoot_Metal`, `BFoot_Dirt` for those (the rest are shared). The name table has no bound:
-  a type past 8 reads beyond it (one record, `Bridgehead`, has `interior material` 9). In order:
+  a type past 8 reads beyond it. The base game has 9 in the BUILDING `Bridgehead` (`interior material`) and in seven layers of five BIOMES records: the Ashlands' ground, dirt and road,
+  Artery's slope, Blister's dirt, the grass of Canyonlands Crater and Tarsands. Neither the exe, the editor's enum nor the banks' `Surface_Material` switch names it. In order:
   1. Height under 100: `Water`.
   2. The ground ray (`FUN_14065f160`, run for the movement: from 20 units above the character straight down) leaves the hit's collision group and the hit object's handle on the movement. Its masks are `0x7de04` (groups 2,
      9..12, 14, 15..18) when the character is in no building and `0x7f9e00` (groups 9..12, 15..22; no terrain or foliage) when it is in one. The terrain can override a lower hit (**Observed**; gated by a character flag at `+0x1a9` and, in a building, a building property via vfunc `0x330`; not decoded). Group 2 (the terrain,
@@ -327,7 +328,7 @@ through one helper (`FUN_1405c9a70(char, event, maxSqDist)`): **dropped when the
   server and derives Hit and Down from animation layers and body state ([replication](replication.md#derived-effects-replica)).
 - **Voices** (`VO_Bank`, loaded explicitly). A person's `VO_Races` = RACE `sounds` (0..3: Human, Shek, Hive, Robot; other: Human) plus `_Male` / `_Female` unless single-gender; an animal's `Creature_VO` = RACE
   `sounds` less 4 indexing Beak, Bull, Cage, Dog, Duck, Gar, Goat, Gorillo, IronSpider, Leviathan, Pack, Spider, Turtle (below 4: Dog). A landed hit: **50 %** (`random & 8`) `VO_Get_Hit` (animals `VO_Creature_Take_Damage`).
-  Animals only: `VO_Creature_Die` when they go down, `VO_Creature_Victory` for a melee striker whose blow beat the victim's whole squad (`FUN_1404394f0`, [squad defeat](game/factions-squads-towns.md), **Verified**), `VO_Creature_Alert` when a sense pass finds a threat to the animal or its faction where the pass before left none ([senses](game/perception.md#senses), **Verified** `FUN_14085a070`; not tied to a fight's start), `VO_Creature_Passive` on a 20 to 60 s timer (the first up to 100 s; **Verified** `FUN_1405cdf00`: nothing while the animal is down and the timer stays due; in combat mode the call is skipped but the timer still reschedules). People have no
+  Animals only: `VO_Creature_Die` when they go down, `VO_Creature_Victory` for a melee striker whose blow beat the victim's whole squad (`FUN_1404394f0`, [squad defeat](game/factions-squads-towns.md), **Verified**), `VO_Creature_Alert` when a sense pass finds a threat to the animal or its faction where the pass before left none ([senses](game/perception.md#senses), **Verified** `FUN_14085a070`; not tied to a fight's start), `VO_Creature_Passive` on a 20 to 60 s timer (the first up to 100 s; **Verified** `FUN_1405cdf00`: nothing while the animal is down and the timer stays due; in combat mode the call is skipped but the timer still reschedules; none while the game is paused, whose frames skip the character loop `FUN_140786e30`, `FUN_140788a00`, so one that came due then plays at the unpause). People have no
   other voice events in the exe's character code (grunts on swings are inside the attack events' containers).
 - **Character tasks** (all through the same helper unless noted; slots 1 / 2 / 3 of a task are start / update / end): `Character_Build_Loop_Start` and `_Stop` (Build 2, Repair 95), `Character_Medic_Start` / `_Stop` (First aid),
   `Character_Unlock` (loop, 1000 units; started by Task_UnlockDoor, Task_PickLock (also for shackles) and Task_CutShackles (also locks) at their start; Task_BruteForceShackles starts none) stopped by `Character_Unlock_Success` (slot 2 when a roll, cut or
@@ -613,7 +614,8 @@ A node's advanced settings ([node base](formats/wwise-bnk.md#node-base) item 8) 
 or has no parent, sets neither bit 1 nor bit 2, and each play sounds one voice at a time (a sound; a step or uncrossfaded continuous random or sequence
 container; a step switch container with at most one child per value), so counting plays and counting voices are the same. A new play of the node or of
 anything under it (not a child of a play already inside it) on a full object is turned away when bit 0 is set, else the oldest plays are stopped at once.
-Plays that are fading out do not count.
+Plays that are fading out do not count. The mixer indexes root plays by game object in posting order for limits, stops and switches.
+Each block runs the commands queued at its start so voices advance and expire even when a battle keeps posting new sounds.
 A sound that ends while it is heard (stopped by a full limit, by a stop without a fade, or with its object or bank) leaves the mix over one block, as one
 the [voice cap](#voice-cap) silences: cut between two samples it clicked (issue #3822; engine choice, how Wwise ends such a voice is not read).
 Not applied (left unlimited): bit 2 (15 containers of `SFX_General_Bank`; it is set only together with bit 3),
@@ -635,8 +637,10 @@ distance. More reach means more objects and sounds at once, which the [voice cap
 
 The Audio page's Output device row (`UserConfig.AudioDevice`, `audioDevice` in `meitou.user.json`; not in the launcher): Automatic, the system default, or
 one output by OpenAL Soft's name for it, shown without the `OpenAL Soft on ` prefix. A change moves the sound at once. Automatic follows the default when
-it changes; a chosen output that disappears plays on the default until it is listed again, then moves back. A worker
-thread reads the list, the default and the microphones every 0.5 s (`AudioOutput.List`), and the audio thread acts on them when they are there. Read on
+it changes; a chosen output that disappears plays on the default until it is listed again, then moves back. Under Proximity voice chat, the Voice output
+device row (`UserConfig.VoiceOutputDevice`, `voiceOutputDevice`) defaults to Same as game (mixed into the main output); picking a device opens a
+second `AudioOutput` using `ALC_EXT_thread_local_context` (`alcSetThreadContext`) so voice chat plays on that output independently. A worker
+thread reads the list, the default and the microphones every 0.5 s (`AudioOutput.List`, serialised across concurrent outputs), and the audio thread acts on them when they are there. Read on
 the audio thread itself they broke the sound (**Observed**, issue #3822, OpenAL Soft on Windows, one output and two microphones, processor busy: 39 ms
 median and up to 105 ms for all three, against 85 to 93 ms of queued blocks; with the microphones alone a
 steady tone broke off 14 times in 150 s, and never with the worker).

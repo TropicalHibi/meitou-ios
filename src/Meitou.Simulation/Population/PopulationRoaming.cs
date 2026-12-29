@@ -37,9 +37,9 @@ public sealed partial class PopulationSystem
     /// </summary>
     readonly ConcurrentQueue<BuiltRoamer> _builtRoamers = new();
     /// <summary>
-    /// The registry's platoons copied for <see cref="StepPlatoons"/> (a step may remove a platoon).
+    /// A server's roster by id slice, rebuilt on additions and removals.
     /// </summary>
-    readonly List<Platoon> _platoonBuffer = [];
+    readonly PlatoonSlices _slices = new();
     /// <summary>
     /// The player characters' places (XZ) for <see cref="FillPools"/>, listed once per look.
     /// </summary>
@@ -157,7 +157,7 @@ public sealed partial class PopulationSystem
     void StepSquads(World world)
     {
         MoveStandIns(world);
-        StepPlatoons(world, slice: 0, slices: 1);
+        StepPlatoons(world, world.Platoons.All);
     }
 
     /// <summary>
@@ -171,7 +171,7 @@ public sealed partial class PopulationSystem
             if (!world.Beat(_settings.CheckEveryTicks, TickPhases.ServerSquads + slice * TickPhases.ServerSquadGap)) continue;
 
             if (slice == 0) MoveStandIns(world);
-            StepPlatoons(world, slice, TickPhases.ServerSquadSlices);
+            StepPlatoons(world, _slices.Of(world.Platoons, slice));
         }
     }
 
@@ -181,14 +181,13 @@ public sealed partial class PopulationSystem
     void MoveStandIns(World world)
     {
         float dt = _settings.CheckEveryTicks * world.TickSeconds;
-        _platoonBuffer.Clear();
-        _platoonBuffer.AddRange(world.Platoons.All);
+        var platoons = world.Platoons.All;
 
         // The off-screen step (docs/simulation.md "Off-screen tier"): every travelling stand-in moves on, in parallel; each changes only its own
         // platoon and reads nothing another one changes, so the result does not depend on the order. What changes the registry or the world follows,
         // serially, in id order.
         _movers.Clear();
-        foreach (var p in _platoonBuffer)
+        foreach (var p in platoons)
         {
             // a campaign's are moved by it (they follow their leader, StandIn); its orphan timer counts here; a town's own moves only when hired
             if (p.State == PlatoonState.Unloaded && (!p.Pinned || PlatoonContracts.ContractOf(world, p) is not null)) _movers.Add(p);
@@ -198,26 +197,24 @@ public sealed partial class PopulationSystem
         {
             for (int i = job * MoversPerJob, end = Math.Min(_movers.Count, i + MoversPerJob); i < end; i++) StepOffscreen(world, _movers[i], dt);
         });
-        FollowMasters(world, dt);
-        foreach (var p in _platoonBuffer)
+        FollowMasters(world, platoons, dt);
+        foreach (var p in platoons)
         {
             if (p.Held) StepModHold(world, p);
         }
     }
 
     /// <summary>
-    /// The registry's part of the roaming step, in id order, for the platoons of <paramref name="slice"/> (id modulo <paramref name="slices"/>):
-    /// arrivals, loading and unloading.
+    /// Processes arrivals, loading and unloading in id order over a stable roster. A step can change the registry.
     /// </summary>
-    void StepPlatoons(World world, int slice, int slices)
+    void StepPlatoons(World world, IEnumerable<Platoon> platoons)
     {
         float dt = _settings.CheckEveryTicks * world.TickSeconds;
-        _platoonBuffer.Clear();
-        foreach (var p in world.Platoons.All)
-            if (p.Id % slices == slice) _platoonBuffer.Add(p);
 
-        foreach (var p in _platoonBuffer)
+        foreach (var p in platoons)
         {
+            if (RaidRetirement.Due(world, p) && RetireRaidSquad(world, p, world.Grid, false)) continue;
+
             switch (p.State)
             {
                 case PlatoonState.Unloaded:
@@ -241,6 +238,35 @@ public sealed partial class PopulationSystem
                     break;
             }
         }
+    }
+
+    /// <summary>
+    /// The operator may skip the post-release wait. Preview uses the same eligibility and mod vetoes.
+    /// </summary>
+    internal (int Eligible, int Deferred) CleanupRaids(World world, bool preview)
+    {
+        int eligible = 0, deferred = 0;
+
+        // An operator may run before the first tick. Take one position index for the entire sweep.
+        var grid = world.NextGrid();
+        foreach (var p in world.Platoons.All.Where(RaidRetirement.Released).ToArray())
+        {
+            if (RetireRaidSquad(world, p, grid, preview)) eligible++;
+            else deferred++;
+        }
+
+        return (eligible, deferred);
+    }
+
+    /// <summary>
+    /// Remove through the regular platoon path so inventories, the save and removal observers agree.
+    /// </summary>
+    bool RetireRaidSquad(World world, Platoon p, SpatialGrid grid, bool preview)
+    {
+        if (OriginalKeeps(p) || !RaidRetirement.Safe(world, _data, p, grid) || DespawnVetoed(world, p)) return false;
+
+        if (!preview) Despawn(world, p);
+        return true;
     }
 
     /// <summary>
@@ -349,7 +375,8 @@ public sealed partial class PopulationSystem
         // One that has not moved has not left, wherever in the town it stood: at a gate or in a house past the reach, which a stand-in cannot test
         // with the town out of the world. Slaves are moved in the serial pass (FollowMasters).
         bool moved = p.Position != from || p.MasterPlatoon >= 0;
-        if (moved && p.Stay is { } stay && !p.Wild && LeftTown(world, stay.Town, p.Position)) p.Stay = stay.OnTheRoad;
+        if (moved && p.Stay is { } stay && (!p.Wild || p.ModDrafted) && LeftTown(world, stay.Town, p.Position))
+            p.Stay = stay.OnTheRoad;
     }
 
     /// <summary>
@@ -427,9 +454,10 @@ public sealed partial class PopulationSystem
     /// </summary>
     void StandIn(World world, Platoon p, float dt)
     {
-        // a wild one stays where it was; a campaign moves its own; a hired squad follows its employer; a town's own saved squad stays where it was
-        if (p.Wild || p.Campaign is not null) return;
-        if (FollowEmployer(world, p, dt) || p.Pinned || p.MasterPlatoon >= 0) return;
+        // a wild one stays where it was; a campaign moves its own; a hired squad follows its employer; a town's own saved squad stays where it was,
+        // and so does one a code mod drafted and holds no more
+        if (p.Wild && !p.ModDrafted || p.Campaign is not null) return;
+        if (FollowEmployer(world, p, dt) || p.Pinned || p.ModDrafted || p.MasterPlatoon >= 0) return;
 
         // GOHOME only issues a goto (FUN_1407ee790, Verified): the mover's speed is reset to 0 each step and only the platoon-handle branch (meaning
         // Unknown, none in Meitou) sets 55, so it stands still.
@@ -487,9 +515,9 @@ public sealed partial class PopulationSystem
     /// activated again (serial: reads the master platoon's updated position). Clears <see cref="Platoon.MasterPlatoon"/> once the master is gone or
     /// no living slave in the platoon still obeys it.
     /// </summary>
-    void FollowMasters(World world, float dt)
+    void FollowMasters(World world, IEnumerable<Platoon> platoons, float dt)
     {
-        foreach (var sp in _platoonBuffer)
+        foreach (var sp in platoons)
         {
             if (sp.MasterPlatoon < 0 || world.Platoons.Find(sp.Id) is null) continue;
 
@@ -1534,7 +1562,8 @@ public sealed partial class PopulationSystem
         // keeps its characters' places.
         var anchor = p.Stored?.Anchor ?? p.Saved?.Anchor;
         bool travelled = anchor is not { } a || Vector2.DistanceSquared(a, p.Position) > 1;
-        if (travelled && !TownBound(world, p) && !p.Wild) p.Position = ActivationSpot(world.Walkability, p.Position);
+        if (travelled && !TownBound(world, p) && (!p.Wild || p.ModDrafted))
+            p.Position = ActivationSpot(world.Walkability, p.Position);
 
         ulong seed = world.Seed;
         var position = p.Position;
@@ -1608,9 +1637,10 @@ public sealed partial class PopulationSystem
         var customizers = CustomizersOf(world);
         long tick = world.Tick;
         int siteIndex = p.Origin;
+        var states = StatesOf(p);
         if (_work is null)
         {
-            var built = BuildRoamer(p.TemplateId, p.Faction, p.Key, seed, position, p.MemberCap, overrides, siteIndex, customizers, tick);
+            var built = BuildRoamer(p.TemplateId, p.Faction, p.Key, seed, position, p.MemberCap, overrides, siteIndex, customizers, tick, states);
             FinishRoamer(world, new BuiltRoamer(id, built));
         }
         else
@@ -1620,20 +1650,23 @@ public sealed partial class PopulationSystem
             ulong key = p.Key;
             int cap = p.MemberCap;
             QueueRoamer(id, () => new BuiltRoamer(id,
-                BuildRoamer(template, faction, key, seed, position, cap, overrides, siteIndex, customizers, tick)));
+                BuildRoamer(template, faction, key, seed, position, cap, overrides, siteIndex, customizers, tick, states)));
         }
     }
 
     /// <summary>
     /// Null when the template is gone or plans no one now (e.g. a save's platoon whose members are all dead or unique). A code mod's spawn
     /// keeps its member cap (<paramref name="cap"/>, 0: none) and look overrides (<paramref name="spawnOverrides"/>).
+    /// <paramref name="states"/>: the world states it is gated by (null: the shared ones).
     /// </summary>
     BuiltSquad? BuildRoamer(string templateId, int faction, ulong key, ulong seed, Vector2 position, int cap = 0,
-        SpawnOptions? spawnOverrides = null, int siteIndex = -1, SpawnCustomizers? customizers = null, long tick = 0)
+        SpawnOptions? spawnOverrides = null, int siteIndex = -1, SpawnCustomizers? customizers = null, long tick = 0,
+        IWorldStates? states = null)
     {
         if (_data.Db.Find(templateId) is not { } record) return null;
         var townFaction = faction >= 0 ? _data.FactionRecord(faction) : null;
-        return BuildOne(SquadTemplate.From(record), faction, townFaction, key, seed, position, cap, spawnOverrides, siteIndex, customizers, tick);
+        return BuildOne(SquadTemplate.From(record), faction, townFaction, key, seed, position, cap, spawnOverrides, siteIndex, customizers, tick,
+            states: states);
     }
 
     /// <summary>
@@ -1736,11 +1769,12 @@ public sealed partial class PopulationSystem
     /// <summary>
     /// A save's platoon that came in with only its dead is declared dead as it comes in (<c>Platoon::declareDead</c> <c>FUN_140797090</c>,
     /// <b>Verified</b>): one whose template <c>regenerates</c> and whose town or nest lives is only marked (+0x118) and stays, its dead lying, to be
-    /// made afresh when it next comes in (<see cref="Platoon.AwaitsLeave"/>); true then.
+    /// made afresh when it next comes in (<see cref="Platoon.AwaitsLeave"/>); true then. Never one a code mod drafted
+    /// (<see cref="Platoon.ModDrafted"/>), which would come back as other people.
     /// </summary>
     bool HoldsDead(Platoon p)
     {
-        if (p.Saved is not { Members.Count: > 0 } saved) return false;
+        if (p.ModDrafted || p.Saved is not { Members.Count: > 0 } saved) return false;
 
         bool regenerates = p.Origin >= 0 ? KeptWiped(p.TemplateId, p.Origin) : saved.WildSite >= 0 && NestRegenerates(p.TemplateId, saved.WildSite);
         if (!regenerates) return false;

@@ -14,6 +14,11 @@ namespace Meitou.Game.Settings;
 sealed class SettingsCanvas(SettingsMenu menu)
 {
     /// <summary>
+    /// The text of a row's guide link (<see cref="SettingsMenu.Entry.Help"/>).
+    /// </summary>
+    internal const string HelpLinkText = "How to set it up";
+
+    /// <summary>
     /// The kit's main ink.
     /// </summary>
     internal static readonly Vector4 MainInk = new(175 / 255f, 166 / 255f, 139 / 255f, 1);
@@ -46,17 +51,22 @@ sealed class SettingsCanvas(SettingsMenu menu)
     /// <summary>
     /// Clear, legible muted ink for one-line setting descriptions.
     /// </summary>
-    static readonly Vector4 HintInk = new(0.62f, 0.59f, 0.53f, 1);
+    internal static readonly Vector4 HintInk = new(0.62f, 0.59f, 0.53f, 1);
 
     /// <summary>
     /// Vertical breathing room inserted before each top-level feature card (except the first).
     /// </summary>
-    const float FeatureGap = 3;
+    internal const float FeatureGap = 3;
 
     /// <summary>
     /// Symmetric horizontal inner padding inside setting cards, the Look bar and the page title strip.
     /// </summary>
     internal const float CardPadX = 12;
+
+    /// <summary>
+    /// The standard setting row's vertical padding, label, hint and button sizes.
+    /// </summary>
+    internal const float RowPadY = 3, RowLabelSize = 14, RowHintSize = 12, RowControlHeight = 22;
 
     /// <summary>
     /// The brass ink (the Meitou mark).
@@ -237,10 +247,11 @@ sealed class SettingsCanvas(SettingsMenu menu)
     /// A button with its hover fade and press offset; a hit is added when it is not clipped.
     /// </summary>
     internal void Button(string label, UiRect at, Action action, bool selected = false, bool primary = false, UiRect? clip = null,
-        float textInset = 0, bool uppercase = false, string? prefix = null, bool disabled = false)
+        float textInset = 0, bool uppercase = false, string? prefix = null, bool disabled = false, bool translate = true,
+        string? hoverId = null)
     {
         bool hovered = !disabled && at.Contains(menu.Pointer.X, menu.Pointer.Y) && (clip is null || clip.Value.Contains(menu.Pointer.X, menu.Pointer.Y));
-        float hover = disabled ? 0 : menu.Motion.Hover(label, hovered);
+        float hover = disabled ? 0 : menu.Motion.Hover(hoverId ?? label, hovered);
         var drawn = at with { Y = at.Y + (hovered && menu.PointerDown ? menu.Scale : 0) };
         bool pressed = hovered && menu.PointerDown;
         Surface(drawn, primary ? "primary" : "button", selected || pressed, false, clip);
@@ -253,7 +264,8 @@ sealed class SettingsCanvas(SettingsMenu menu)
 
         var ink = disabled ? MutedInk : primary && Meitou ? PaperInk.On(menu.Player) : Vector4.Lerp(MainInk, LightInk, selected ? 1 : hover);
         var textAt = new UiRect(drawn.X + 8 * menu.Scale, drawn.Y, drawn.Width - (16 + textInset) * menu.Scale, drawn.Height);
-        string caption = uppercase ? Loc.Tr(label).ToUpperInvariant() : Loc.Tr(label);
+        string text = translate ? Loc.Tr(label) : label;
+        string caption = uppercase ? text.ToUpperInvariant() : text;
         if (prefix is not null) caption = prefix + caption;
         Text(caption, textAt, primary ? 14 : 13, ink, "Center", clip, translate: false);
         if (!disabled && (clip is null || at.Intersect(clip.Value).Height >= at.Height - 1))
@@ -539,10 +551,16 @@ sealed class SettingsCanvas(SettingsMenu menu)
     float RowHeight(SettingsMenu.Entry entry)
     {
         float indent = Indent(entry);
-        float label = TextHeight(Loc.Tr(entry.Label), Math.Max(80, LabelColumnWidth - indent), entry.Depth > 0 ? 13.5f : 14f);
-        if (entry.Hint.Length == 0) return Math.Max(28, label + 6);
-        return Math.Max(28, 3 + label + 1 + TextHeight(Loc.Tr(entry.Hint), HintWidth(entry), 12) + 3);
+        float label = TextHeight(Loc.Tr(entry.Label), Math.Max(80, LabelColumnWidth - indent), entry.Depth > 0 ? 13.5f : RowLabelSize);
+        float? hint = entry.Hint.Length > 0 ? TextHeight(Loc.Tr(entry.Hint), HintWidth(entry), RowHintSize) : null;
+        return RowHeight(label, hint);
     }
+
+    /// <summary>
+    /// Native setting row height from measured text, including the padding and optional hint.
+    /// </summary>
+    internal static float RowHeight(float labelHeight, float? hintHeight = null) =>
+        Math.Max(28, 2 * RowPadY + labelHeight + (hintHeight is { } hint ? 1 + hint : 0));
 
     /// <summary>
     /// A row's height with its picture.
@@ -554,12 +572,12 @@ sealed class SettingsCanvas(SettingsMenu menu)
     /// </summary>
     internal void DrawEntry(SettingsMenu.Entry entry, float y, bool lastInCard = true)
     {
-        float row = RowHeight(entry), buttonY = y + (row - 22) / 2;
+        float row = RowHeight(entry), buttonY = y + (row - RowControlHeight) / 2;
         DrawFeatureBand(entry, y, row, lastInCard);
         if (!lastInCard && entry.Depth > 0)
             Rect(C(CardPadX + 12, y + EntryHeight(entry) - 1, menu.ContentWidth - CardPadX * 2 - 12, 1), MainInk with { W = 0.08f }, menu.Viewport);
         DrawPicture(entry, y, row);
-        float indent = Indent(entry), labelSize = entry.Depth > 0 ? 13.5f : 14f;
+        float indent = Indent(entry), labelSize = entry.Depth > 0 ? 13.5f : RowLabelSize;
         float labelW = Math.Max(80, LabelColumnWidth - indent);
         string translatedLabel = Loc.Tr(entry.Label);
         float labelHeight = TextHeight(translatedLabel, labelW, labelSize);
@@ -600,9 +618,25 @@ sealed class SettingsCanvas(SettingsMenu menu)
             return;
         }
 
-        var card = C(0, y, menu.ContentWidth, EntryHeight(entry));
-        Rect(card, new(20 / 255f, 16 / 255f, 14 / 255f, 0.68f), menu.Viewport);
-        Frame(card, MainInk with { W = 0.12f }, menu.Viewport);
+        DrawFeatureCard(C(0, y, menu.ContentWidth, EntryHeight(entry)), menu.Viewport);
+    }
+
+    /// <summary>
+    /// The background and rim of a standalone settings row.
+    /// </summary>
+    internal void DrawFeatureCard(UiRect card, UiRect? clip = null)
+    {
+        Rect(card, new(20 / 255f, 16 / 255f, 14 / 255f, 0.68f), clip);
+        Frame(card, MainInk with { W = 0.12f }, clip);
+    }
+
+    /// <summary>
+    /// The background and rim of a settings feature group or one band within it.
+    /// </summary>
+    internal void DrawGroupCard(UiRect band, UiRect? clip = null, bool top = true, bool bottom = true)
+    {
+        Rect(band, GroupTint, clip);
+        Frame(band, GroupRim, clip, top: top, bottom: bottom);
     }
 
     /// <summary>
@@ -613,8 +647,7 @@ sealed class SettingsCanvas(SettingsMenu menu)
     {
         bool header = entry.Depth == 0;
         var band = C(0, y, menu.ContentWidth, header ? row : EntryHeight(entry));
-        Rect(band, GroupTint, menu.Viewport);
-        Frame(band, GroupRim, menu.Viewport, top: header, bottom: lastInCard);
+        DrawGroupCard(band, menu.Viewport, top: header, bottom: lastInCard);
 
         if (header && !lastInCard)
         {
@@ -646,14 +679,40 @@ sealed class SettingsCanvas(SettingsMenu menu)
     void DrawName(SettingsMenu.Entry entry, float y, float row, float indent, float labelSize, float labelHeight, bool labelWrap)
     {
         // A setting that differs from the preset: its name in brass and a Reset link back to the preset's value (a header's resets the feature).
-        var nameInk = entry.Changed ? Brass : entry.Depth == 0 ? LightInk : ChildInk;
-        Text(entry.Label, C(CardPadX + indent, y + 3, Math.Max(80, LabelColumnWidth - indent), entry.Hint.Length > 0 ? labelHeight + 1 : row - 6),
+        // Something that does not work (Danger): its name and hint in red.
+        var nameInk = entry.Danger ? DangerInk
+            : entry.Changed ? Brass
+            : entry.Depth == 0 ? LightInk
+            : ChildInk;
+        float nameHeight = entry.Hint.Length > 0 ? labelHeight + 1 : row - 2 * RowPadY;
+        Text(entry.Label, C(CardPadX + indent, y + RowPadY, Math.Max(80, LabelColumnWidth - indent), nameHeight),
             labelSize, nameInk, clip: menu.Viewport, wrap: labelWrap);
 
-        // The restart tag at the column's right end, the impact left of it.
+        // The restart tag at the column's right end, a guide's link and the impact left of it.
         float tagRoom = DrawTag(entry, y);
+        tagRoom += DrawHelpLink(entry, y, tagRoom);
         if (entry.Impact is { } impact)
             Text(impact, C(CardPadX, y + 3, LabelColumnWidth - tagRoom, 16), 12, ImpactInk(impact), "Right VCenter", menu.Viewport);
+    }
+
+    /// <summary>
+    /// A row's guide link at the name column's right end, <paramref name="right"/> left of it, underlined; a click opens the guide in the
+    /// browser. The width it takes, 0 without one.
+    /// </summary>
+    float DrawHelpLink(SettingsMenu.Entry entry, float y, float right)
+    {
+        if (entry.Help is not { } help) return 0;
+
+        float width = MathF.Ceiling(TextWidth(Loc.Tr(HelpLinkText), 12)) + 4;
+        var link = C(CardPadX + LabelColumnWidth - right - width, y + 3, width, 16);
+        bool over = link.Contains(menu.Pointer.X, menu.Pointer.Y) && menu.Viewport.Contains(menu.Pointer.X, menu.Pointer.Y);
+        var ink = over ? LightInk : Brass;
+        Text(HelpLinkText, link, 12, ink, "Right VCenter", menu.Viewport);
+        Rect(new(link.X, link.Y + link.Height - menu.Scale, link.Width, menu.Scale), ink with { W = 0.6f }, menu.Viewport);
+        if (link.Intersect(menu.Viewport).Height >= link.Height - 1)
+            menu.Hits.Add(new(link, () => BrowserLink.Open(help), Label: HelpLinkText + " " + entry.Label));
+
+        return width + 6;
     }
 
     /// <summary>
@@ -709,11 +768,16 @@ sealed class SettingsCanvas(SettingsMenu menu)
         if (entry.Hint.Length > 0)
         {
             float hintW = HintWidth(entry);
-            float hintHeight = TextHeight(Loc.Tr(entry.Hint), hintW, 12);
-            Text(entry.Hint, C(CardPadX + indent, y + 3 + labelHeight + 1, hintW, hintHeight + 1), 12, entry.Warn ? Brass : HintInk,
+            float hintHeight = TextHeight(Loc.Tr(entry.Hint), hintW, RowHintSize);
+            Text(entry.Hint, C(CardPadX + indent, y + RowPadY + labelHeight + 1, hintW, hintHeight + 1), RowHintSize, HintInkOf(entry),
                 "Left Top", menu.Viewport, wrap: true);
         }
     }
+
+    /// <summary>
+    /// The ink of <paramref name="entry"/>'s hint: red for something that does not work, brass for a warning, else the hint's.
+    /// </summary>
+    static Vector4 HintInkOf(SettingsMenu.Entry entry) => entry.Danger ? DangerInk : entry.Warn ? Brass : HintInk;
 
     /// <summary>
     /// The entry's control: a Faithful / Meitou switch, a worded or plain toggle, a choice, a slider, a key binding or a run button.

@@ -2,9 +2,10 @@ namespace Meitou.Game.Audio;
 
 /// <summary>
 /// The mixer's finished blocks, for any output: <paramref name="fill"/> adds interleaved stereo samples to a cleared array and gets its frame count;
-/// a fault in it silences the sound for good, and the peak limiter runs on each block.
+/// a fault in it silences the sound for good, and the peak limiter runs on each block. <paramref name="label"/> names the output in
+/// the log.
 /// </summary>
-internal sealed class MixBlocks(int sampleRate, Action<float[], int> fill)
+internal sealed class MixBlocks(int sampleRate, Action<float[], int> fill, string label = "output")
 {
     /// <summary>
     /// The limiter's ceiling (about −1 dB) and its release time (seconds).
@@ -39,7 +40,7 @@ internal sealed class MixBlocks(int sampleRate, Action<float[], int> fill)
             {
                 _failed = true;
                 Array.Clear(mix);
-                Console.Error.WriteLine($"audio     stopped: {e.GetType().Name}: {e.Message}");
+                Console.Error.WriteLine($"audio     {label} stopped: {e.GetType().Name}: {e.Message}");
             }
         }
 
